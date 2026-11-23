@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Dragon Jump 2 Sound Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      color: #f3e9dc;
+      background: #181614;
+      accent-color: #e7ae6b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main {
+      width: min(100%, 48rem);
+      margin: 0 auto;
+      padding: clamp(1rem, 5vw, 2.5rem);
+    }
+    h1 { margin: 0 0 0.35rem; font-size: clamp(1.8rem, 6vw, 2.6rem); line-height: 1.1; }
+    h2 { margin: 0 0 0.8rem; font-size: 1.1rem; }
+    #status { min-height: 1.5em; margin: 0 0 1.35rem; color: #cfc0af; }
+    section {
+      padding: clamp(0.85rem, 4vw, 1.3rem);
+      margin: 0 0 1rem;
+      border: 1px solid #4b4139;
+      border-radius: 0.9rem;
+      background: #23201d;
+    }
+    .buttons { display: grid; gap: 0.55rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
+    button {
+      min-height: 2.8rem;
+      padding: 0.55rem 0.65rem;
+      border: 1px solid #6c5c50;
+      border-radius: 0.5rem;
+      background: #342c26;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:hover { background: #41352c; }
+    button:active { background: #513d2c; }
+    button[aria-pressed="true"] { background: #493628; border-color: #e7ae6b; }
+    #run { background: #e7ae6b; color: #251b14; font-weight: 700; border-color: #e7ae6b; }
+    #run:hover { background: #f0bf85; }
+    :focus-visible { outline: 2px solid #ffd393; outline-offset: 3px; }
+    .channels { display: grid; gap: 0.6rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+    .level { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.2rem 0.6rem; }
+    .level input { width: 100%; grid-column: 1 / -1; margin: 0; min-height: 2rem; }
+    output { font-size: 0.85rem; color: #cfc0af; font-variant-numeric: tabular-nums; }
+    .mute { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+  </style>
+  <script type="module" src="./src/sound-lab.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Dragon Jump 2 Sound Lab</h1>
+    <p id="status" role="status">Tap a sound to enable audio.</p>
+
+    <section aria-labelledby="preview-title">
+      <h2 id="preview-title">Run preview</h2>
+      <div class="buttons">
+        <button id="run" type="button">Start 30-second run</button>
+        <button id="coins" type="button">Coin streak</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="state-title">
+      <h2 id="state-title">Game state</h2>
+      <div class="channels">
+        <div class="level">
+          <label for="speed">Takeoff speed</label>
+          <output for="speed">35%</output>
+          <input id="speed" type="range" min="0" max="100" value="35">
+        </div>
+        <div class="level">
+          <label for="floorsGained">Floors gained</label>
+          <output for="floorsGained">2</output>
+          <input id="floorsGained" type="range" min="2" max="5" value="2">
+        </div>
+        <div class="level">
+          <label for="streak">Coin streak</label>
+          <output for="streak">1</output>
+          <input id="streak" type="range" min="1" max="8" value="1">
+        </div>
+        <div class="level">
+          <label for="danger">Danger</label>
+          <output for="danger">45%</output>
+          <input id="danger" type="range" min="0" max="100" value="45">
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="sounds-title">
+      <h2 id="sounds-title">Sound effects</h2>
+      <div id="sounds" class="buttons"></div>
+    </section>
+
+    <section aria-labelledby="loops-title">
+      <h2 id="loops-title">Loops</h2>
+      <div id="loops" class="buttons"></div>
+    </section>
+
+    <section aria-labelledby="volumes-title">
+      <h2 id="volumes-title">Volume</h2>
+      <div class="channels">
+        <div class="level">
+          <label for="master">Master</label>
+          <output for="master">80%</output>
+          <input id="master" type="range" min="0" max="100" value="80">
+        </div>
+        <div class="level">
+          <label for="sfx">Sound effects</label>
+          <output for="sfx">90%</output>
+          <input id="sfx" type="range" min="0" max="100" value="90">
+        </div>
+        <div class="level">
+          <label for="music">Music</label>
+          <output for="music">38%</output>
+          <input id="music" type="range" min="0" max="100" value="38">
+        </div>
+      </div>
+      <label class="mute"><input id="mute" type="checkbox"> Mute</label>
+    </section>
+  </main>
+</body>
+</html>
