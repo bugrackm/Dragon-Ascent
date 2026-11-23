@@ -12,7 +12,9 @@ test('source modules stay small and game logic has no browser globals or unseede
     if (lines > 300) t.diagnostic(`Warning: src/${name} is ${lines} lines.`);
     assert.ok(lines <= limit, `src/${name} has ${lines} lines, limit is ${limit}`);
 
-    if (name === 'main.js' || name === 'input.js' || name.startsWith('render/')) continue;
+    // Browser layer: may use browser globals and cosmetic Math.random.
+    const browserLayer = ['main.js', 'input.js', 'sound-lab.js', 'audio/engine.js'];
+    if (browserLayer.includes(name) || name.startsWith('render/')) continue;
     assert.doesNotMatch(source, /\b(?:window|document|performance)\b|\bMath\s*\.\s*random\b/, `src/${name}`);
   }
 });
