@@ -1,0 +1,97 @@
+import { clamp } from './params.js';
+
+export function jumpSpeed(vx, p) {
+  return clamp(p.k * Math.abs(vx), p.jumpBase, p.jumpMax);
+}
+
+export function jumpHeight(speed, p) {
+  const dt = p.rules.step;
+  const steps = Math.floor(speed / (p.gravity * dt));
+  return steps * dt * (speed - p.gravity * dt * (steps + 1) / 2);
+}
+
+export function wrapX(x, width) {
+  if (x >= 0 && x < width) return x;
+  return ((x % width) + width) % width;
+}
+
+export function overlapsX(x, halfWidth, left, width, p) {
+  let distance = Math.abs(x - (left + width / 2));
+  if (!p.walls) distance = Math.min(distance, p.rules.width - distance);
+  return distance < halfWidth + width / 2;
+}
+
+export function stepPlayer(player, input, platforms, p, dt) {
+  let direction = Number(Boolean(input.right)) - Number(Boolean(input.left));
+  const halfWidth = p.rules.playerWidth / 2;
+  const worldWidth = p.rules.width;
+  let { vx, vy } = player;
+  let wallLock = Math.max(0, (player.wallLock ?? 0) - dt);
+  let wallSide = wallLock > 0 ? (player.wallSide ?? 0) : 0;
+
+  // Right after a wall bounce, input toward that wall is ignored and the player
+  // coasts, so a thumb that is still down does not eat the bounce.
+  const coasting = wallSide !== 0 && direction === wallSide;
+  if (coasting) direction = 0;
+
+  if (coasting) {
+    // keep vx
+  } else if (direction) {
+    const acceleration = direction * vx < 0 ? p.accel + p.turnBoost : p.accel;
+    vx = clamp(vx + direction * acceleration * dt, -p.maxSpeed, p.maxSpeed);
+  } else {
+    const braking = p.decel * dt;
+    vx -= clamp(vx, -braking, braking);
+  }
+
+  const dx = vx * dt;
+  let x = player.x + dx;
+  let bounced = 0;
+  if (p.walls) {
+    if ((x <= halfWidth && vx < 0) || (x >= worldWidth - halfWidth && vx > 0)) {
+      bounced = Math.sign(vx);
+      vx = p.wallBounce === 0 ? 0 : -vx * p.wallBounce;
+      if (p.wallBounce > 0 && p.wallLock > 0) {
+        wallSide = bounced;
+        wallLock = p.wallLock;
+      }
+    }
+    x = clamp(x, halfWidth, worldWidth - halfWidth);
+  } else {
+    x = wrapX(x, worldWidth);
+  }
+
+  const boostRemaining = player.boostLeft ?? 0;
+  const boostDt = Math.min(dt, boostRemaining);
+  const normalDt = dt - boostDt;
+  const boostLeft = Math.max(0, boostRemaining - dt);
+  let startY = player.y;
+  if (boostDt > 0) {
+    vy = -p.boost[0];
+    startY += vy * boostDt;
+  }
+
+  vy = clamp(vy + p.gravity * normalDt, -p.rules.maxVerticalSpeed, p.rules.maxVerticalSpeed);
+  let y = startY + vy * normalDt;
+  let landing = null;
+
+  if (normalDt > 0 && vy > 0) {
+    for (const floor of platforms) {
+      if (startY > floor.y || y < floor.y) continue;
+
+      // Check horizontal overlap when the feet cross this floor, including at a seam.
+      const fraction = (boostDt + (floor.y - startY) / vy) / dt;
+      const crossingX = player.x + dx * clamp(fraction, 0, 1);
+      const floorX = p.walls
+        ? clamp(crossingX, halfWidth, worldWidth - halfWidth)
+        : wrapX(crossingX, worldWidth);
+      if (overlapsX(floorX, halfWidth, floor.x, floor.width, p)) {
+        landing = floor;
+        y = floor.y;
+      }
+    }
+    if (landing) vy = -jumpSpeed(vx, p);
+  }
+
+  return { player: { x, y, vx, vy, boostLeft, wallLock, wallSide }, events: { landing, wallBounce: bounced } };
+}

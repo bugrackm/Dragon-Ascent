@@ -1,0 +1,155 @@
+import { KICK_TIME } from './game.js';
+import { clamp, tuningEntries } from './params.js';
+import { jumpHeight, wrapX } from './physics.js';
+
+function drawPlayer(ctx, x, feet, color, alpha, p) {
+  const { playerWidth, playerHeight, width } = p.rules;
+  ctx.fillStyle = color;
+  ctx.globalAlpha = alpha;
+  ctx.fillRect(x - playerWidth / 2, feet - playerHeight, playerWidth, playerHeight);
+  if (!p.walls && x < playerWidth / 2) {
+    ctx.fillRect(x - playerWidth / 2 + width, feet - playerHeight, playerWidth, playerHeight);
+  } else if (!p.walls && x > width - playerWidth / 2) {
+    ctx.fillRect(x - playerWidth / 2 - width, feet - playerHeight, playerWidth, playerHeight);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawItem(ctx, item, cameraY, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(item.x - item.size / 2, item.y - item.size / 2 - cameraY, item.size, item.size);
+}
+
+function drawWorld(ctx, game, alpha, fast) {
+  const p = game.params;
+  const { width, fireHeight, playerHeight } = p.rules;
+  const { player, previous, viewHeight } = game;
+  const cameraY = previous.cameraY + (game.cameraY - previous.cameraY) * alpha;
+  let dx = player.x - previous.x;
+  if (!p.walls && Math.abs(dx) > width / 2) dx -= Math.sign(dx) * width;
+  const position = previous.x + dx * alpha;
+  const x = p.walls ? position : wrapX(position, width);
+  const feet = previous.y + (player.y - previous.y) * alpha - cameraY;
+
+  ctx.fillStyle = '#181e25';
+  ctx.fillRect(0, 0, width, viewHeight);
+  for (const floor of game.tower.floors) {
+    const y = floor.y - cameraY;
+    if (y < -28 || y > viewHeight + p.rules.boostHeight + p.rules.boostSize) continue;
+    ctx.fillStyle = floor.milestone ? '#8396a8' : '#52616f';
+    ctx.fillRect(floor.x, y, floor.width, floor.milestone ? 28 : 12);
+    if (floor.milestone) {
+      ctx.fillStyle = '#10151a';
+      ctx.font = '700 17px system-ui, sans-serif';
+      ctx.fillText(String(floor.index), floor.x + 10, y + 20);
+    }
+    if (floor.coin) drawItem(ctx, floor.coin, cameraY, '#ffd362');
+    if (floor.pickup) drawItem(ctx, floor.pickup, cameraY, '#55e7ec');
+  }
+
+  for (let i = 0; i < game.trail.length; i++) {
+    const point = game.trail[i];
+    drawPlayer(ctx, point.x, point.y - cameraY, '#6de2ed', 0.2 * (i + 1) / p.rules.trailSamples, p);
+  }
+  drawPlayer(ctx, x, feet, fast ? '#d9faff' : '#a9bccc', 1, p);
+
+  if (game.kick) {
+    const t = (game.tick - game.kick.tick + alpha) * p.rules.step / KICK_TIME;
+    const edge = game.kick.side > 0 ? width - 6 : 0;
+    ctx.globalAlpha = clamp(1 - t, 0, 1);
+    ctx.fillStyle = '#d9faff';
+    ctx.fillRect(edge, game.kick.y - cameraY - playerHeight - 20, 6, playerHeight + 40);
+    ctx.globalAlpha = 1;
+  }
+
+  if (game.pop) {
+    const t = (game.tick - game.pop.tick + alpha) * p.rules.step / p.rules.popTime;
+    ctx.fillStyle = '#f5fbff';
+    ctx.font = '700 23px system-ui, sans-serif';
+    ctx.globalAlpha = clamp(1 - t, 0, 1);
+    ctx.textAlign = 'center';
+    ctx.fillText(`+${game.pop.gained}`, clamp(x, 24, width - 24), feet - playerHeight - 10 - 25 * t);
+    ctx.textAlign = 'left';
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.fillStyle = '#b43a27';
+  ctx.fillRect(0, viewHeight - fireHeight, width, fireHeight);
+  ctx.fillStyle = '#ff7f46';
+  ctx.globalAlpha = 0.36 + 0.18 * Math.sin((game.tick + alpha) * 0.23);
+  ctx.fillRect(0, viewHeight - fireHeight, width, fireHeight);
+  ctx.globalAlpha = 1;
+}
+
+export function createRenderer(canvas, p) {
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const floor = document.querySelector('#floor');
+  const coins = document.querySelector('#coins');
+  const fill = document.querySelector('#speed-fill');
+  const mark = document.querySelector('#speed-mark');
+  const status = document.querySelector('#status');
+  const title = document.querySelector('#status-title');
+  const detail = document.querySelector('#status-detail');
+  const stats = document.querySelector('#stats');
+  const threshold = p.jumpMax > p.jumpBase ? p.jumpBase / p.k : Infinity;
+  mark.style.left = `${clamp(threshold / p.maxSpeed, 0, 1) * 100}%`;
+
+  const frames = new Array(p.rules.debugFrames);
+  let frameIndex = 0;
+  let debugElapsed = 0;
+  if (p.debug) {
+    document.querySelector('#debug').hidden = false;
+    const tuning = document.querySelector('#tuning');
+    for (const { key, value, changed } of tuningEntries(p)) {
+      const entry = document.createElement('span');
+      entry.textContent = `${key}=${value}`;
+      entry.classList.toggle('changed', changed);
+      tuning.append(entry);
+    }
+  }
+
+  return function render(game, alpha, frameDt, paused) {
+    ctx.setTransform(canvas.width / p.rules.width, 0, 0, canvas.height / game.viewHeight, 0, 0);
+    const speed = Math.abs(game.player.vx);
+    const fast = speed > threshold;
+    drawWorld(ctx, game, alpha, fast);
+    if (floor.textContent !== `Floor ${game.floor}`) floor.textContent = `Floor ${game.floor}`;
+    if (coins.textContent !== `Coins ${game.coins}`) coins.textContent = `Coins ${game.coins}`;
+    fill.style.transform = `scaleX(${clamp(speed / p.maxSpeed, 0, 1)})`;
+    fill.classList.toggle('fast', fast);
+
+    status.hidden = !paused && game.state === 'running';
+    if (!status.hidden) {
+      let heading = 'Hold left / right side to move';
+      let subheading = 'Tap to start';
+      if (game.state === 'dead') {
+        heading = `Floor ${game.floor} — tap to retry`;
+        subheading = `Best floor ${game.best} this session`;
+      }
+      if (paused) {
+        heading = 'Tap to continue';
+        subheading = '';
+      }
+      if (title.textContent !== heading) title.textContent = heading;
+      if (detail.textContent !== subheading) detail.textContent = subheading;
+      detail.hidden = subheading === '';
+    }
+
+    if (p.debug) {
+      if (frameDt > 0 && !paused) {
+        frames[frameIndex] = frameDt * 1000;
+        frameIndex = (frameIndex + 1) % frames.length;
+        debugElapsed += frameDt;
+      }
+      if (!stats.textContent || debugElapsed >= 0.15) {
+        debugElapsed = 0;
+        const times = frames.filter(Number.isFinite).sort((a, b) => a - b);
+        const p95 = times[Math.ceil(times.length * 0.95) - 1]?.toFixed(1) ?? '–';
+        const lastJump = game.takeoff
+          ? `${game.takeoff.speed.toFixed(0)} u/s · ${(jumpHeight(game.takeoff.speed, p) / p.floorGap).toFixed(2)} floors`
+          : '–';
+        stats.textContent = `vx ${game.player.vx.toFixed(0)}  vy ${game.player.vy.toFixed(0)}\nJump ${lastJump}\nScroll ${game.scroll.speed.toFixed(1)} u/s · Frame p95 ${p95} ms\nSeed ${game.seed || '(empty)'}`;
+      }
+    }
+  };
+}

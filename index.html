@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Dragon Jump 2</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="stage" aria-label="Dragon Jump 2">
+    <canvas id="world" aria-label="Tower playfield"></canvas>
+    <header id="hud">
+      <div class="counters">
+        <span id="floor">Floor 0</span>
+        <span id="coins">Coins 0</span>
+      </div>
+      <div class="speed-row">
+        <span>Speed</span>
+        <div class="speed-track" aria-hidden="true">
+          <div id="speed-fill"></div>
+          <div id="speed-mark"></div>
+        </div>
+      </div>
+      <aside id="debug" hidden>
+        <pre id="stats"></pre>
+        <div id="tuning"></div>
+      </aside>
+    </header>
+    <div id="status" role="status">
+      <div class="status-panel">
+        <p id="status-title">Hold left / right side to move</p>
+        <p id="status-detail">Tap to start</p>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

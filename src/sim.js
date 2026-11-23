@@ -1,0 +1,17 @@
+import { stepGame } from './game.js';
+
+export function advance(game, frameDt, input, p = game.params) {
+  const dt = p.rules.step;
+  const duration = Math.min(Math.max(frameDt, 0), p.rules.maxFrameDt);
+  const total = game.accumulator + duration;
+  const steps = Math.floor((total + 1e-9) / dt);
+
+  for (let i = 0; i < steps; i++) {
+    // A script can supply input at exact simulation ticks for reproducible tests.
+    const current = typeof input === 'function' ? input(game.tick * dt) : input;
+    game = stepGame(game, i && current.start ? { ...current, start: false } : current, dt);
+  }
+
+  const accumulator = Math.max(0, total - steps * dt);
+  return { game: { ...game, accumulator }, alpha: accumulator / dt, steps };
+}

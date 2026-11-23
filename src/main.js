@@ -1,0 +1,69 @@
+import { createGame, resizeGame } from './game.js';
+import { createInput } from './input.js';
+import { parseParams } from './params.js';
+import { createRenderer } from './render.js';
+import { advance } from './sim.js';
+
+const p = parseParams(window.location.search);
+const stage = document.querySelector('#stage');
+const canvas = document.querySelector('#world');
+const input = createInput(stage);
+const render = createRenderer(canvas, p);
+
+function randomSeed() {
+  const words = crypto.getRandomValues(new Uint32Array(2));
+  return Array.from(words, (word) => word.toString(16).padStart(8, '0')).join('');
+}
+
+let game = createGame(p.seed ?? randomSeed(), p);
+let alpha = 0;
+let lastTime = null;
+let paused = document.hidden;
+
+function resize() {
+  const width = window.visualViewport?.width ?? window.innerWidth;
+  const height = window.visualViewport?.height ?? window.innerHeight;
+  if (!width || !height) return;
+  const cssWidth = Math.min(width, height * p.rules.width / p.rules.minViewHeight);
+  const viewHeight = Math.max(p.rules.minViewHeight, p.rules.width * height / cssWidth);
+  const dpr = Math.min(window.devicePixelRatio || 1, p.rules.maxDpr);
+  stage.style.width = `${cssWidth}px`;
+  stage.style.height = `${height}px`;
+  canvas.width = Math.max(1, Math.round(cssWidth * dpr));
+  canvas.height = Math.max(1, Math.round(height * dpr));
+  game = resizeGame(game, viewHeight);
+}
+
+window.addEventListener('resize', resize);
+window.visualViewport?.addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => {
+  input.clear();
+  lastTime = null;
+  paused = true;
+});
+
+function frame(now) {
+  const frameDt = lastTime === null ? 0 : (now - lastTime) / 1000;
+  lastTime = now;
+  if (!document.hidden) {
+    const controls = input.read();
+    if (paused && controls.start) {
+      paused = false;
+      // The resume tap must not keep steering while the finger is still down.
+      input.clear();
+    } else if (!paused) {
+      if (controls.start && game.state === 'dead' && p.seed === null
+          && game.deadTicks * p.rules.step >= p.rules.retryDelay) {
+        controls.seed = randomSeed();
+      }
+      const next = advance(game, frameDt, controls);
+      ({ game, alpha } = next);
+      if (next.steps) input.consumeStart();
+    }
+    render(game, alpha, frameDt, paused);
+  }
+  requestAnimationFrame(frame);
+}
+
+resize();
+requestAnimationFrame(frame);
