@@ -1,4 +1,5 @@
 import { clamp } from './params.js';
+import { isLandable, landingSpeed, platformX } from './world/platforms.js';
 
 export function jumpSpeed(vx, p) {
   return clamp(p.k * Math.abs(vx), p.jumpBase, p.jumpMax);
@@ -21,7 +22,7 @@ export function overlapsX(x, halfWidth, left, width, p) {
   return distance < halfWidth + width / 2;
 }
 
-export function stepPlayer(player, input, platforms, p, dt) {
+export function stepPlayer(player, input, platforms, p, dt, time = 0) {
   let direction = Number(Boolean(input.right)) - Number(Boolean(input.left));
   const halfWidth = p.rules.playerWidth / 2;
   const worldWidth = p.rules.width;
@@ -74,10 +75,11 @@ export function stepPlayer(player, input, platforms, p, dt) {
   vy = clamp(vy + p.gravity * normalDt, -p.rules.maxVerticalSpeed, p.rules.maxVerticalSpeed);
   let y = startY + vy * normalDt;
   let landing = null;
+  let landingX = null;
 
   if (normalDt > 0 && vy > 0) {
     for (const floor of platforms) {
-      if (startY > floor.y || y < floor.y) continue;
+      if (startY > floor.y || y < floor.y || !isLandable(floor, time)) continue;
 
       // Check horizontal overlap when the feet cross this floor, including at a seam.
       const fraction = (boostDt + (floor.y - startY) / vy) / dt;
@@ -85,13 +87,14 @@ export function stepPlayer(player, input, platforms, p, dt) {
       const floorX = p.walls
         ? clamp(crossingX, halfWidth, worldWidth - halfWidth)
         : wrapX(crossingX, worldWidth);
-      if (overlapsX(floorX, halfWidth, floor.x, floor.width, p)) {
+      if (overlapsX(floorX, halfWidth, platformX(floor, time), floor.width, p)) {
         landing = floor;
+        landingX = floorX;
         y = floor.y;
       }
     }
-    if (landing) vy = -jumpSpeed(vx, p);
+    if (landing) vy = -landingSpeed(landing, jumpSpeed(vx, p), p.jumpBase);
   }
 
-  return { player: { x, y, vx, vy, boostLeft, wallLock, wallSide }, events: { landing, wallBounce: bounced } };
+  return { player: { x, y, vx, vy, boostLeft, wallLock, wallSide }, events: { landing, landingX, wallBounce: bounced } };
 }

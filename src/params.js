@@ -11,10 +11,10 @@ export const DEFAULTS = Object.freeze({
   wallBounce: 0.9,     // sekme: 0–1 (share of speed kept when bouncing off a wall)
   wallLock: 0.18,      // sekmekilit: 0–0.5 s, input toward the wall just hit is ignored
   floorGap: 120,      // kat: 60–200
-  startWidth: 260,    // genis0: 80–540
-  endWidth: 150,      // genis1: 80–540
+  startWidth: 240,    // genis0: 80–540
+  endWidth: 90,      // genis1: 80–540
   scroll0: 45,        // kayma0: 0–500
-  scrollSpeeds: Object.freeze([70, 95, 125, 160]), // kayma: four speeds, each 0–500
+  scrollSpeeds: Object.freeze([80, 110, 150, 185, 215, 250, 280, 310]), // kayma: stage speeds, each 0–500
   boost: Object.freeze([1500, 1.1]), // sicrama: speed 300–3000, duration 0.1–3
   pickupEvery: 40,    // pickup: 1–400 floors, rounded
   coinChance: 0.35,   // coin: 0–1
@@ -30,7 +30,26 @@ export const DEFAULTS = Object.freeze({
     maxFrameDt: 0.1,
     maxDpr: 2,
     baseClearance: 20,
-    widthEndFloor: 300,
+    widthFloors: Object.freeze([1, 150, 300, 500]),
+    widthProgress: Object.freeze([0, 100 / 150, 140 / 150, 1]),
+    firstGapFloor: 6,
+    jumpTravelFraction: 0.88,
+    movingFirst: 16,
+    consecutiveMovingFirst: 100,
+    movingShare: 0.30,
+    movingWidth: 0.85,
+    railSpeedFraction: 0.6,
+    railAmplitude: Object.freeze([50, 110]),
+    railPeriod: Object.freeze([2.8, 2.2]),
+    difficultyPeak: 200,
+    springFirst: 20,
+    springInterval: 10,
+    springChance: 0.1,
+    crumblingFirst: 30,
+    vanishingFirst: 51,
+    sideShare: 0.12,
+    sideGap: 40,
+    sideMinWidth: 56,
     milestoneEvery: 50,
     coinSize: 12,
     coinHeight: 30,
@@ -44,7 +63,8 @@ export const DEFAULTS = Object.freeze({
     scrollStartFloor: 5,
     scrollStartTime: 3,
     scrollEaseTime: 1,
-    scrollFloors: Object.freeze([25, 100, 200, 300]),
+    hurryTime: 1.2,
+    scrollFloors: Object.freeze([25, 50, 100, 150, 200, 300, 400, 500]),
     fireHeight: 20,
     retryDelay: 0.4,
     bigJumpFloors: 3,
@@ -104,7 +124,13 @@ export function parseParams(searchString = '') {
     if (Number.isFinite(value)) params[name] = Math.round(clamp(value, 0, 1)) === 1;
   }
   params.pickupEvery = Math.round(params.pickupEvery);
-  params.scrollSpeeds = readList(query, 'kayma', DEFAULTS.scrollSpeeds.map(() => [0, 500]), DEFAULTS.scrollSpeeds);
+  if (query.get('kayma')?.split(',').length === 4) {
+    // Older playtest links specified speeds only at 25, 100, 200 and 300.
+    const legacy = readList(query, 'kayma', Array(4).fill([0, 500]), [70, 95, 125, 160]);
+    params.scrollSpeeds = [0, 0, 1, 1, 2, 3, 3, 3].map((i) => legacy[i]);
+  } else {
+    params.scrollSpeeds = readList(query, 'kayma', DEFAULTS.scrollSpeeds.map(() => [0, 500]), DEFAULTS.scrollSpeeds);
+  }
   params.boost = readList(query, 'sicrama', [[300, DEFAULTS.rules.maxVerticalSpeed], [0.1, 3]], DEFAULTS.boost);
   params.seed = query.get('seed');
 

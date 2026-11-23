@@ -1,7 +1,7 @@
 import { createGame, resizeGame } from './game.js';
 import { createInput } from './input.js';
 import { parseParams } from './params.js';
-import { createRenderer } from './render.js';
+import { createRenderer } from './render/index.js';
 import { advance } from './sim.js';
 
 const p = parseParams(window.location.search);

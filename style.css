@@ -63,6 +63,15 @@ body {
   font-weight: 700;
 }
 
+#hurry { color: #ffb35c; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #hurry:not([hidden]) { animation: hurry-pulse 0.6s ease-in-out 2; }
+  @keyframes hurry-pulse {
+    50% { opacity: 0.55; }
+  }
+}
+
 .speed-row {
   margin-top: 6px;
   color: #c1ccd6;

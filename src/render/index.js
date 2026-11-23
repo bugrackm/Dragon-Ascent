@@ -1,6 +1,8 @@
-import { KICK_TIME } from './game.js';
-import { clamp, tuningEntries } from './params.js';
-import { jumpHeight, wrapX } from './physics.js';
+import { KICK_TIME } from '../game.js';
+import { clamp, tuningEntries } from '../params.js';
+import { jumpHeight, wrapX } from '../physics.js';
+import { nextIntroduction } from '../world/generator.js';
+import { drawPlatform } from './platforms.js';
 
 function drawPlayer(ctx, x, feet, color, alpha, p) {
   const { playerWidth, playerHeight, width } = p.rules;
@@ -13,11 +15,6 @@ function drawPlayer(ctx, x, feet, color, alpha, p) {
     ctx.fillRect(x - playerWidth / 2 - width, feet - playerHeight, playerWidth, playerHeight);
   }
   ctx.globalAlpha = 1;
-}
-
-function drawItem(ctx, item, cameraY, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(item.x - item.size / 2, item.y - item.size / 2 - cameraY, item.size, item.size);
 }
 
 function drawWorld(ctx, game, alpha, fast) {
@@ -33,18 +30,11 @@ function drawWorld(ctx, game, alpha, fast) {
 
   ctx.fillStyle = '#181e25';
   ctx.fillRect(0, 0, width, viewHeight);
-  for (const floor of game.tower.floors) {
-    const y = floor.y - cameraY;
-    if (y < -28 || y > viewHeight + p.rules.boostHeight + p.rules.boostSize) continue;
-    ctx.fillStyle = floor.milestone ? '#8396a8' : '#52616f';
-    ctx.fillRect(floor.x, y, floor.width, floor.milestone ? 28 : 12);
-    if (floor.milestone) {
-      ctx.fillStyle = '#10151a';
-      ctx.font = '700 17px system-ui, sans-serif';
-      ctx.fillText(String(floor.index), floor.x + 10, y + 20);
-    }
-    if (floor.coin) drawItem(ctx, floor.coin, cameraY, '#ffd362');
-    if (floor.pickup) drawItem(ctx, floor.pickup, cameraY, '#55e7ec');
+  const time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;
+  for (const platform of game.tower.platforms) {
+    const y = platform.y - cameraY;
+    if (y < -48 || y > viewHeight + p.rules.boostHeight + p.rules.boostSize) continue;
+    drawPlatform(ctx, platform, cameraY, time);
   }
 
   for (let i = 0; i < game.trail.length; i++) {
@@ -84,6 +74,7 @@ function drawWorld(ctx, game, alpha, fast) {
 export function createRenderer(canvas, p) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const floor = document.querySelector('#floor');
+  const hurry = document.querySelector('#hurry');
   const coins = document.querySelector('#coins');
   const fill = document.querySelector('#speed-fill');
   const mark = document.querySelector('#speed-mark');
@@ -115,6 +106,7 @@ export function createRenderer(canvas, p) {
     drawWorld(ctx, game, alpha, fast);
     if (floor.textContent !== `Floor ${game.floor}`) floor.textContent = `Floor ${game.floor}`;
     if (coins.textContent !== `Coins ${game.coins}`) coins.textContent = `Coins ${game.coins}`;
+    hurry.hidden = paused || game.state !== 'running' || game.tick >= game.scroll.hurryUntil;
     fill.style.transform = `scaleX(${clamp(speed / p.maxSpeed, 0, 1)})`;
     fill.classList.toggle('fast', fast);
 
@@ -148,7 +140,9 @@ export function createRenderer(canvas, p) {
         const lastJump = game.takeoff
           ? `${game.takeoff.speed.toFixed(0)} u/s · ${(jumpHeight(game.takeoff.speed, p) / p.floorGap).toFixed(2)} floors`
           : '–';
-        stats.textContent = `vx ${game.player.vx.toFixed(0)}  vy ${game.player.vy.toFixed(0)}\nJump ${lastJump}\nScroll ${game.scroll.speed.toFixed(1)} u/s · Frame p95 ${p95} ms\nSeed ${game.seed || '(empty)'}`;
+        const next = nextIntroduction(game.floor, p.rules);
+        const introduction = next ? `${next.type} (floor ${next.floor})` : 'all introduced';
+        stats.textContent = `vx ${game.player.vx.toFixed(0)}  vy ${game.player.vy.toFixed(0)}\nJump ${lastJump}\nScroll ${game.scroll.speed.toFixed(1)} u/s · Frame p95 ${p95} ms\nSeed ${game.seed || '(empty)'}\nNext platform: ${introduction}`;
       }
     }
   };
