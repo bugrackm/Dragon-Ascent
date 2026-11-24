@@ -25,25 +25,33 @@ function rumble(gain, transient) {
 }
 
 const recipes = {
+  // The big jump's little sibling: a soft wing flap and one quiet pluck. The note
+  // climbs the pentatonic scale with takeoff speed (degrees -4 .. -1), so building
+  // speed is audible and a full-speed jump leads into the big-jump run.
   jump({ speed }) {
     const s = limit(speed, 0, 1);
+    const hz = pentatonic(Math.round(-4 + 3 * s));
     return [
-      noise(bandpass(500 + 1500 * s, 2000 + 6000 * s, 1.2), 0.12 + 0.08 * s,
-        0.055 + 0.02 * s, { attack: 0.02 }),
-      tone('sine', 105 + 55 * s, 160 + 75 * s, 0.085 + 0.035 * s, 0.024, { attack: 0.012 }),
+      noise(lowpass(520 + 200 * s, 180, 0.7), 0.055, 0.05, { attack: 0.003 }),
+      tone('triangle', hz, hz, 0.09, 0.032 + 0.012 * s, { start: 0.012, attack: 0.003 }),
+      tone('sine', hz * 2, hz * 2, 0.045, 0.01, { start: 0.012, attack: 0.002 }),
     ];
   },
 
+  // A dragon wing beat, then a quick rising pentatonic run: one plucked note per
+  // floor gained (3-5), ending in a soft high ping.
   jump_big({ floorsGained }) {
-    const size = (limit(floorsGained, 2, 5) - 2) / 3;
-    const hz = 110 + 55 * size;
-    return [
-      noise(bandpass(600, 4000 + 1600 * size, 1.05), 0.4 + 0.12 * size,
-        0.26 + 0.10 * size, { attack: 0.10 }),
-      tone('sawtooth', hz, hz * 2, 0.35 + 0.13 * size, 0.09 + 0.05 * size,
-        { attack: 0.065, filter: lowpass(850, 2600, 0.9) }),
-      noise(highpass(6000), 0.15, 0.075 + 0.035 * size, { start: 0.12 + 0.08 * size }),
-    ];
+    const notes = Math.min(5, Math.max(3, Math.round(limit(floorsGained, 2, 6))));
+    const layers = [noise(lowpass(420, 140, 0.7), 0.1, 0.24, { attack: 0.004 })];
+    let top = 0;
+    for (let i = 0; i < notes; i++) {
+      top = pentatonic(i - 1);
+      const start = 0.035 + i * 0.048;
+      layers.push(tone('triangle', top, top, 0.13, 0.075, { start, attack: 0.003 }));
+      layers.push(tone('sine', top * 2, top * 2, 0.06, 0.022, { start, attack: 0.002 }));
+    }
+    layers.push(tone('sine', top * 2, top * 2, 0.2, 0.028, { start: 0.035 + notes * 0.048, attack: 0.004 }));
+    return layers;
   },
 
   wall_kick({ speed }) {
@@ -85,12 +93,21 @@ const recipes = {
     ];
   },
 
+  // The dragon takes off: wing beats that speed up, under a climbing pentatonic run
+  // (the jump family's pluck), topped with a soft two-note chime.
   boost() {
-    return [
-      noise(lowpass(380, 7200, 0.9), 1.2, 0.37, { attack: 0.48 }),
-      tone('sawtooth', 110, 440, 1.16, 0.23, { attack: 0.40, filter: lowpass(650, 4400) }),
-      tone('sine', 55, 110, 1.0, 0.24, { attack: 0.28 }),
-    ];
+    const beats = [0, 0.15, 0.28, 0.39, 0.485, 0.565, 0.635, 0.695];
+    const layers = beats.map((start, i) =>
+      noise(lowpass(500, 160, 0.7), 0.07, 0.12 + 0.014 * i, { start, attack: 0.004 }));
+    for (let i = 0; i < 8; i++) {
+      const hz = pentatonic(i - 2);
+      const start = 0.05 + i * 0.11;
+      layers.push(tone('triangle', hz, hz, 0.14, 0.06 + 0.006 * i, { start, attack: 0.003 }));
+      layers.push(tone('sine', hz * 2, hz * 2, 0.06, 0.018, { start, attack: 0.002 }));
+    }
+    layers.push(tone('sine', pentatonic(7), pentatonic(7), 0.45, 0.05, { start: 0.92, attack: 0.004 }));
+    layers.push(tone('sine', pentatonic(9), pentatonic(9), 0.4, 0.03, { start: 0.95, attack: 0.004 }));
+    return layers;
   },
 
   wings() {
@@ -108,37 +125,78 @@ const recipes = {
   milestone({ floor }) {
     const roots = [0, 2, 3];
     const root = roots[Math.floor(limit(floor, 0, Number.MAX_SAFE_INTEGER) / 50) % roots.length];
-    const chord = [minor(root), minor(root + 2), minor(root + 4)];
+    const bell = pentatonic(root - 5);
+    const partials = [
+      { ratio: 1, dur: 1.8, gain: 0.25 },
+      { ratio: 2.03, dur: 1.25, gain: 0.13 },
+      { ratio: 2.76, dur: 0.82, gain: 0.085 },
+      { ratio: 5.4, dur: 0.46, gain: 0.038 },
+    ];
     return [
-      ...arpeggio(chord, 0.19, 0.16),
-      tone('sawtooth', chord[0], chord[0], 0.82, 0.19,
-        { start: 0.165, attack: 0.035, hold: 0.24, filter: lowpass(4500, 900), detune: 6 }),
-      ...chord.map((hz) => tone('sine', hz, hz, 0.78, 0.08, { start: 0.165, attack: 0.025, hold: 0.24 })),
-      tone('sine', 109, 53, 0.22, 0.23, { start: 0.165 }),
+      ...partials.map(({ ratio, dur, gain }) => tone('sine', bell * ratio, bell * ratio, dur, gain,
+        { attack: 0.003, instrument: 'tower_bell', partialRatio: ratio })),
+      tone('triangle', pentatonic(root + 5), pentatonic(root + 5), 0.16, 0.075,
+        { start: 0.12, instrument: 'bell_flourish' }),
+      tone('triangle', pentatonic(root + 7), pentatonic(root + 7), 0.19, 0.09,
+        { start: 0.22, instrument: 'bell_flourish' }),
     ];
   },
 
+  // "HURRY UP!": two war-drum hits, then a rising pentatonic call that ends on a
+  // quick repeated top note.
   speed_up() {
+    const drum = (start, f0, f1) => [
+      tone('sine', f0, f1, 0.22, 0.4, { start, attack: 0.002 }),
+      noise(bandpass(1800, 900, 1.2), 0.03, 0.08, { start, attack: 0.001 }),
+    ];
+    const call = [[1, 0.34], [2, 0.42], [4, 0.5], [4, 0.62], [4, 0.7], [4, 0.78]];
     return [
-      noise(bandpass(800, 6000, 1.1), 0.68, 0.30, { attack: 0.35 }),
-      tone('triangle', 220, 440, 0.48, 0.17, { attack: 0.115, start: 0.19 }),
+      ...drum(0, 170, 70),
+      ...drum(0.16, 190, 80),
+      ...call.flatMap(([degree, start], i) => {
+        const hz = pentatonic(degree);
+        const gain = i < 3 ? 0.09 : 0.06;
+        return [
+          tone('triangle', hz, hz, i < 3 ? 0.12 : 0.09, gain, { start, attack: 0.003 }),
+          tone('sine', hz * 2, hz * 2, 0.06, 0.025, { start, attack: 0.002 }),
+        ];
+      }),
     ];
   },
 
   danger({ danger }) {
     const level = limit(danger, 0, 1, 1);
+    const emberLevel = Math.max(0, (level - 0.55) / 0.45);
     return [
-      tone('sawtooth', 55, 55, 1, 0.10 * level, { filter: lowpass(260) }),
-      tone('sawtooth', 55.6, 55.6, 1, 0.08 * level, { filter: lowpass(260) }),
-      tone('sawtooth', 82.4, 82.4, 1, 0.07 * level, { filter: lowpass(260) }),
+      noise(lowpass(230 + 90 * level, 330 + 70 * level, 0.65), 2, 0.035 + 0.045 * level,
+        { lfo: { target: 'gain', rate: 0.14 + 0.08 * level, depth: 0.012 }, role: 'fire_bed' }),
+      tone('sine', 62, 48, 2, 0.13 + 0.055 * level, {
+        filter: lowpass(190),
+        rhythm: { type: 'heartbeat', bpm: 70 + 80 * level, secondBeat: 0.16 },
+        role: 'heartbeat',
+      }),
+      noise(highpass(3200), 2, 0.014 * emberLevel, {
+        rhythm: { type: 'crackle', minInterval: 0.26, maxInterval: 0.7 },
+        role: 'embers',
+      }),
     ];
   },
 
   death() {
+    const notes = [pentatonic(0), pentatonic(-1), pentatonic(-2)];
     return [
-      noise(lowpass(2500, 60), 1.4, 0.50, { attack: 0.025 }),
-      tone('sine', 90, 25, 1.0, 0.52, { attack: 0.015 }),
-      tone('sawtooth', minor(-7), minor(-21), 1.2, 0.31, { attack: 0.045, filter: lowpass(3000, 130) }),
+      noise({ ...lowpass(260, 230, 0.7), peak: { at: 0.055, hz: 1050 } }, 0.28, 0.24,
+        { attack: 0.022, role: 'ignition' }),
+      ...notes.flatMap((hz, index) => [
+        tone('sine', hz, hz, 0.3, 0.16, {
+          start: 0.12 + index * 0.16, attack: 0.003, instrument: 'wood', note: index,
+        }),
+        tone('sine', hz * 3.2, hz * 3.2, 0.09, 0.032, {
+          start: 0.12 + index * 0.16, attack: 0.002, instrument: 'wood_partial', note: index,
+        }),
+      ]),
+      tone('sine', pentatonic(-7), pentatonic(-7), 0.48, 0.17,
+        { start: 0.62, attack: 0.018, instrument: 'settle' }),
     ];
   },
 
@@ -152,15 +210,27 @@ const recipes = {
   ui_start: () => arpeggio([minor(0), minor(2), minor(4)], 0.11, 0.12),
 
   glide() {
-    return [noise(bandpass(1150, 1150, 0.85), 2, 0.19, {
-      lfo: { target: 'cutoff', rate: 0.46, depth: 460 },
-    })];
+    return [
+      noise(bandpass(520, 720, 0.75), 2, 0.075, {
+        rhythm: { type: 'wing', interval: 0.45, timingJitter: 0.035, pitchJitter: 85 },
+        role: 'wing_beats',
+      }),
+      tone('sine', 196, 196, 2, 0.014, {
+        lfo: { target: 'gain', rate: 0.22, depth: 0.004 }, role: 'air_pad',
+      }),
+    ];
   },
 
   fire_breath() {
     return [
-      noise(bandpass(1650, 1650, 0.95), 2, 0.45, { crackle: true }),
-      tone('sine', 58, 58, 2, 0.12),
+      noise(lowpass(260, 420, 0.65), 2, 0.105, {
+        lfo: { target: 'gain', rate: 0.18, depth: 0.035 }, role: 'flame_rumble',
+      }),
+      noise(highpass(3600), 2, 0.018, {
+        rhythm: { type: 'crackle', minInterval: 0.06, maxInterval: 0.14 }, role: 'soft_crackle',
+      }),
+      noise({ ...lowpass(300, 260, 0.75), peak: { at: 0.08, hz: 1150 } }, 0.34, 0.15,
+        { attack: 0.035, once: true, role: 'ignition' }),
     ];
   },
 };

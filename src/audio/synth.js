@@ -8,27 +8,52 @@ export function whiteNoise(context, rng) {
   return buffer;
 }
 
-// The modulation signal leaves a low bed between short, irregular bursts.
-export function fireBursts(context, rng) {
-  const buffer = context.createBuffer(1, 2 * context.sampleRate, context.sampleRate);
-  const samples = buffer.getChannelData(0);
-  const rate = context.sampleRate;
-  samples.fill(-0.92);
-  for (let i = 0; i < samples.length; i += Math.ceil(rate * (0.018 + 0.036 * rng()))) {
-    const width = Math.min(Math.ceil(rate * (0.006 + 0.01 * rng())), samples.length - 1 - i);
-    const height = 0.35 + 0.57 * rng();
-    for (let j = 0; j < width; j++) {
-      const phase = j / width;
-      samples[i + j] += height * Math.min(phase / 0.14, (1 - phase) / 0.86);
-    }
-  }
-  return buffer;
+function sweep(param, from, to, start, end, bend) {
+  param.setValueAtTime(from, start);
+  if (bend) param.exponentialRampToValueAtTime(bend.hz, start + bend.at);
+  if (bend || from !== to) param.exponentialRampToValueAtTime(to, end);
 }
 
-function sweep(param, from, to, start, end, dip) {
-  param.setValueAtTime(from, start);
-  if (dip) param.exponentialRampToValueAtTime(dip.hz, start + dip.at);
-  if (dip || from !== to) param.exponentialRampToValueAtTime(to, end);
+function addPulse(samples, rate, at, attack, decay, height, pitchSamples, pitch) {
+  const start = Math.max(0, Math.floor(at * rate));
+  const end = Math.min(samples.length, Math.ceil((at + attack + decay) * rate));
+  for (let index = start; index < end; index++) {
+    const elapsed = index / rate - at;
+    const envelope = elapsed < attack ? elapsed / attack : 1 - (elapsed - attack) / decay;
+    samples[index] = Math.max(samples[index], height * Math.max(0, envelope));
+    if (pitchSamples) pitchSamples[index] = pitch;
+  }
+}
+
+function rhythmBuffers(context, rhythm, gain, rng) {
+  const rate = context.sampleRate;
+  let duration = 2;
+  if (rhythm.type === 'heartbeat') duration = 60 / rhythm.bpm;
+  if (rhythm.type === 'wing') duration = rhythm.interval * 10;
+  const buffer = context.createBuffer(1, Math.ceil(duration * rate), rate);
+  const samples = buffer.getChannelData(0);
+  let pitchBuffer;
+
+  if (rhythm.type === 'heartbeat') {
+    addPulse(samples, rate, 0, 0.018, 0.095, gain);
+    addPulse(samples, rate, rhythm.secondBeat, 0.015, 0.075, gain * 0.72);
+  } else if (rhythm.type === 'wing') {
+    pitchBuffer = context.createBuffer(1, samples.length, rate);
+    const pitch = pitchBuffer.getChannelData(0);
+    for (let beat = 0; beat < 10; beat++) {
+      const jitter = (rng() * 2 - 1) * rhythm.timingJitter;
+      const pitchJitter = (rng() * 2 - 1) * rhythm.pitchJitter;
+      addPulse(samples, rate, beat * rhythm.interval + jitter, 0.032, 0.13, gain,
+        pitch, pitchJitter);
+    }
+  } else if (rhythm.type === 'crackle') {
+    let at = rhythm.minInterval + rng() * (rhythm.maxInterval - rhythm.minInterval);
+    while (at < duration) {
+      addPulse(samples, rate, at, 0.0015, 0.007 + 0.006 * rng(), gain * (0.55 + 0.45 * rng()));
+      at += rhythm.minInterval + rng() * (rhythm.maxInterval - rhythm.minInterval);
+    }
+  }
+  return { gain: buffer, pitch: pitchBuffer };
 }
 
 export function createSynthVoice(context, output, onEnd) {
@@ -59,7 +84,8 @@ export function createSynthVoice(context, output, onEnd) {
 
     const start = now + spec.start;
     const end = start + spec.dur;
-    layer.stopAt = loop ? Infinity : end + TAIL;
+    const sustained = loop && !spec.once;
+    layer.stopAt = sustained ? Infinity : end + TAIL;
     const amp = node(context.createGain());
     const isTone = spec.kind === 'tone';
     const source = node(isTone ? context.createOscillator() : context.createBufferSource());
@@ -71,8 +97,9 @@ export function createSynthVoice(context, output, onEnd) {
     } else {
       source.buffer = getBuffer('noise');
       // Wrap at the buffer boundary so even long effects get a full tail.
-      source.loop = true;
-      offset = rng() * source.buffer.duration;
+      source.loop = !spec.once;
+      offset = rng() * (spec.once ? Math.max(0, source.buffer.duration - spec.dur)
+        : source.buffer.duration);
     }
     layer.sources.push({ source, offset });
 
@@ -83,7 +110,8 @@ export function createSynthVoice(context, output, onEnd) {
       filter.Q.value = spec.filter.q;
       cutoff = filter.frequency;
       const nyquist = context.sampleRate / 2;
-      sweep(cutoff, Math.min(spec.filter.f0, nyquist), Math.min(spec.filter.f1, nyquist), start, end);
+      sweep(cutoff, Math.min(spec.filter.f0, nyquist), Math.min(spec.filter.f1, nyquist), start, end,
+        spec.filter.peak && { at: spec.filter.peak.at, hz: Math.min(spec.filter.peak.hz, nyquist) });
       source.connect(filter);
       filter.connect(amp);
     } else {
@@ -97,23 +125,31 @@ export function createSynthVoice(context, output, onEnd) {
       oscillator.frequency.value = spec.lfo.rate;
       depth.gain.value = spec.lfo.depth;
       oscillator.connect(depth);
-      depth.connect(spec.lfo.target === 'cutoff' ? cutoff : source.detune);
+      const target = spec.lfo.target === 'cutoff' ? cutoff
+        : spec.lfo.target === 'gain' ? amp.gain : source.detune;
+      depth.connect(target);
       layer.sources.push({ source: oscillator });
     }
 
-    if (spec.crackle) {
+    if (spec.rhythm) {
+      const buffers = rhythmBuffers(context, spec.rhythm, spec.gain, rng);
       const modulation = node(context.createBufferSource());
-      const depth = node(context.createGain());
-      modulation.buffer = getBuffer('fire');
+      const modulationOffset = rng() * buffers.gain.duration;
+      modulation.buffer = buffers.gain;
       modulation.loop = true;
-      depth.gain.value = spec.gain;
-      modulation.connect(depth);
-      depth.connect(amp.gain);
-      layer.sources.push({ source: modulation, offset: rng() * modulation.buffer.duration });
+      modulation.connect(amp.gain);
+      layer.sources.push({ source: modulation, offset: modulationOffset });
+      if (buffers.pitch && cutoff) {
+        const pitch = node(context.createBufferSource());
+        pitch.buffer = buffers.pitch;
+        pitch.loop = true;
+        pitch.connect(cutoff);
+        layer.sources.push({ source: pitch, offset: modulationOffset });
+      }
     }
 
-    if (loop) {
-      amp.gain.value = spec.gain;
+    if (sustained) {
+      amp.gain.value = spec.rhythm ? 0 : spec.gain;
     } else {
       const peakAt = start + (spec.attack ?? (isTone ? 0.005 : 0.004));
       amp.gain.setValueAtTime(SILENT, start);
@@ -128,7 +164,7 @@ export function createSynthVoice(context, output, onEnd) {
       for (const { source, offset } of layer.sources) {
         if (offset === undefined) source.start(start);
         else source.start(start, offset);
-        if (!loop) source.stop(layer.stopAt);
+        if (!sustained) source.stop(layer.stopAt);
       }
     };
   }

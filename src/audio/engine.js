@@ -1,6 +1,6 @@
 import { CATALOG } from './catalog.js';
 import { recipe } from './recipes.js';
-import { createSynthVoice, fireBursts, whiteNoise } from './synth.js';
+import { createSynthVoice, whiteNoise } from './synth.js';
 import { createVoiceAllocator, STEAL_FADE } from './voices.js';
 
 const LOOP_FADE = 0.055;
@@ -135,11 +135,12 @@ export function createAudioEngine({ rng = Math.random, maxVoices = 16 } = {}) {
   });
 
   function getBuffer(name) {
-    buffers[name] ??= name === 'noise' ? whiteNoise(context, rng) : fireBursts(context, rng);
+    buffers[name] ??= whiteNoise(context, rng);
     return buffers[name];
   }
 
   function release(voice) {
+    if (voices.get(voice.id) !== voice) return;
     allocator.release(voice.id);
     voices.delete(voice.id);
     if (loops.get(voice.name) === voice) loops.delete(voice.name);
@@ -166,13 +167,13 @@ export function createAudioEngine({ rng = Math.random, maxVoices = 16 } = {}) {
     const now = context.currentTime;
     const nowMs = now * 1000;
     const nextStreak = nowMs - lastCoin <= COIN_STREAK_MS ? Math.min(8, coinStreak + 1) : 1;
-    const layers = recipe(name, name === 'coin' ? { streak: state?.streak ?? nextStreak } : loop ? undefined : state);
+    const layers = recipe(name, name === 'coin' ? { streak: state?.streak ?? nextStreak } : state);
     const decision = allocator.request(name, nowMs);
     if (!decision) return false;
     let voice;
     try {
       fadeOut(voices.get(decision.stolenId), STEAL_FADE);
-      voice = { id: decision.id, name };
+      voice = { id: decision.id, name, stateValue: level };
       voice.synth = createSynthVoice(context, graph.sfx, () => release(voice));
       voice.synth.start(layers, now, loop, getBuffer, rng);
       if (loop) ramp(voice.synth.gain, level, now, LOOP_FADE);
@@ -202,7 +203,26 @@ export function createAudioEngine({ rng = Math.random, maxVoices = 16 } = {}) {
   function setLoopGain(name, gain) {
     const voice = loops.get(name);
     if (voice && Number.isFinite(gain)) {
-      ramp(voice.synth.gain, clampGain(gain), context.currentTime, LOOP_FADE);
+      const level = clampGain(gain);
+      if (name === 'danger' && Math.abs(level - voice.stateValue) >= 0.05) {
+        const now = context.currentTime;
+        let replacement;
+        try {
+          replacement = { id: voice.id, name, stateValue: level };
+          replacement.synth = createSynthVoice(context, graph.sfx, () => release(replacement));
+          replacement.synth.start(recipe(name, { danger: level }), now, true, getBuffer, rng);
+          ramp(replacement.synth.gain, level, now, LOOP_FADE);
+          voices.set(voice.id, replacement);
+          loops.set(name, replacement);
+          ramp(voice.synth.gain, 0, now, LOOP_FADE);
+          voice.synth.stop(now + LOOP_FADE);
+        } catch {
+          replacement?.synth?.dispose(now);
+          ramp(voice.synth.gain, level, now, LOOP_FADE);
+        }
+      } else {
+        ramp(voice.synth.gain, level, context.currentTime, LOOP_FADE);
+      }
     }
   }
 

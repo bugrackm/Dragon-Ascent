@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { recipe } from '../src/audio/recipes.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { CATALOG } from '../src/audio/catalog.js';
@@ -115,16 +116,18 @@ test('renders a layered jump with sweeps, shared device-rate noise, and per-laye
   const firstNode = mock.nodes.length;
   assert.equal(engine.play('jump', { speed: 1 }), true);
   const [voice, air, noise, band, body, tone] = mock.nodes.slice(firstNode);
-  assert.deepEqual(mock.nodes.slice(firstNode).map((node) => node.kind),
+  // Expectations come from the recipe, so retuning the jump sound does not break this test.
+  const [flap] = recipe('jump', { speed: 1 });
+  assert.deepEqual(mock.nodes.slice(firstNode, firstNode + 6).map((node) => node.kind),
     ['gain', 'gain', 'buffer', 'filter', 'gain', 'oscillator']);
   assert.deepEqual(noise.started, [2, 0.5]);
   assert.equal(noise.buffer.length, 96000);
   assert.equal(noise.buffer.getChannelData(0)[0], -0.5);
-  assert.deepEqual(band.frequency.events, [['set', 2000, 2], ['exponential', 8000, 2.2]]);
+  assert.deepEqual(band.frequency.events, [['set', flap.filter.f0, 2], ['exponential', flap.filter.f1, 2 + flap.dur]]);
   assert.deepEqual(air.gain.events, [
-    ['set', 0.0001, 2], ['exponential', 0.075, 2.02], ['exponential', 0.0001, 2.2],
+    ['set', 0.0001, 2], ['exponential', flap.gain, 2 + flap.attack], ['exponential', 0.0001, 2 + flap.dur],
   ]);
-  assert.ok(noise.stopped > 2.2);
+  assert.ok(noise.stopped > 2 + flap.dur);
   assert.deepEqual(noise.outputs, [band]);
   assert.deepEqual(band.outputs, [air]);
   assert.deepEqual(air.outputs, [voice]);
@@ -134,6 +137,8 @@ test('renders a layered jump with sweeps, shared device-rate noise, and per-laye
   assert.equal(voice.outputs.length, 1);
   noise.end();
   assert.deepEqual(band.outputs, []);
+  // The voice is released only after its last layer ends.
+  for (const extra of mock.nodes.slice(firstNode + 6).filter((node) => node.kind === 'oscillator')) extra.end();
   assert.deepEqual(voice.outputs, []);
   engine.context.currentTime = 3;
   assert.equal(engine.play('crumble'), true);
@@ -216,18 +221,32 @@ test('all sounds render while running, with sustained loops and live danger gain
     assert.equal(engine.startLoop(name, { danger: 0.45 }), true, name);
     const [gain, ...chain] = mock.nodes.slice(firstNode);
     const sources = chain.filter((node) => node.started);
-    assert.ok(sources.every((node) => node.stopped === undefined));
+    let activeGain = gain;
+    let activeSources = sources;
     if (name === 'danger') {
-      assert.equal(sources.length, 3);
       assert.equal(gain.gain.events.at(-1)[1], 0.45);
+      const replacementStart = mock.nodes.length;
       engine.setLoopGain(name, 0.8);
-      assert.equal(gain.gain.events.at(-1)[1], 0.8);
+      const [replacementGain, ...replacementChain] = mock.nodes.slice(replacementStart);
+      activeGain = replacementGain;
+      activeSources = replacementChain.filter((node) => node.started);
+      assert.equal(replacementGain.gain.events.at(-1)[1], 0.8);
+      assert.ok(sources.every((node) => node.stopped > engine.context.currentTime));
+      for (const source of sources) source.end();
     }
-    if (name === 'fire_breath') assert.equal(sources.filter((node) => node.loop).length, 2);
+    if (name === 'fire_breath') {
+      const ignition = sources.filter((node) => node.stopped !== undefined);
+      assert.equal(ignition.length, 1);
+      assert.ok(ignition[0].stopped > engine.context.currentTime);
+      ignition[0].end();
+      activeSources = sources.filter((node) => node.stopped === undefined);
+    } else {
+      assert.ok(activeSources.every((node) => node.stopped === undefined));
+    }
     engine.stopLoop(name);
-    assert.ok(sources.every((node) => node.stopped > engine.context.currentTime));
-    for (const source of sources) source.end();
-    assert.deepEqual(gain.outputs, []);
+    assert.ok(activeSources.every((node) => node.stopped > engine.context.currentTime));
+    for (const source of activeSources) source.end();
+    assert.deepEqual(activeGain.outputs, []);
   }
 });
 
