@@ -17,6 +17,11 @@ export const DEFAULTS = Object.freeze({
   scrollSpeeds: Object.freeze([80, 110, 150, 185, 215, 250, 280, 310]), // kayma: stage speeds, each 0–500
   boost: Object.freeze([1500, 1.1]), // sicrama: speed 300–3000, duration 0.1–3
   pickupEvery: 40,    // pickup: 1–400 floors, rounded
+  pickupKind: null,   // pk: boost, wings or fire
+  wingLaunch: 2100,   // kanat: 800–3000
+  fireTime: 4,       // ates: 1–15 s
+  startItem: null,   // esya: wings or fire
+  enemies: true,      // dusman: 0 or 1
   coinChance: 0.35,   // coin: 0–1
   seed: null,         // seed: any string, including the empty string
   debug: false,       // debug: 0 or 1
@@ -54,8 +59,27 @@ export const DEFAULTS = Object.freeze({
     coinSize: 12,
     coinHeight: 30,
     boostSize: 28,
-    boostHeight: 34,
+    pickupHeight: 30,
     pickupJitter: 0.3,
+    itemCoins: 3,
+    wingImmunity: 0.6,
+    fireAura: 18,
+    enemyFirst: 40,
+    enemyPeak: 250,
+    enemyChance: 0.18,
+    enemySpacing: 3,
+    enemyRestClearance: 2,
+    flyerWidth: 44,
+    flyerHeight: 30,
+    flyerSpeed: Object.freeze([120, 220]),
+    bobberRadius: 18,
+    bobberAmplitude: 18,
+    bobberPeriod: 1.8,
+    bobberClearance: 60,
+    enemyKnockX: 380,
+    enemyKnockY: 500,
+    enemyImmunity: 1,
+    enemyCoins: 2,
     floorsAhead: 5,
     floorsBehind: 2,
     groundScreenFraction: 0.82,
@@ -76,7 +100,8 @@ export const DEFAULTS = Object.freeze({
   }),
 });
 
-const numbers = {
+const numbers = 
+{
   g: ['gravity', 1200, 6000],
   taban: ['jumpBase', 400, 2300],
   tavan: ['jumpMax', 400, 2800],
@@ -92,6 +117,8 @@ const numbers = {
   genis1: ['endWidth', 80, DEFAULTS.rules.width],
   kayma0: ['scroll0', 0, 500],
   pickup: ['pickupEvery', 1, 400],
+  kanat: ['wingLaunch', 800, DEFAULTS.rules.maxVerticalSpeed],
+  ates: ['fireTime', 1, 15],
   coin: ['coinChance', 0, 1],
 };
 
@@ -119,11 +146,16 @@ export function parseParams(searchString = '') {
     const value = readNumber(query.get(key));
     if (Number.isFinite(value)) params[name] = clamp(value, min, max);
   }
-  for (const [key, name] of [['duvar', 'walls'], ['debug', 'debug']]) {
+  for (const [key, name] of [['duvar', 'walls'], ['debug', 'debug'], ['dusman', 'enemies']]) {
     const value = readNumber(query.get(key));
     if (Number.isFinite(value)) params[name] = Math.round(clamp(value, 0, 1)) === 1;
   }
   params.pickupEvery = Math.round(params.pickupEvery);
+  const pickupKind = query.get('pk');
+  const itemKinds = ['wings', 'fire'];
+  if (pickupKind === 'boost' || itemKinds.includes(pickupKind)) params.pickupKind = pickupKind;
+  const startItem = query.get('esya');
+  if (itemKinds.includes(startItem)) params.startItem = startItem;
   if (query.get('kayma')?.split(',').length === 4) {
     // Older playtest links specified speeds only at 25, 100, 200 and 300.
     const legacy = readList(query, 'kayma', Array(4).fill([0, 500]), [70, 95, 125, 160]);
@@ -147,7 +179,7 @@ export function tuningEntries(params) {
   const keys = [
     ...Object.entries(numbers).map(([key, [name]]) => [key, name]),
     ['duvar', 'walls'], ['kayma', 'scrollSpeeds'], ['sicrama', 'boost'],
-    ['seed', 'seed'], ['debug', 'debug'],
+    ['pk', 'pickupKind'], ['esya', 'startItem'], ['dusman', 'enemies'], ['seed', 'seed'], ['debug', 'debug'],
   ];
   const format = (value) => typeof value === 'boolean' ? String(Number(value)) : value?.toString() ?? 'auto';
   return keys.map(([key, name]) => ({

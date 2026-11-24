@@ -1,6 +1,7 @@
 import { DEFAULTS, clamp } from '../params.js';
 import { stepPlayer } from '../physics.js';
 import { nextRandom } from '../rng.js';
+import { createPickup, schedulePickup } from './pickups.js';
 import { platformRange, VANISH_CYCLE } from './platforms.js';
 
 export function nextIntroduction(floor, rules = DEFAULTS.rules) {
@@ -9,15 +10,6 @@ export function nextIntroduction(floor, rules = DEFAULTS.rules) {
   if (floor < rules.crumblingFirst) return { type: 'crumbling', floor: rules.crumblingFirst };
   if (floor < rules.vanishingFirst) return { type: 'vanishing', floor: rules.vanishingFirst };
   return null;
-}
-
-export function schedulePickup(rng, after, p) {
-  const roll = nextRandom(rng);
-  const spread = p.rules.pickupJitter;
-  const minInterval = Math.ceil(p.pickupEvery * (1 - spread));
-  const maxInterval = Math.floor(p.pickupEvery * (1 + spread));
-  const interval = minInterval + Math.floor(roll.value * (maxInterval - minInterval + 1));
-  return { index: after + interval, rng: roll.state };
 }
 
 export function baseJumpTravel(p) {
@@ -163,15 +155,14 @@ function makeSide(backbone, width, type, roll, phase, p) {
   return side;
 }
 
-function placeItems(platform, hasCoin, hasBoost, p) {
+function placeCoin(platform, hasPickup, p) {
   const { width, y } = platform;
-  const { coinHeight, coinSize, boostHeight, boostSize } = p.rules;
-  if (hasCoin) platform.coin = { offset: width * (hasBoost ? 0.25 : 0.5), y: y - coinHeight, size: coinSize };
-  if (hasBoost) platform.pickup = { offset: width * (hasCoin ? 0.75 : 0.5), y: y - boostHeight, size: boostSize };
+  const { coinHeight, coinSize } = p.rules;
+  platform.coin = { offset: width * (hasPickup ? 0.25 : 0.5), y: y - coinHeight, size: coinSize };
 }
 
-export function generateFloor(previous, generation, travel, p) {
-  let { rng, nextPickup, lastSpring } = generation;
+export function generateFloor(previous, generation, travel, p, seed) {
+  let { rng, nextPickup, lastSpring, deferredPickup } = generation;
   function roll() {
     const next = nextRandom(rng);
     rng = next.state;
@@ -201,16 +192,21 @@ export function generateFloor(previous, generation, travel, p) {
     const sideType = index === rules.vanishingFirst || (index > rules.vanishingFirst && roll() < 0.5)
       ? 'vanishing' : 'crumbling';
     side = makeSide(backbone, width, sideType, roll(), roll(), p);
-    if (side) placeItems(side, true, false, p);
+    if (side) placeCoin(side, false, p);
   }
 
-  const hasBoost = index === nextPickup;
-  placeItems(backbone, roll() < p.coinChance, hasBoost, p);
-  if (hasBoost) {
+  const pickupSlot = index === nextPickup;
+  const hasPickup = !milestone && (pickupSlot || deferredPickup);
+  const hasCoin = roll() < p.coinChance;
+  if (hasCoin) placeCoin(backbone, hasPickup, p);
+  if (hasPickup) backbone.pickup = createPickup(backbone, hasCoin, seed, p);
+  // Defer a milestone pickup by one floor while keeping the tower RNG cadence.
+  deferredPickup = milestone && pickupSlot;
+  if (pickupSlot) {
     const scheduled = schedulePickup(rng, index, p);
     rng = scheduled.rng;
     nextPickup = scheduled.index;
   }
   if (type === 'spring') lastSpring = index;
-  return { backbone, side, generation: { rng, nextPickup, lastSpring } };
+  return { backbone, side, generation: { rng, nextPickup, lastSpring, deferredPickup } };
 }

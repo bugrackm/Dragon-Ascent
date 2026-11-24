@@ -175,27 +175,29 @@ test('a delayed controller and tower reproduce the same run', () => {
 });
 
 for (const mode of ['idle', 'base', 'momentum']) {
-  test(`${mode} difficulty gate over 200 seeds with 0.15 s input latency`, (t) => {
-    const results = Array.from({ length: 200 }, (_, i) => runBot(`bot-${i}`, p, mode));
-    assert.ok(results.every((r) => r.state === 'dead'));
-    const floors = results.map((r) => r.floor).sort((a, b) => a - b);
-    const median = (floors[99] + floors[100]) / 2;
-    const reached = floors.filter((floor) => floor >= 250).length;
-    t.diagnostic(`Death floors min/Q1/median/Q3/max: ${floors[0]}/${floors[49]}/${median}/${floors[149]}/${floors[199]}; reached 250: ${reached}/200.`);
-    if (mode === 'idle') assert.ok(floors[199] < 12);
-    if (mode === 'base') {
-      assert.ok(results.every((r) => r.maxSpeed <= p.jumpBase / p.k));
-      // Without speed jumps the tower cannot be climbed: with no overlap between floors and
-      // 0.44 s bounces, base-speed hops cannot cross a platform plus a gap (measured
-      // 2026-11-23: median floor 5). The original 120–280 band was unrealistic.
-      assert.ok(floors[199] < 120, `Base-only bot reached floor ${floors[199]} without speed jumps`);
-    }
-    if (mode === 'momentum') {
-      const launches = results.reduce((n, r) => n + r.launches, 0);
-      const higher = results.reduce((n, r) => n + r.landedHigher, 0);
-      assert.ok(launches > 0);
-      t.diagnostic(`Speed jumps with a 3+ floor apex landing higher: ${higher}/${launches} (${(100 * higher / launches).toFixed(2)}%), excluding spring and boost flights.`);
-      assert.ok(reached >= 140 && median >= 300);
-    }
-  });
+  for (const params of [p, parseParams('?dusman=0')]) {
+    const enemies = params.enemies ? 'enemies on' : 'enemies off';
+    test(`${mode} difficulty gate over 200 seeds with 0.15 s steering latency, ${enemies}`, (t) => {
+      const results = Array.from({ length: 200 }, (_, i) => runBot(`bot-${i}`, params, mode));
+      assert.ok(results.every((r) => r.state === 'dead'));
+      const floors = results.map((r) => r.floor).sort((a, b) => a - b);
+      const median = (floors[99] + floors[100]) / 2;
+      const reached = floors.filter((floor) => floor >= 250).length;
+      t.diagnostic(`Death floors min/Q1/median/Q3/max: ${floors[0]}/${floors[49]}/${median}/${floors[149]}/${floors[199]}; reached 250: ${reached}/200.`);
+      if (mode === 'idle') assert.ok(floors[199] < 12);
+      if (mode === 'base') {
+        assert.ok(results.every((r) => r.maxSpeed <= params.jumpBase / params.k));
+        assert.ok(floors[199] < 120, `Base-only bot reached floor ${floors[199]} without speed jumps`);
+      }
+      if (mode === 'momentum') {
+        const launches = results.reduce((n, r) => n + r.launches, 0);
+        const higher = results.reduce((n, r) => n + r.landedHigher, 0);
+        const bumps = results.reduce((n, r) => n + r.bumps, 0);
+        assert.ok(launches > 0);
+        assert.equal(bumps > 0, params.enemies);
+        t.diagnostic(`Speed jumps with a 3+ floor apex landing higher: ${higher}/${launches} (${(100 * higher / launches).toFixed(2)}%), excluding spring and pickup-assisted flights. Enemy bumps: ${bumps}.`);
+        assert.ok(reached >= 140 && median >= 300);
+      }
+    });
+  }
 }

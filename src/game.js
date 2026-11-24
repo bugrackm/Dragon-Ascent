@@ -1,7 +1,9 @@
 import { clamp } from './params.js';
-import { jumpHeight, jumpSpeed, overlapsX, stepPlayer } from './physics.js';
+import { jumpHeight, jumpSpeed, stepPlayer } from './physics.js';
 import { hashString } from './rng.js';
-import { isLandable, platformState, platformX, recordLanding } from './world/platforms.js';
+import { enemyInteractions, fireBurst } from './world/enemies.js';
+import { touchesItem } from './world/pickups.js';
+import { platformState, recordLanding } from './world/platforms.js';
 import { createTower, updateTower } from './world/tower.js';
 
 export const KICK_TIME = 0.25; // seconds a wall-bounce flash stays visible
@@ -34,6 +36,11 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight) {
     params: p,
     state: 'ready',
     player,
+    item: p.startItem,
+    fireUntil: 0,
+    flap: null,
+    burst: null,
+    immuneUntil: 0,
     viewHeight,
     cameraY,
     tower: updateTower(createTower(hashString(seed), p), cameraY, viewHeight, p),
@@ -68,45 +75,45 @@ export function resizeGame(game, viewHeight) {
   return { ...next, previous: snapshot(next) };
 }
 
-function touches(player, item, platform, time, p) {
-  const halfSize = item.size / 2;
-  return player.y > item.y - halfSize
-    && player.y - p.rules.playerHeight < item.y + halfSize
-    && isLandable(platform, time)
-    && overlapsX(player.x, p.rules.playerWidth / 2, platformX(platform, time) + item.offset - halfSize,
-      item.size, p);
-}
-
 function updatePlatforms(game, player, landing, dt, events) {
   const { tower, params: p } = game;
   const tick = game.tick + 1;
   const time = game.tick * dt;
   let platforms = tower.platforms;
-  let { coins, coinStreak, lastCoinTick } = game;
+  let { coins, coinStreak, lastCoinTick, item } = game;
   if ((tick - lastCoinTick) * dt > COIN_STREAK_TIME) coinStreak = 0;
   for (let i = 0; i < platforms.length; i++) {
     const platform = platforms[i];
     let next = platform === landing ? recordLanding(platform, tick * dt) : platform;
-    const coin = platform.coin && touches(player, platform.coin, platform, time, p);
-    const boost = platform.pickup && touches(player, platform.pickup, platform, time, p);
-    if (coin || boost) {
+    const coin = platform.coin && touchesItem(player, platform.coin, platform, time, p);
+    const pickup = platform.pickup && touchesItem(player, platform.pickup, platform, time, p);
+    if (coin || pickup) {
       if (coin) {
         coins++;
         lastCoinTick = tick;
         coinStreak = Math.min(8, coinStreak + 1);
         events.push({ type: 'coin', streak: coinStreak });
       }
-      if (boost) {
-        player = { ...player, vy: -p.boost[0], boostLeft: p.boost[1] };
-        events.push({ type: 'boost' }); // boost has its own full sound; no extra pickup jingle on top
+      if (pickup) {
+        const kind = platform.pickup.kind ?? 'boost';
+        if (kind === 'boost') {
+          player = { ...player, vy: -p.boost[0], boostLeft: p.boost[1] };
+          events.push({ type: 'boost' });
+        } else if (item) {
+          coins += p.rules.itemCoins;
+          events.push({ type: 'item_full', kind });
+        } else {
+          item = kind;
+          events.push({ type: 'pickup', kind });
+        }
       }
-      next = { ...next, coin: coin ? undefined : next.coin, pickup: boost ? undefined : next.pickup };
+      next = { ...next, coin: coin ? undefined : next.coin, pickup: pickup ? undefined : next.pickup };
     }
     if (next === platform) continue;
     if (platforms === tower.platforms) platforms = platforms.slice();
     platforms[i] = next;
   }
-  return { player, coins, coinStreak, lastCoinTick,
+  return { player, coins, coinStreak, lastCoinTick, item,
     tower: platforms === tower.platforms ? tower : { ...tower, platforms } };
 }
 
@@ -163,6 +170,27 @@ function startGame(game) {
   };
 }
 
+function useItem(game, tick, dt, events) {
+  const { player, params: p } = game;
+  if (game.item === 'wings') {
+    events.push({ type: 'wings' });
+    return {
+      ...game, item: null, flap: { tick },
+      player: { ...player, vy: Math.min(player.vy, -p.wingLaunch) },
+      immuneUntil: Math.max(game.immuneUntil, tick + Math.ceil(p.rules.wingImmunity / dt)),
+    };
+  }
+  const result = fireBurst(game.tower.enemies, game.cameraY, game.viewHeight, game.tick * dt, p);
+  events.push(...result.events, { type: 'fire_burst', burned: result.events.length });
+  if (game.fireUntil < tick) events.push({ type: 'fire_start' });
+  return {
+    ...game, item: null, fireUntil: tick + Math.ceil(p.fireTime / dt),
+    burst: { tick, x: player.x, y: player.y - p.rules.playerHeight / 2 },
+    tower: { ...game.tower, enemies: result.enemies },
+    coins: game.coins + result.coins,
+  };
+}
+
 export function stepGame(game, input, dt) {
   const p = game.params;
   const rules = p.rules;
@@ -178,6 +206,7 @@ export function stepGame(game, input, dt) {
   const tick = game.tick + 1;
   const time = game.tick * dt;
   const events = [];
+  if (input.use && game.item) game = useItem(game, tick, dt, events);
   const result = stepPlayer(game.player, input, game.tower.platforms, p, dt, time);
   const { landing, wallBounce } = result.events;
   let { floor, takeoff, pop, kick, trail, milestones } = game;
@@ -201,7 +230,19 @@ export function stepGame(game, input, dt) {
     }
   }
 
-  const { player, coins, coinStreak, lastCoinTick, tower } = updatePlatforms(game, result.player, landing, dt, events);
+  let { player, coins, coinStreak, lastCoinTick, tower, item } =
+    updatePlatforms(game, result.player, landing, dt, events);
+  if (game.fireUntil === tick) events.push({ type: 'fire_end' });
+  let immuneUntil = game.immuneUntil;
+  if (tower.enemies.length) {
+    const encounter = enemyInteractions(tower.enemies, player, game.fireUntil > tick, immuneUntil, tick, dt, p);
+    if (encounter) {
+      ({ player, immuneUntil } = encounter);
+      coins += encounter.coins;
+      if (encounter.enemies !== tower.enemies) tower = { ...tower, enemies: encounter.enemies };
+      events.push(...encounter.events);
+    }
+  }
   const scroll = updateScroll(game.scroll, floor, tick, dt, p, events);
   const playerTop = player.y - rules.playerHeight;
   const followY = playerTop - rules.followScreenFraction * game.viewHeight;
@@ -219,7 +260,7 @@ export function stepGame(game, input, dt) {
   }
 
   return {
-    ...game, state, player, cameraY, floor, coins, coinStreak, lastCoinTick, milestones,
+    ...game, state, player, item, immuneUntil, cameraY, floor, coins, coinStreak, lastCoinTick, milestones,
     takeoff, pop, kick, tick, trail, scroll, danger, events,
     best: Math.max(game.best, floor),
     tower: updateTower(tower, cameraY, game.viewHeight, p),

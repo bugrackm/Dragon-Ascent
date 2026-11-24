@@ -28,3 +28,20 @@ test('URL parsing ignores unknown and invalid input, clamps numbers, and parses 
   assert.equal(tuningEntries(params).find(({ key }) => key === 'kat').changed, true);
   assert.equal(tuningEntries(params).find(({ key }) => key === 'g').changed, false);
 });
+
+test('item tuning clamps launch and fire duration and lists the starting item', () => {
+  const params = parseParams('?kanat=4000&ates=0.5&esya=fire');
+  assert.equal(p.wingLaunch, 2100);
+  assert.equal(p.fireTime, 4);
+  assert.equal(params.wingLaunch, 3000);
+  assert.equal(params.fireTime, 1);
+  assert.equal(params.startItem, 'fire');
+  assert.equal(parseParams('?kanat=799').wingLaunch, 800);
+  assert.equal(parseParams('?ates=20').fireTime, 15);
+  assert.equal(parseParams('?esya=boost').startItem, null);
+  assert.deepEqual(tuningEntries(params).filter(({ key }) => ['kanat', 'ates', 'esya'].includes(key)), [
+    { key: 'kanat', value: '3000', changed: true },
+    { key: 'ates', value: '1', changed: true },
+    { key: 'esya', value: 'fire', changed: true },
+  ]);
+});

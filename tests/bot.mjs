@@ -1,5 +1,6 @@
 import { createGame, stepGame } from '../src/game.js';
 import { jumpHeight, jumpSpeed, stepPlayer } from '../src/physics.js';
+import { enemyInteractions, enemyOnScreen, enemyPosition } from '../src/world/enemies.js';
 import { platformX } from '../src/world/platforms.js';
 
 const idle = {};
@@ -16,33 +17,63 @@ function towardNext(game, p) {
   return idle;
 }
 
+function shouldUseItem(game, p) {
+  if (game.item === 'wings') {
+    const drop = game.player.y + game.takeoff.floor * p.floorGap;
+    return game.player.vy > 0 && (game.danger >= 0.55 || drop >= 1.5 * p.floorGap);
+  }
+  if (game.item === 'fire') {
+    return game.tower.enemies.some((enemy) => {
+      const { y } = enemyPosition(enemy, game.tick * p.rules.step, p);
+      return Math.abs(y - game.player.y) <= 300 && enemyOnScreen(y, game.cameraY, game.viewHeight, p);
+    });
+  }
+  return false;
+}
+
 // Consider holding left, holding right or releasing until the next landing.
-// Judge only platforms on screen, at their observed positions. Prefer gaining
-// height and carrying speed into the following jump. A wall rebound is fine.
+// Use platforms at their observed positions, visible enemies, and the effects
+// already active. No candidate path checks for future pickup collections.
 function momentumDecision(game, held, delay, p) {
   const dt = p.rules.step;
   const time = game.tick * dt;
   const platforms = game.tower.platforms.filter((f) => f.backbone &&
     f.y >= game.cameraY && f.y <= game.cameraY + game.viewHeight)
     .map((f) => f.type === 'moving' ? { ...f, x: platformX(f, time), type: 'solid' } : f);
-  let start = game.player;
-  for (let i = 0; i < delay; i++) start = stepPlayer(start, held, platforms, p, dt).player;
+  const enemies = game.tower.enemies.filter((enemy) => enemyOnScreen(enemyPosition(enemy, time, p).y,
+    game.cameraY, game.viewHeight, p));
+  function project(state, input, tick) {
+    const step = stepPlayer(state.player, input, platforms, p, dt);
+    const encounter = state.enemies.length
+      ? enemyInteractions(state.enemies, step.player, game.fireUntil > tick, state.immuneUntil, tick, dt, p) : null;
+    return {
+      player: encounter?.player ?? step.player,
+      enemies: encounter?.enemies ?? state.enemies,
+      immuneUntil: encounter?.immuneUntil ?? state.immuneUntil,
+      bumps: state.bumps + Number(encounter?.immuneUntil > state.immuneUntil),
+      landing: step.events.landing,
+    };
+  }
+  let start = {
+    player: game.player, immuneUntil: game.immuneUntil, enemies, bumps: 0,
+  };
+  for (let i = 1; i <= delay; i++) start = project(start, held, game.tick + i);
   let best = held;
   let high = -Infinity;
   for (const input of directions) {
-    let player = start;
-    for (let i = 0; i < 3 / dt; i++) {
-      const step = stepPlayer(player, input, platforms, p, dt);
-      player = step.player;
-      if (step.events.landing) {
-        const score = step.events.landing.index + jumpHeight(-player.vy, p) / p.floorGap * 0.65;
+    let state = start;
+    for (let i = 1; i <= 3 / dt; i++) {
+      state = project(state, input, game.tick + delay + i);
+      if (state.landing) {
+        const height = jumpHeight(Math.max(0, -state.player.vy), p) / p.floorGap;
+        const score = state.landing.index + height * 0.65 - (state.bumps - start.bumps) * 2;
         if (score > high) {
           high = score;
           best = input;
         }
         break;
       }
-      if (player.y > game.cameraY + game.viewHeight + p.rules.playerHeight) break;
+      if (state.player.y > game.cameraY + game.viewHeight + p.rules.playerHeight) break;
     }
   }
   return best;
@@ -62,6 +93,7 @@ export function runBot(seed, p, mode) {
   let launches = 0;
   let landedHigher = 0;
   let maxSpeed = 0;
+  let bumps = 0;
   while (game.state === 'running') {
     if (mode === 'base') {
       const slot = game.tick % delay;
@@ -75,21 +107,23 @@ export function runBot(seed, p, mode) {
       held = planned;
       planned = momentumDecision(game, held, delay, p);
     }
-    const next = stepGame(game, held, dt);
+    const input = mode === 'momentum' && shouldUseItem(game, p) ? { ...held, use: true } : held;
+    const next = stepGame(game, input, dt);
+    if (next.events.some(({ type }) => type === 'enemy_bump')) bumps++;
     maxSpeed = Math.max(maxSpeed, Math.abs(next.player.vx));
-    if (next.takeoff !== game.takeoff) {
-      if (big && next.state === 'running' && next.takeoff.floor > game.takeoff.floor) landedHigher++;
-      // Isolate momentum: no spring launches or flights extended by pickups.
-      const speed = jumpSpeed(next.player.vx, p);
-      big = next.state === 'running' && next.takeoff.speed === speed
-        && jumpHeight(speed, p) >= p.rules.bigJumpFloors * p.floorGap;
-      if (big) launches++;
-    }
-    if (big && next.player.boostLeft > 0) {
+    const assisted = next.player.boostLeft > 0 || next.flap !== game.flap;
+    if (big && assisted) {
       big = false;
       launches--;
     }
+    if (next.takeoff !== game.takeoff) {
+      if (big && next.state === 'running' && next.takeoff.floor > game.takeoff.floor) landedHigher++;
+      const speed = jumpSpeed(next.player.vx, p);
+      big = !assisted && next.state === 'running' && next.takeoff.speed === speed
+        && jumpHeight(speed, p) >= p.rules.bigJumpFloors * p.floorGap;
+      if (big) launches++;
+    }
     game = next;
   }
-  return { floor: game.floor, state: game.state, tick: game.tick, launches, landedHigher, maxSpeed };
+  return { floor: game.floor, state: game.state, tick: game.tick, launches, landedHigher, maxSpeed, bumps };
 }

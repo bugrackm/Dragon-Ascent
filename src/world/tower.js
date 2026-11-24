@@ -1,29 +1,40 @@
-import { baseJumpTravel, generateFloor, schedulePickup } from './generator.js';
+import { cullEnemies, generateEnemy } from './enemies.js';
+import { baseJumpTravel, generateFloor } from './generator.js';
+import { schedulePickup } from './pickups.js';
 
 export function createTower(rng, p) {
   const ground = { type: 'solid', x: 0, y: 0, width: p.rules.width, index: 0, backbone: true };
   const pickup = schedulePickup(rng, 0, p);
   return {
-    generation: { rng: pickup.rng, nextPickup: pickup.index, lastSpring: -Infinity },
+    seed: rng,
+    generation: { rng: pickup.rng, nextPickup: pickup.index, lastSpring: -Infinity, deferredPickup: false },
     travel: baseJumpTravel(p),
     highest: ground,
     platforms: [ground],
+    enemies: [],
+    lastEnemyFloor: -Infinity,
     params: p,
   };
 }
 
 export function ensureFloors(tower, upToFloor) {
-  let { highest, generation } = tower;
+  let { highest, generation, enemies, lastEnemyFloor } = tower;
   if (highest.index >= upToFloor) return tower;
 
   const platforms = tower.platforms.slice();
   while (highest.index < upToFloor) {
-    const next = generateFloor(highest, generation, tower.travel, tower.params);
+    const next = generateFloor(highest, generation, tower.travel, tower.params, tower.seed);
+    const enemy = generateEnemy(highest, next.backbone, lastEnemyFloor, tower.seed, tower.params);
+    if (enemy) {
+      if (enemies === tower.enemies) enemies = enemies.slice();
+      enemies.push(enemy);
+      lastEnemyFloor = enemy.floor;
+    }
     ({ backbone: highest, generation } = next);
     platforms.push(highest);
     if (next.side) platforms.push(next.side);
   }
-  return { ...tower, highest, generation, platforms };
+  return { ...tower, highest, generation, platforms, enemies, lastEnemyFloor };
 }
 
 export function updateTower(tower, cameraY, viewHeight, p) {
@@ -33,5 +44,7 @@ export function updateTower(tower, cameraY, viewHeight, p) {
     tower = { ...tower, platforms: first === -1 ? [] : tower.platforms.slice(first) };
   }
   const lastIndex = Math.ceil(-cameraY / p.floorGap) + p.rules.floorsAhead;
-  return ensureFloors(tower, lastIndex);
+  tower = ensureFloors(tower, lastIndex);
+  const enemies = cullEnemies(tower.enemies, firstY, p);
+  return enemies === tower.enemies ? tower : { ...tower, enemies };
 }

@@ -10,7 +10,7 @@ export function advance(game, frameDt, input, p = game.params) {
   for (let i = 0; i < steps; i++) {
     // A script can supply input at exact simulation ticks for reproducible tests.
     const current = typeof input === 'function' ? input(game.tick * dt) : input;
-    game = stepGame(game, i && current.start ? { ...current, start: false } : current, dt);
+    game = stepGame(game, i && (current.start || current.use) ? { ...current, start: false, use: false } : current, dt);
     events.push(...game.events);
   }
 
