@@ -120,6 +120,72 @@ body {
   transform: translateX(-50%);
 }
 
+#effects {
+  display: flex;
+  gap: 6px;
+}
+
+.effect {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 21px;
+  margin-top: 6px;
+  padding: 3px 5px;
+  background: #0b0e12e8;
+  border: 1px solid #45515d;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.boost { --effect-color: #55e7ec; }
+.wings { --effect-color: #f5fbff; }
+.fire { --effect-color: #ffad54; }
+
+.effect-icon {
+  width: 11px;
+  height: 11px;
+  background: var(--effect-color);
+}
+
+.wings .effect-icon { clip-path: polygon(0 0, 50% 67%, 100% 0, 100% 33%, 50% 100%, 0 33%); }
+.fire .effect-icon { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+
+#item-button {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 2px solid var(--effect-color);
+  border-radius: 50%;
+  background: #0b0e12ed;
+  color: var(--effect-color);
+  font: 700 14px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#item-button .effect-icon { width: 24px; height: 24px; }
+
+.effect-track {
+  width: 21px;
+  height: 3px;
+  background: #45515d;
+}
+
+.effect-track span {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: var(--effect-color);
+}
+
 #status {
   position: absolute;
   inset: 0;

@@ -9,7 +9,7 @@ const p = parseParams(window.location.search);
 const stage = document.querySelector('#stage');
 const canvas = document.querySelector('#world');
 const audio = createAudioBridge(document.querySelector('#mute-sound'));
-const input = createInput(stage);
+const input = createInput(stage, document.querySelector('#item-button'));
 const render = createRenderer(canvas, p);
 
 function randomSeed() {
@@ -54,7 +54,7 @@ function frame(now) {
     if (paused && controls.start) {
       paused = false;
       audio.resume();
-      // The resume tap must not keep steering while the finger is still down.
+      // Clear steering and item use from the resume gesture.
       input.clear();
     } else if (!paused) {
       if (controls.start && game.state === 'dead' && p.seed === null
@@ -64,7 +64,7 @@ function frame(now) {
       const next = advance(game, frameDt, controls);
       ({ game, alpha } = next);
       events = next.events;
-      if (next.steps) input.consumeStart();
+      if (next.steps) input.consumePresses();
     }
     audio.update(game, events, paused);
     render(game, alpha, frameDt, paused);

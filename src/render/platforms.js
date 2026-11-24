@@ -1,6 +1,7 @@
 import {
   CRUMBLE_DELAY, SPRING_ANIMATION, platformRange, platformState, platformX,
 } from '../world/platforms.js';
+import { drawPickup } from './objects.js';
 
 const HEIGHT = 12;
 
@@ -100,5 +101,5 @@ export function drawPlatform(ctx, platform, cameraY, time) {
 
   ctx.globalAlpha = 1;
   if (state !== 'falling' && platform.coin) drawItem(ctx, platform.coin, x, cameraY, '#ffd362');
-  if (platform.pickup) drawItem(ctx, platform.pickup, x, cameraY, '#55e7ec');
+  if (platform.pickup) drawPickup(ctx, platform.pickup, x, cameraY);
 }

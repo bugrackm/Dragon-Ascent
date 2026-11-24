@@ -2,6 +2,7 @@ import { KICK_TIME } from '../game.js';
 import { clamp, tuningEntries } from '../params.js';
 import { jumpHeight, wrapX } from '../physics.js';
 import { nextIntroduction } from '../world/generator.js';
+import { drawEnemies, drawFireWarning, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
 
 function drawPlayer(ctx, x, feet, color, alpha, p) {
@@ -33,15 +34,18 @@ function drawWorld(ctx, game, alpha, fast) {
   const time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;
   for (const platform of game.tower.platforms) {
     const y = platform.y - cameraY;
-    if (y < -48 || y > viewHeight + p.rules.boostHeight + p.rules.boostSize) continue;
+    if (y < -48 || y > viewHeight + p.rules.pickupHeight + p.rules.boostSize) continue;
     drawPlatform(ctx, platform, cameraY, time);
   }
 
+  drawEnemies(ctx, game.tower.enemies, cameraY, viewHeight, time, p);
   for (let i = 0; i < game.trail.length; i++) {
     const point = game.trail[i];
     drawPlayer(ctx, point.x, point.y - cameraY, '#6de2ed', 0.2 * (i + 1) / p.rules.trailSamples, p);
   }
-  drawPlayer(ctx, x, feet, fast ? '#d9faff' : '#a9bccc', 1, p);
+  drawItemEffects(ctx, game, x, feet, cameraY, alpha);
+  const blink = game.tick < game.immuneUntil && Math.floor(time * 16) % 2 === 0;
+  drawPlayer(ctx, x, feet, fast ? '#d9faff' : '#a9bccc', blink ? 0.3 : 1, p);
 
   if (game.kick) {
     const t = (game.tick - game.kick.tick + alpha) * p.rules.step / KICK_TIME;
@@ -69,6 +73,25 @@ function drawWorld(ctx, game, alpha, fast) {
   ctx.globalAlpha = 0.36 + 0.18 * Math.sin((game.tick + alpha) * 0.23);
   ctx.fillRect(0, viewHeight - fireHeight, width, fireHeight);
   ctx.globalAlpha = 1;
+  drawFireWarning(ctx, game.danger, width, viewHeight, time);
+}
+
+function renderEffects(hud, game) {
+  const { fireUntil, tick, params: p } = game;
+  const active = game.state === 'running';
+  const timers = [
+    ['boost', game.player.boostLeft, p.boost[1]],
+    ['fire', (fireUntil - tick) * p.rules.step, p.fireTime],
+  ];
+  const labels = [];
+  for (const [kind, seconds, total] of timers) {
+    const icon = hud[kind];
+    icon.hidden = !active || seconds <= 1e-9;
+    if (icon.hidden) continue;
+    icon.lastElementChild.firstElementChild.style.transform = `scaleX(${clamp(seconds / total, 0, 1)})`;
+    labels.push(`${kind} ${seconds.toFixed(1)}s`);
+  }
+  return labels.join(', ') || 'none';
 }
 
 export function createRenderer(canvas, p) {
@@ -82,6 +105,9 @@ export function createRenderer(canvas, p) {
   const title = document.querySelector('#status-title');
   const detail = document.querySelector('#status-detail');
   const stats = document.querySelector('#stats');
+  const itemButton = document.querySelector('#item-button');
+  const effectsHud = Object.fromEntries(['boost', 'fire']
+    .map((kind) => [kind, document.querySelector(`#effect-${kind}`)]));
   const threshold = p.jumpMax > p.jumpBase ? p.jumpBase / p.k : Infinity;
   mark.style.left = `${clamp(threshold / p.maxSpeed, 0, 1) * 100}%`;
 
@@ -104,6 +130,12 @@ export function createRenderer(canvas, p) {
     const speed = Math.abs(game.player.vx);
     const fast = speed > threshold;
     drawWorld(ctx, game, alpha, fast);
+    const activeEffects = renderEffects(effectsHud, game);
+    itemButton.hidden = paused || game.state !== 'running' || !game.item;
+    if (!itemButton.hidden && itemButton.className !== game.item) {
+      itemButton.className = game.item;
+      itemButton.setAttribute('aria-label', `Use ${game.item}`);
+    }
     if (floor.textContent !== `Floor ${game.floor}`) floor.textContent = `Floor ${game.floor}`;
     if (coins.textContent !== `Coins ${game.coins}`) coins.textContent = `Coins ${game.coins}`;
     hurry.hidden = paused || game.state !== 'running' || game.tick >= game.scroll.hurryUntil;
@@ -142,7 +174,7 @@ export function createRenderer(canvas, p) {
           : '–';
         const next = nextIntroduction(game.floor, p.rules);
         const introduction = next ? `${next.type} (floor ${next.floor})` : 'all introduced';
-        stats.textContent = `vx ${game.player.vx.toFixed(0)}  vy ${game.player.vy.toFixed(0)}\nJump ${lastJump}\nScroll ${game.scroll.speed.toFixed(1)} u/s · Frame p95 ${p95} ms\nSeed ${game.seed || '(empty)'}\nNext platform: ${introduction}`;
+        stats.textContent = `vx ${game.player.vx.toFixed(0)}  vy ${game.player.vy.toFixed(0)}\nJump ${lastJump}\nScroll ${game.scroll.speed.toFixed(1)} u/s · Frame p95 ${p95} ms\nSeed ${game.seed || '(empty)'}\nNext platform: ${introduction}\nEffects: ${activeEffects}\nEnemies: ${game.tower.enemies.length}`;
       }
     }
   };

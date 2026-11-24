@@ -22,6 +22,14 @@
           <div id="speed-mark"></div>
         </div>
       </div>
+      <div id="effects">
+        <span id="effect-boost" class="effect boost" role="img" aria-label="Boost" hidden>
+          <span class="effect-icon"></span><span class="effect-track"><span></span></span>
+        </span>
+        <span id="effect-fire" class="effect fire" role="img" aria-label="Fire aura" hidden>
+          <span class="effect-icon"></span><span class="effect-track"><span></span></span>
+        </span>
+      </div>
       <aside id="debug" hidden>
         <pre id="stats"></pre>
         <div id="tuning"></div>
@@ -34,6 +42,9 @@
         <p id="status-detail">Tap to start</p>
       </div>
     </div>
+    <button id="item-button" type="button" aria-label="Use held item" hidden>
+      <span class="effect-icon" aria-hidden="true"></span><span aria-hidden="true">↑</span>
+    </button>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>
