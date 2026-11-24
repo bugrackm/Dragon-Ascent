@@ -194,7 +194,7 @@ test('flyers patrol 44-unit-wide wall bounds and bobbers travel ±18 units in 1.
 });
 
 test('pickups honor seeded floor weights, backbone placement and all URL overrides', (t) => {
-  const early = { boost: 0, wings: 0, fire: 0 };
+  const early = { boost: 0, magnet: 0, wings: 0, dash: 0, fire: 0 };
   const late = { ...early };
   const params = parseParams('?pickup=5');
   for (let i = 0; i < 300; i++) {
@@ -207,11 +207,11 @@ test('pickups honor seeded floor weights, backbone placement and all URL overrid
     }
   }
   assert.equal(early.fire, 0);
-  for (const [counts, weights] of [[early, [0.50, 0.50, 0]], [late, [0.50, 0.30, 0.20]]]) {
+  for (const [counts, weights] of [[early, [0.35, 0.15, 0.35, 0.15, 0]], [late, [0.35, 0.15, 0.20, 0.15, 0.15]]]) {
     const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
     const shares = Object.values(counts).map((count) => count / total);
     assert.ok(shares.every((share, i) => Math.abs(share - weights[i]) < 0.025), JSON.stringify(counts));
-    t.diagnostic(`Pickup shares (boost/wings/fire): ${shares.map((share) => (100 * share).toFixed(1)).join('/')}%.`);
+    t.diagnostic(`Pickup shares (boost/magnet/wings/dash/fire): ${shares.map((share) => (100 * share).toFixed(1)).join('/')}%.`);
   }
   for (const kind of Object.keys(late)) {
     const forced = parseParams(`?pickup=1&pk=${kind}&dusman=0`);

@@ -16,14 +16,28 @@ export function wrapX(x, width) {
   return ((x % width) + width) % width;
 }
 
+export function relativeX(x, center, p)
+{
+  let dx;
+
+  dx = x - center;
+  if (!p.walls)
+    dx -= Math.round(dx / p.rules.width) * p.rules.width;p
+  return (dx);
+}
+
+export function moveDirection(input)
+{
+  return (Number(Boolean(input.right)) - Number(Boolean(input.left)));
+}
+
 export function overlapsX(x, halfWidth, left, width, p) {
-  let distance = Math.abs(x - (left + width / 2));
-  if (!p.walls) distance = Math.min(distance, p.rules.width - distance);
+  const distance = Math.abs(relativeX(x, left + width / 2, p));
   return distance < halfWidth + width / 2;
 }
 
-export function stepPlayer(player, input, platforms, p, dt, time = 0) {
-  let direction = Number(Boolean(input.right)) - Number(Boolean(input.left));
+export function stepPlayer(player, input, platforms, p, dt, time = 0, dash_direction = 0) {
+  let direction = moveDirection(input);
   const halfWidth = p.rules.playerWidth / 2;
   const worldWidth = p.rules.width;
   let { vx, vy } = player;
@@ -35,7 +49,9 @@ export function stepPlayer(player, input, platforms, p, dt, time = 0) {
   const coasting = wallSide !== 0 && direction === wallSide;
   if (coasting) direction = 0;
 
-  if (coasting) {
+  if (dash_direction)
+    vx = dash_direction * p.dashSpeed;
+  else if (coasting) {
     // keep vx
   } else if (direction) {
     const acceleration = direction * vx < 0 ? p.accel + p.turnBoost : p.accel;
@@ -60,6 +76,14 @@ export function stepPlayer(player, input, platforms, p, dt, time = 0) {
     x = clamp(x, halfWidth, worldWidth - halfWidth);
   } else {
     x = wrapX(x, worldWidth);
+  }
+
+  if (dash_direction)
+  {
+    return ({
+      player: { ...player, x, vx, vy: 0, wallLock, wallSide },
+      events: { landing: null, landingX: null, wallBounce: bounced },
+    });
   }
 
   const boostRemaining = player.boostLeft ?? 0;

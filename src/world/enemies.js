@@ -1,3 +1,4 @@
+import { relativeX } from '../physics.js';
 import { clamp } from '../params.js';
 import { hashString, nextRandom } from '../rng.js';
 import { platformRange } from './platforms.js';
@@ -74,11 +75,6 @@ function burnEnemies(enemies, burns, p) {
 
 export function fireBurst(enemies, cameraY, viewHeight, time, p) {
   return burnEnemies(enemies, (enemy) => enemyOnScreen(enemyPosition(enemy, time, p).y, cameraY, viewHeight, p), p);
-}
-
-function relativeX(x, center, p) {
-  const dx = x - center;
-  return p.walls ? dx : dx - Math.round(dx / p.rules.width) * p.rules.width;
 }
 
 function overlapsEnemy(enemy, position, x, y, halfWidth, halfHeight, p) {

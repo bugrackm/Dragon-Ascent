@@ -11,18 +11,30 @@ export function schedulePickup(rng, after, p) {
   return { index: after + interval, rng: roll.state };
 }
 
-export function createPickup(platform, hasCoin, seed, p) {
-  const roll = nextRandom(hashString(`${seed}:pickup:${platform.index}`)).value;
-  let kind = 'boost';
-  if (roll >= 0.5) {
-    kind = roll >= 0.8 && platform.index >= p.rules.enemyFirst && p.enemies ? 'fire' : 'wings';
-  }
-  return {
+export function createPickup(platform, has_coin, seed, p)
+{
+  let roll;
+  let kind;
+
+  roll = nextRandom(hashString(`${seed}:pickup:${platform.index}`)).value;
+  if (roll < 0.35)
+    kind = 'boost';
+  else if (roll < 0.50)
+    kind = 'magnet';
+  else if (roll < 0.70)
+    kind = 'wings';
+  else if (roll < 0.85)
+    kind = 'dash';
+  else if (platform.index >= p.rules.enemyFirst && p.enemies)
+    kind = 'fire';
+  else
+    kind = 'wings';
+  return ({
     kind: p.pickupKind ?? kind,
-    offset: platform.width * (hasCoin ? 0.75 : 0.5),
+    offset: platform.width * (has_coin ? 0.75 : 0.5),
     y: platform.y - p.rules.pickupHeight,
     size: p.rules.boostSize,
-  };
+  });
 }
 
 export function touchesItem(player, item, platform, time, p) {

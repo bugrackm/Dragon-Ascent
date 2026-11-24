@@ -28,6 +28,8 @@ function shouldUseItem(game, p) {
       return Math.abs(y - game.player.y) <= 300 && enemyOnScreen(y, game.cameraY, game.viewHeight, p);
     });
   }
+  if (game.item === 'dash')
+    return (game.player.y !== -game.takeoff.floor * p.floorGap && Math.abs(game.player.vx) < 0.4 * p.maxSpeed);
   return false;
 }
 
@@ -111,7 +113,8 @@ export function runBot(seed, p, mode) {
     const next = stepGame(game, input, dt);
     if (next.events.some(({ type }) => type === 'enemy_bump')) bumps++;
     maxSpeed = Math.max(maxSpeed, Math.abs(next.player.vx));
-    const assisted = next.player.boostLeft > 0 || next.flap !== game.flap;
+    const assisted = next.player.boostLeft > 0 || next.flap !== game.flap
+      || next.dash || next.events.some(({ type }) => type === 'dash');
     if (big && assisted) {
       big = false;
       launches--;

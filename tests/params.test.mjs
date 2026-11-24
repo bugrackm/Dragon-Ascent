@@ -45,3 +45,22 @@ test('item tuning clamps launch and fire duration and lists the starting item', 
     { key: 'esya', value: 'fire', changed: true },
   ]);
 });
+
+test('magnet and dash tuning clamp numeric values and list the new kinds', () =>
+{
+  let params;
+
+  params = parseParams('?miknatis=31&atilma=599&pk=magnet&esya=dash');
+  assert.equal(p.magnetTime, 6);
+  assert.equal(p.dashSpeed, 1250);
+  assert.equal(params.magnetTime, 30);
+  assert.equal(params.dashSpeed, 600);
+  assert.equal(params.pickupKind, 'magnet');
+  assert.equal(params.startItem, 'dash');
+  assert.equal(parseParams('?miknatis=0').magnetTime, 1);
+  assert.equal(parseParams('?atilma=2600').dashSpeed, 2500);
+  assert.equal(parseParams('?pk=dash').pickupKind, 'dash');
+  assert.equal(parseParams('?esya=magnet').startItem, null);
+  assert.ok(tuningEntries(params).some(({ key, value, changed }) => key === 'miknatis' && value === '30' && changed));
+  assert.ok(tuningEntries(params).some(({ key, value, changed }) => key === 'atilma' && value === '600' && changed));
+});

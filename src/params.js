@@ -17,10 +17,12 @@ export const DEFAULTS = Object.freeze({
   scrollSpeeds: Object.freeze([80, 110, 150, 185, 215, 250, 280, 310]), // kayma: stage speeds, each 0–500
   boost: Object.freeze([1500, 1.1]), // sicrama: speed 300–3000, duration 0.1–3
   pickupEvery: 40,    // pickup: 1–400 floors, rounded
-  pickupKind: null,   // pk: boost, wings or fire
+  pickupKind: null,   // pk: boost, magnet, wings, dash or fire
+  magnetTime: 6,     // miknatis: 1–30 s
+  dashSpeed: 1250,   // atilma: 600–2500
   wingLaunch: 2100,   // kanat: 800–3000
   fireTime: 4,       // ates: 1–15 s
-  startItem: null,   // esya: wings or fire
+  startItem: null,   // esya: wings, dash or fire
   enemies: true,      // dusman: 0 or 1
   coinChance: 0.35,   // coin: 0–1
   seed: null,         // seed: any string, including the empty string
@@ -62,6 +64,9 @@ export const DEFAULTS = Object.freeze({
     pickupHeight: 30,
     pickupJitter: 0.3,
     itemCoins: 3,
+    magnetRadius: 260,
+    magnetSpeed: 1100,
+    dashTime: 0.2,
     wingImmunity: 0.6,
     fireAura: 18,
     enemyFirst: 40,
@@ -117,6 +122,8 @@ const numbers =
   genis1: ['endWidth', 80, DEFAULTS.rules.width],
   kayma0: ['scroll0', 0, 500],
   pickup: ['pickupEvery', 1, 400],
+  miknatis: ['magnetTime', 1, 30],
+  atilma: ['dashSpeed', 600, 2500],
   kanat: ['wingLaunch', 800, DEFAULTS.rules.maxVerticalSpeed],
   ates: ['fireTime', 1, 15],
   coin: ['coinChance', 0, 1],
@@ -152,10 +159,12 @@ export function parseParams(searchString = '') {
   }
   params.pickupEvery = Math.round(params.pickupEvery);
   const pickupKind = query.get('pk');
-  const itemKinds = ['wings', 'fire'];
-  if (pickupKind === 'boost' || itemKinds.includes(pickupKind)) params.pickupKind = pickupKind;
+  const item_kinds = ['wings', 'dash', 'fire'];
+  if (pickupKind === 'boost' || pickupKind === 'magnet' || item_kinds.includes(pickupKind))
+    params.pickupKind = pickupKind;
   const startItem = query.get('esya');
-  if (itemKinds.includes(startItem)) params.startItem = startItem;
+  if (item_kinds.includes(startItem))
+    params.startItem = startItem;
   if (query.get('kayma')?.split(',').length === 4) {
     // Older playtest links specified speeds only at 25, 100, 200 and 300.
     const legacy = readList(query, 'kayma', Array(4).fill([0, 500]), [70, 95, 125, 160]);
