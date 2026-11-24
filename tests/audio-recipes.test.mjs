@@ -198,3 +198,46 @@ test('fire breath has rounded flame, sparse soft crackles, and one ignition', ()
   assert.equal(ignition.once, true);
   assert.ok(ignition.filter.peak.hz > ignition.filter.f0);
 });
+
+function loudestGain(layers)
+{
+  let loudest;
+  let i;
+
+  loudest = 0;
+  for (i = 0; i < layers.length; i++)
+  {
+    if (layers[i].gain > loudest)
+      loudest = layers[i].gain;
+  }
+  return (loudest);
+}
+
+test('dash sweeps a band-passed whoosh into one pentatonic pluck', () =>
+{
+  let whoosh;
+  let pluck;
+  let dash;
+
+  dash = recipe('dash');
+  whoosh = dash[0];
+  pluck = dash[dash.length - 1];
+  assert.equal(whoosh.kind, 'noise');
+  assert.equal(whoosh.filter.type, 'bandpass');
+  assert.ok(whoosh.filter.f1 > whoosh.filter.f0);
+  assert.ok(pluck.start >= whoosh.start + whoosh.dur - 0.03);
+  assert.ok(pentatonicSet.has(Math.round(pluck.f0)));
+});
+
+// The first dash sound sat below the jump level and could not be heard on a phone:
+// an item sound must be about as loud as the wings item, never louder.
+test('dash is about as loud as the wings item sound', () =>
+{
+  let dash_peak;
+  let wings_peak;
+
+  dash_peak = loudestGain(recipe('dash'));
+  wings_peak = loudestGain(recipe('wings'));
+  assert.ok(dash_peak >= 0.75 * wings_peak, `dash ${dash_peak} vs wings ${wings_peak}`);
+  assert.ok(dash_peak <= wings_peak);
+});

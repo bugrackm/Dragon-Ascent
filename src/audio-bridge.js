@@ -96,6 +96,8 @@ export function createAudioBridge(button, {
       for (const { type, ...state } of events) {
         if (type === 'fire_start' || type === 'fire_end') fireWanted = type === 'fire_start';
         else if (type === 'enemy_burned') play('crumble', state);
+        else if (type === 'magnet')
+          play('pickup', state);
         else if (type === 'item_full') play('coin', state);
         else if (type !== 'fire_burst') play(type, state);
       }

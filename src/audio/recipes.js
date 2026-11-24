@@ -118,6 +118,19 @@ const recipes = {
     ];
   },
 
+  dash()
+  {
+    let hz;
+
+    hz = pentatonic(-1);
+    return ([
+      noise(bandpass(350, 1700, 0.9), 0.17, 0.16, { attack: 0.02 }),
+      noise(bandpass(1200, 3400, 1.2), 0.12, 0.07, { attack: 0.03, start: 0.04 }),
+      tone('triangle', hz, hz, 0.12, 0.07, { start: 0.15, attack: 0.004 }),
+      tone('sine', hz * 2, hz * 2, 0.06, 0.02, { start: 0.15, attack: 0.002 }),
+    ]);
+  },
+
   enemy_bump() {
     return [tone('sine', 120, 40, 0.25, 0.52), ...rumble(0.45, 0.22)];
   },

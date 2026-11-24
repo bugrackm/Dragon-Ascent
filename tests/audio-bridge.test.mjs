@@ -84,10 +84,10 @@ test('routes item and enemy cues and manages the fire loop across gameplay state
       ...(['pickup', 'item_full'].includes(type) && { kind: 'wings' }),
       ...(type === 'fire_burst' && { burned: 1 }),
     })), paused);
-  update(['pickup', 'item_full', 'wings', 'enemy_bump', 'enemy_burned', 'fire_burst', 'fire_start']);
+  update(['pickup', 'magnet', 'item_full', 'wings', 'dash', 'enemy_bump', 'enemy_burned', 'fire_burst', 'fire_start']);
   assert.deepEqual(calls.slice(2), [
-    ['play', 'pickup', { kind: 'wings' }], ['play', 'coin', { kind: 'wings' }],
-    ['play', 'wings', {}], ['play', 'enemy_bump', {}], ['play', 'crumble', {}], ['startLoop', 'fire_breath'],
+    ['play', 'pickup', { kind: 'wings' }], ['play', 'pickup', {}], ['play', 'coin', { kind: 'wings' }],
+    ['play', 'wings', {}], ['play', 'dash', {}], ['play', 'enemy_bump', {}], ['play', 'crumble', {}], ['startLoop', 'fire_breath'],
   ]);
   calls.length = 0;
   update(['fire_start']);
