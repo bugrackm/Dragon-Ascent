@@ -1,6 +1,7 @@
 import { createAudioEngine } from './audio/engine.js';
 
 const MUTE_KEY = 'dj2-muted';
+const FIRE_LOOP = 'fire_breath';
 
 export function createAudioBridge(button, {
   engine = createAudioEngine(), gestures = globalThis.document, storage,
@@ -71,17 +72,35 @@ export function createAudioBridge(button, {
 
   let previousState = 'ready';
   let dangerLoop = false;
+  let fireWanted = false;
+  let firePlaying = false;
 
   function stopDanger() {
     if (dangerLoop) engine.stopLoop('danger');
     dangerLoop = false;
   }
 
+  function syncFire(running) {
+    if (running && fireWanted) {
+      if (!firePlaying && !unlocking && !touches.size) firePlaying = engine.startLoop(FIRE_LOOP);
+    } else if (firePlaying) {
+      engine.stopLoop(FIRE_LOOP);
+      firePlaying = false;
+    }
+  }
+
   return {
     update(game, events, paused) {
       if (game.state === 'running' && previousState !== 'running') play('ui_start');
       previousState = game.state;
-      for (const { type, ...state } of events) play(type, state);
+      for (const { type, ...state } of events) {
+        if (type === 'fire_start' || type === 'fire_end') fireWanted = type === 'fire_start';
+        else if (type === 'enemy_burned') play('crumble', state);
+        else if (type === 'item_full') play('coin', state);
+        else if (type !== 'fire_burst') play(type, state);
+      }
+      if (game.state !== 'running') fireWanted = false;
+      syncFire(!paused && game.state === 'running');
 
       if (paused || game.state !== 'running') stopDanger();
       else if (dangerLoop) engine.setLoopGain('danger', game.danger);
@@ -97,6 +116,7 @@ export function createAudioBridge(button, {
       touches.clear();
       pending.length = 0;
       stopDanger();
+      syncFire(false);
     },
   };
 }

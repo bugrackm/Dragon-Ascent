@@ -209,18 +209,6 @@ const recipes = {
 
   ui_start: () => arpeggio([minor(0), minor(2), minor(4)], 0.11, 0.12),
 
-  glide() {
-    return [
-      noise(bandpass(520, 720, 0.75), 2, 0.075, {
-        rhythm: { type: 'wing', interval: 0.45, timingJitter: 0.035, pitchJitter: 85 },
-        role: 'wing_beats',
-      }),
-      tone('sine', 196, 196, 2, 0.014, {
-        lfo: { target: 'gain', rate: 0.22, depth: 0.004 }, role: 'air_pad',
-      }),
-    ];
-  },
-
   fire_breath() {
     return [
       noise(lowpass(260, 420, 0.65), 2, 0.105, {

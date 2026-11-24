@@ -31,10 +31,10 @@ test('the per-sound cap rejects a new voice until an old one ends', () => {
   assert.equal(voices.request('spring', 100), null);
   voices.release(first.id);
   assert.ok(voices.request('spring', 101));
-  const loop = voices.request('glide', 200);
-  assert.equal(voices.request('glide', 300), null);
+  const loop = voices.request('fire_breath', 200);
+  assert.equal(voices.request('fire_breath', 300), null);
   voices.release(loop.id);
-  assert.ok(voices.request('glide', 301));
+  assert.ok(voices.request('fire_breath', 301));
 });
 
 test('global stealing takes lowest priority first and the oldest voice on ties', () => {

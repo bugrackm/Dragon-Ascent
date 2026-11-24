@@ -14,38 +14,26 @@ function sweep(param, from, to, start, end, bend) {
   if (bend || from !== to) param.exponentialRampToValueAtTime(to, end);
 }
 
-function addPulse(samples, rate, at, attack, decay, height, pitchSamples, pitch) {
+function addPulse(samples, rate, at, attack, decay, height) {
   const start = Math.max(0, Math.floor(at * rate));
   const end = Math.min(samples.length, Math.ceil((at + attack + decay) * rate));
   for (let index = start; index < end; index++) {
     const elapsed = index / rate - at;
     const envelope = elapsed < attack ? elapsed / attack : 1 - (elapsed - attack) / decay;
     samples[index] = Math.max(samples[index], height * Math.max(0, envelope));
-    if (pitchSamples) pitchSamples[index] = pitch;
   }
 }
 
-function rhythmBuffers(context, rhythm, gain, rng) {
+function rhythmBuffer(context, rhythm, gain, rng) {
   const rate = context.sampleRate;
   let duration = 2;
   if (rhythm.type === 'heartbeat') duration = 60 / rhythm.bpm;
-  if (rhythm.type === 'wing') duration = rhythm.interval * 10;
   const buffer = context.createBuffer(1, Math.ceil(duration * rate), rate);
   const samples = buffer.getChannelData(0);
-  let pitchBuffer;
 
   if (rhythm.type === 'heartbeat') {
     addPulse(samples, rate, 0, 0.018, 0.095, gain);
     addPulse(samples, rate, rhythm.secondBeat, 0.015, 0.075, gain * 0.72);
-  } else if (rhythm.type === 'wing') {
-    pitchBuffer = context.createBuffer(1, samples.length, rate);
-    const pitch = pitchBuffer.getChannelData(0);
-    for (let beat = 0; beat < 10; beat++) {
-      const jitter = (rng() * 2 - 1) * rhythm.timingJitter;
-      const pitchJitter = (rng() * 2 - 1) * rhythm.pitchJitter;
-      addPulse(samples, rate, beat * rhythm.interval + jitter, 0.032, 0.13, gain,
-        pitch, pitchJitter);
-    }
   } else if (rhythm.type === 'crackle') {
     let at = rhythm.minInterval + rng() * (rhythm.maxInterval - rhythm.minInterval);
     while (at < duration) {
@@ -53,7 +41,7 @@ function rhythmBuffers(context, rhythm, gain, rng) {
       at += rhythm.minInterval + rng() * (rhythm.maxInterval - rhythm.minInterval);
     }
   }
-  return { gain: buffer, pitch: pitchBuffer };
+  return buffer;
 }
 
 export function createSynthVoice(context, output, onEnd) {
@@ -132,20 +120,12 @@ export function createSynthVoice(context, output, onEnd) {
     }
 
     if (spec.rhythm) {
-      const buffers = rhythmBuffers(context, spec.rhythm, spec.gain, rng);
+      const buffer = rhythmBuffer(context, spec.rhythm, spec.gain, rng);
       const modulation = node(context.createBufferSource());
-      const modulationOffset = rng() * buffers.gain.duration;
-      modulation.buffer = buffers.gain;
+      modulation.buffer = buffer;
       modulation.loop = true;
       modulation.connect(amp.gain);
-      layer.sources.push({ source: modulation, offset: modulationOffset });
-      if (buffers.pitch && cutoff) {
-        const pitch = node(context.createBufferSource());
-        pitch.buffer = buffers.pitch;
-        pitch.loop = true;
-        pitch.connect(cutoff);
-        layer.sources.push({ source: pitch, offset: modulationOffset });
-      }
+      layer.sources.push({ source: modulation, offset: rng() * buffer.duration });
     }
 
     if (sustained) {

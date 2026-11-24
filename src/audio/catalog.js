@@ -21,7 +21,6 @@ export const CATALOG = Object.freeze({
   pickup: sound(2),
   boost: sound(2, { minInterval: 120, maxVoices: 1, duck: [0.22, 1050] }),
   wings: sound(2, { maxVoices: 1 }),
-  glide: sound(1, { maxVoices: 1, loop: true }),
   fire_breath: sound(2, { maxVoices: 1, loop: true }),
   enemy_bump: sound(2),
   milestone: sound(3, { minInterval: 150, maxVoices: 1, duck: [0.32, 850] }),

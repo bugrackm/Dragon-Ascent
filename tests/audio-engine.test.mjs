@@ -276,10 +276,10 @@ test('all controls are safe when Web Audio is unavailable', async (t) => {
   mock.gesture();
   assert.equal(await engine.unlock(), false);
   assert.equal(engine.play('jump'), false);
-  assert.equal(engine.startLoop('glide'), false);
+  assert.equal(engine.startLoop('fire_breath'), false);
   assert.doesNotThrow(() => {
-    engine.setLoopGain('glide', 1);
-    engine.stopLoop('glide');
+    engine.setLoopGain('fire_breath', 1);
+    engine.stopLoop('fire_breath');
     engine.setVolumes({ master: 0.5 });
     engine.mute(true);
     engine.duck(0.4, 100);

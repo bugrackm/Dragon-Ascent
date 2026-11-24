@@ -185,15 +185,6 @@ test('boost is an accelerating wing flurry with a climbing pentatonic run, no ri
   assert.ok(end(layers) <= 1.4);
 });
 
-test('glide is rhythmic wing puffs over a very quiet sine pad', () => {
-  const [wings, pad] = recipe('glide');
-  assert.deepEqual([wings.kind, wings.filter.type, wings.rhythm.type], ['noise', 'bandpass', 'wing']);
-  assert.equal(wings.rhythm.interval, 0.45);
-  assert.ok(wings.rhythm.timingJitter > 0 && wings.rhythm.pitchJitter > 0 && wings.gain < 0.1);
-  assert.deepEqual([pad.kind, pad.wave, pad.role], ['tone', 'sine', 'air_pad']);
-  assert.ok(pad.gain < 0.02);
-});
-
 test('fire breath has rounded flame, sparse soft crackles, and one ignition', () => {
   const layers = recipe('fire_breath');
   const rumble = layers.find((layer) => layer.role === 'flame_rumble');

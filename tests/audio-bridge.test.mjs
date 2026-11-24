@@ -77,6 +77,48 @@ test('starts the danger loop above threshold, updates gain and stops on pause, m
   ]);
 });
 
+test('routes item and enemy cues and manages the fire loop across gameplay states', () => {
+  const { bridge, calls } = setup();
+  const update = (types, game = running(), paused = false) =>
+    bridge.update(game, types.map((type) => ({ type,
+      ...(['pickup', 'item_full'].includes(type) && { kind: 'wings' }),
+      ...(type === 'fire_burst' && { burned: 1 }),
+    })), paused);
+  update(['pickup', 'item_full', 'wings', 'enemy_bump', 'enemy_burned', 'fire_burst', 'fire_start']);
+  assert.deepEqual(calls.slice(2), [
+    ['play', 'pickup', { kind: 'wings' }], ['play', 'coin', { kind: 'wings' }],
+    ['play', 'wings', {}], ['play', 'enemy_bump', {}], ['play', 'crumble', {}], ['startLoop', 'fire_breath'],
+  ]);
+  calls.length = 0;
+  update(['fire_start']);
+  bridge.pause();
+  update([], running(), true);
+  update([]);
+  update(['fire_end']);
+  update(['fire_start']);
+  update(['death'], { state: 'dead' });
+  update([]);
+  update(['fire_start']);
+  update([], { state: 'ready' });
+  update([]);
+  assert.deepEqual(calls.filter(([action]) => action.endsWith('Loop')), [
+    ['stopLoop', 'fire_breath'], ['startLoop', 'fire_breath'], ['stopLoop', 'fire_breath'],
+    ['startLoop', 'fire_breath'], ['stopLoop', 'fire_breath'], ['startLoop', 'fire_breath'], ['stopLoop', 'fire_breath'],
+  ]);
+});
+
+test('an active effect loop waits for browser audio unlock', async () => {
+  let finish;
+  const { bridge, gestures, calls } = setup({ unlock: () => new Promise((resolve) => { finish = resolve; }) });
+  gesture(gestures, 'keydown', { code: 'Space' });
+  bridge.update(running(), [{ type: 'fire_start' }], false);
+  assert.deepEqual(calls, [['mute', false], ['unlock']]);
+  finish(true);
+  await Promise.resolve();
+  bridge.update(running(), [], false);
+  assert.deepEqual(calls.slice(2), [['play', 'ui_start', {}], ['startLoop', 'fire_breath']]);
+});
+
 test('unlocks synchronously in the first trusted gesture and retains cues through async resume', async () => {
   let finish;
   const { bridge, gestures, calls } = setup({ unlock: () => new Promise((resolve) => { finish = resolve; }) });
