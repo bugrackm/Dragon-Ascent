@@ -1,0 +1,102 @@
+import { createAudioEngine } from './audio/engine.js';
+
+const MUTE_KEY = 'dj2-muted';
+
+export function createAudioBridge(button, {
+  engine = createAudioEngine(), gestures = globalThis.document, storage,
+} = {}) {
+  let muted = false;
+  try {
+    storage ??= globalThis.localStorage;
+    muted = storage?.getItem(MUTE_KEY) === 'true';
+  } catch {
+    // The toggle still works when browser storage is blocked.
+  }
+
+  function updateMute() {
+    engine.mute(muted);
+    button.textContent = muted ? '🔇' : '🔊';
+    button.setAttribute('aria-pressed', String(muted));
+  }
+
+  updateMute();
+  button.addEventListener('pointerdown', (event) => event.stopPropagation());
+  button.addEventListener('keydown', (event) => {
+    if (event.code === 'Space' || event.code === 'Enter') event.stopPropagation();
+  });
+  button.addEventListener('click', () => {
+    muted = !muted;
+    updateMute();
+    try { storage?.setItem(MUTE_KEY, String(muted)); } catch {}
+  });
+
+  const touches = new Set();
+  const pending = [];
+  let unlocked = false;
+  let unlocking;
+
+  function play(name, state = {}) {
+    if (unlocking || touches.size) pending.push([name, state]);
+    else engine.play(name, state);
+  }
+
+  function unlock(event) {
+    if (!event.isTrusted || unlocked) return;
+    if (event.type === 'pointerdown' && event.pointerType && event.pointerType !== 'mouse') {
+      touches.add(event.pointerId);
+    }
+    const attempt = engine.unlock();
+    unlocking = attempt;
+    attempt.then((ready) => {
+      if (unlocking !== attempt) return;
+      unlocking = undefined;
+      if (ready) {
+        unlocked = true;
+        touches.clear();
+        for (const [name, state] of pending) engine.play(name, state);
+      }
+      if (!touches.size) pending.length = 0;
+    });
+  }
+
+  gestures.addEventListener('pointerdown', unlock, true);
+  gestures.addEventListener('keydown', unlock, true);
+  // On touch screens the engine can resume on release, after the run has started.
+  gestures.addEventListener('pointerup', (event) => {
+    if (event.isTrusted && touches.delete(event.pointerId)) unlock(event);
+  }, true);
+  gestures.addEventListener('pointercancel', (event) => {
+    if (event.isTrusted && touches.delete(event.pointerId) && !touches.size && !unlocking) pending.length = 0;
+  }, true);
+
+  let previousState = 'ready';
+  let dangerLoop = false;
+
+  function stopDanger() {
+    if (dangerLoop) engine.stopLoop('danger');
+    dangerLoop = false;
+  }
+
+  return {
+    update(game, events, paused) {
+      if (game.state === 'running' && previousState !== 'running') play('ui_start');
+      previousState = game.state;
+      for (const { type, ...state } of events) play(type, state);
+
+      if (paused || game.state !== 'running') stopDanger();
+      else if (dangerLoop) engine.setLoopGain('danger', game.danger);
+      else if (!unlocking && !touches.size && game.danger > 0.05) {
+        dangerLoop = engine.startLoop('danger', { danger: game.danger });
+      }
+    },
+    resume() { play('ui_tap'); },
+    pause() {
+      // A browser can suspend audio while the game is in the background.
+      unlocked = false;
+      unlocking = undefined;
+      touches.clear();
+      pending.length = 0;
+      stopDanger();
+    },
+  };
+}

@@ -47,9 +47,26 @@ body {
   top: max(12px, env(safe-area-inset-top));
   right: max(14px, env(safe-area-inset-right));
   left: max(14px, env(safe-area-inset-left));
+  padding-right: 54px;
   pointer-events: none;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+#mute-sound {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #45515d;
+  border-radius: 6px;
+  background: #0b0e12ed;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .counters, .speed-row {

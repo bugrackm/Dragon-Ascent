@@ -1,3 +1,4 @@
+import { createAudioBridge } from './audio-bridge.js';
 import { createGame, resizeGame } from './game.js';
 import { createInput } from './input.js';
 import { parseParams } from './params.js';
@@ -7,6 +8,7 @@ import { advance } from './sim.js';
 const p = parseParams(window.location.search);
 const stage = document.querySelector('#stage');
 const canvas = document.querySelector('#world');
+const audio = createAudioBridge(document.querySelector('#mute-sound'));
 const input = createInput(stage);
 const render = createRenderer(canvas, p);
 
@@ -37,6 +39,7 @@ function resize() {
 window.addEventListener('resize', resize);
 window.visualViewport?.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => {
+  audio.pause();
   input.clear();
   lastTime = null;
   paused = true;
@@ -47,8 +50,10 @@ function frame(now) {
   lastTime = now;
   if (!document.hidden) {
     const controls = input.read();
+    let events = [];
     if (paused && controls.start) {
       paused = false;
+      audio.resume();
       // The resume tap must not keep steering while the finger is still down.
       input.clear();
     } else if (!paused) {
@@ -58,8 +63,10 @@ function frame(now) {
       }
       const next = advance(game, frameDt, controls);
       ({ game, alpha } = next);
+      events = next.events;
       if (next.steps) input.consumeStart();
     }
+    audio.update(game, events, paused);
     render(game, alpha, frameDt, paused);
   }
   requestAnimationFrame(frame);

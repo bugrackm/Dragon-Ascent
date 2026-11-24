@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createAudioBridge } from '../src/audio-bridge.js';
+
+function mockStorage(values = {}) {
+  return {
+    getItem(key) { return values[key] ?? null; },
+    setItem(key, value) { values[key] = value; },
+  };
+}
+
+function setup({ storage = mockStorage(), unlock = async () => true } = {}) {
+  const gestures = new EventTarget();
+  const button = new EventTarget();
+  const attrs = new Map();
+  button.setAttribute = (name, value) => attrs.set(name, value);
+  const calls = [];
+  const engine = {
+    unlock() { calls.push(['unlock']); return unlock(); },
+    mute(value) { calls.push(['mute', value]); },
+    play(...args) { calls.push(['play', ...args]); },
+    startLoop(...args) { calls.push(['startLoop', ...args]); return true; },
+    setLoopGain(...args) { calls.push(['setLoopGain', ...args]); },
+    stopLoop(...args) { calls.push(['stopLoop', ...args]); },
+  };
+  const bridge = createAudioBridge(button, { engine, gestures, storage });
+  return { bridge, button, gestures, attrs, calls, storage };
+}
+
+function gesture(target, type, props = {}) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  for (const [key, value] of Object.entries({ isTrusted: true, ...props })) {
+    Object.defineProperty(event, key, { value });
+  }
+  target.dispatchEvent(event);
+  return event;
+}
+
+const running = (danger = 0) => ({ state: 'running', danger });
+
+test('maps game events to sound names and payloads in order, with start, retry and resume cues', () => {
+  const { bridge, calls } = setup();
+  const cues = [
+    ['jump', { speed: 1, floorsGained: 4.2 }], ['jump_big', { speed: 1, floorsGained: 4.2 }],
+    ['wall_kick', { speed: 0.8 }], ['spring', {}], ['crumble', {}], ['vanish_warn', {}],
+    ['coin', { streak: 3 }], ['pickup', {}], ['boost', {}], ['milestone', { floor: 50 }],
+    ['speed_up', { stage: 2 }],
+  ];
+  bridge.update(running(), cues.map(([type, payload]) => ({ type, ...payload })), false);
+  bridge.update({ state: 'dead', danger: 1 }, [{ type: 'death', floor: 53 }], false);
+  bridge.update(running(), [], false);
+  bridge.update(running(), [], false);
+  bridge.resume();
+  assert.deepEqual(calls, [
+    ['mute', false], ['play', 'ui_start', {}], ...cues.map(([name, state]) => ['play', name, state]),
+    ['play', 'death', { floor: 53 }], ['play', 'ui_start', {}], ['play', 'ui_tap', {}],
+  ]);
+});
+
+test('starts the danger loop above threshold, updates gain and stops on pause, menu or death', () => {
+  const { bridge, calls } = setup();
+  bridge.update(running(0.05), [], false);
+  bridge.update(running(0.2), [], false);
+  bridge.update(running(0.7), [], false);
+  bridge.update(running(0), [], false);
+  bridge.pause();
+  bridge.update(running(0.9), [], true);
+  bridge.update(running(0.8), [], false);
+  bridge.update({ state: 'ready', danger: 0.8 }, [], false);
+  bridge.update(running(0.3), [], false);
+  bridge.update({ state: 'dead', danger: 1 }, [], false);
+  assert.deepEqual(calls.filter(([action]) => action.endsWith('Loop') || action === 'setLoopGain'), [
+    ['startLoop', 'danger', { danger: 0.2 }], ['setLoopGain', 'danger', 0.7],
+    ['setLoopGain', 'danger', 0], ['stopLoop', 'danger'],
+    ['startLoop', 'danger', { danger: 0.8 }], ['stopLoop', 'danger'],
+    ['startLoop', 'danger', { danger: 0.3 }], ['stopLoop', 'danger'],
+  ]);
+});
+
+test('unlocks synchronously in the first trusted gesture and retains cues through async resume', async () => {
+  let finish;
+  const { bridge, gestures, calls } = setup({ unlock: () => new Promise((resolve) => { finish = resolve; }) });
+  bridge.update({ state: 'ready' }, [], false);
+  gesture(gestures, 'click');
+  gesture(gestures, 'keydown', { isTrusted: false });
+  assert.deepEqual(calls, [['mute', false]]);
+  gesture(gestures, 'keydown', { code: 'Space' });
+  assert.deepEqual(calls, [['mute', false], ['unlock']]);
+  bridge.update(running(), [{ type: 'jump', speed: 0, floorsGained: 1 }], false);
+  assert.equal(calls.length, 2);
+  finish(true);
+  await Promise.resolve();
+  gesture(gestures, 'pointerdown', { pointerType: 'mouse' });
+  assert.deepEqual(calls.slice(2), [
+    ['play', 'ui_start', {}], ['play', 'jump', { speed: 0, floorsGained: 1 }],
+  ]);
+});
+
+test('touch release unlocks start and jump cues generated while the touch was down', async () => {
+  let attempts = 0;
+  const { bridge, gestures, calls } = setup({ unlock: async () => ++attempts > 1 });
+  const touch = { pointerType: 'touch', pointerId: 1 };
+  gesture(gestures, 'pointerdown', touch);
+  await Promise.resolve();
+  bridge.update(running(), [{ type: 'jump', speed: 0, floorsGained: 1 }], false);
+  assert.deepEqual(calls, [['mute', false], ['unlock']]);
+  gesture(gestures, 'pointerup', touch);
+  await Promise.resolve();
+  assert.deepEqual(calls.slice(2), [
+    ['unlock'], ['play', 'ui_start', {}], ['play', 'jump', { speed: 0, floorsGained: 1 }],
+  ]);
+});
+
+test('the resume cue waits for the next gesture if backgrounding interrupted audio', async () => {
+  let attempts = 0;
+  const { bridge, gestures, calls } = setup({ unlock: async () => ++attempts !== 2 });
+  gesture(gestures, 'keydown', { code: 'Space' });
+  await Promise.resolve();
+  bridge.update(running(), [], false);
+  bridge.pause();
+  const touch = { pointerType: 'touch', pointerId: 1 };
+  gesture(gestures, 'pointerdown', touch);
+  await Promise.resolve();
+  bridge.resume();
+  assert.deepEqual(calls.at(-1), ['unlock']);
+  gesture(gestures, 'pointerup', touch);
+  await Promise.resolve();
+  assert.deepEqual(calls.at(-1), ['play', 'ui_tap', {}]);
+});
+
+test('mute persists and consumes the pointer and activation keys for the button', () => {
+  const { button, calls, attrs, storage } = setup();
+  assert.equal(attrs.get('aria-pressed'), 'false');
+  assert.equal(gesture(button, 'pointerdown').cancelBubble, true);
+  assert.equal(gesture(button, 'keydown', { code: 'Space' }).cancelBubble, true);
+  assert.equal(gesture(button, 'keydown', { code: 'Enter' }).cancelBubble, true);
+  gesture(button, 'click');
+  assert.deepEqual(calls, [['mute', false], ['mute', true]]);
+  assert.equal(attrs.get('aria-pressed'), 'true');
+  assert.equal(storage.getItem('dj2-muted'), 'true');
+  const reloaded = setup({ storage });
+  assert.deepEqual(reloaded.calls, [['mute', true]]);
+  assert.equal(reloaded.attrs.get('aria-pressed'), 'true');
+  gesture(reloaded.button, 'click');
+  assert.equal(storage.getItem('dj2-muted'), 'false');
+  assert.equal(reloaded.attrs.get('aria-pressed'), 'false');
+});

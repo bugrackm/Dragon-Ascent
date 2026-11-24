@@ -13,7 +13,7 @@ test('source modules stay small and game logic has no browser globals or unseede
     assert.ok(lines <= limit, `src/${name} has ${lines} lines, limit is ${limit}`);
 
     // Browser layer: may use browser globals and cosmetic Math.random.
-    const browserLayer = ['main.js', 'input.js', 'sound-lab.js', 'audio/engine.js'];
+    const browserLayer = ['main.js', 'input.js', 'sound-lab.js', 'audio/engine.js', 'audio-bridge.js'];
     if (browserLayer.includes(name) || name.startsWith('render/')) continue;
     assert.doesNotMatch(source, /\b(?:window|document|performance)\b|\bMath\s*\.\s*random\b/, `src/${name}`);
   }
