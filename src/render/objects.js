@@ -8,6 +8,78 @@ function polygon(ctx, points) {
   ctx.fill();
 }
 
+export function drawCoin(ctx, x, y, size)
+{
+  ctx.fillStyle = '#ffd362';
+  ctx.fillRect(x - size / 2, y - size / 2, size, size);
+}
+
+export function drawFlyingCoins(ctx, coins, camera_y, p)
+{
+  let coin;
+  let half_size;
+  let y;
+
+  for (coin of coins)
+  {
+    half_size = coin.size / 2;
+    y = coin.y - camera_y;
+    drawCoin(ctx, coin.x, y, coin.size);
+    if (!p.walls && coin.x < half_size)
+      drawCoin(ctx, coin.x + p.rules.width, y, coin.size);
+    else if (!p.walls && coin.x > p.rules.width - half_size)
+      drawCoin(ctx, coin.x - p.rules.width, y, coin.size);
+  }
+}
+
+function drawMagnet(ctx, x, y, r)
+{
+  let arm;
+  let tip;
+  let top;
+
+  arm = r * 0.65;
+  tip = r * 0.42;
+  top = y - r * 0.8;
+  ctx.strokeStyle = '#f35760';
+  ctx.lineWidth = r * 0.45;
+  ctx.beginPath();
+  ctx.moveTo(x - arm, top);
+  ctx.lineTo(x - arm, y);
+  ctx.arc(x, y, arm, Math.PI, 0, true);
+  ctx.lineTo(x + arm, top);
+  ctx.stroke();
+  ctx.strokeStyle = '#f5fbff';
+  ctx.beginPath();
+  ctx.moveTo(x - arm, top);
+  ctx.lineTo(x - arm, top + tip);
+  ctx.moveTo(x + arm, top);
+  ctx.lineTo(x + arm, top + tip);
+  ctx.stroke();
+}
+
+function drawChevron(ctx, x, y, r)
+{
+  polygon(ctx, [[x - r / 2, y - r], [x, y - r], [x + r / 2, y],
+    [x, y + r], [x - r / 2, y + r], [x, y]]);
+}
+
+function drawDashPickup(ctx, x, y, r)
+{
+  ctx.fillStyle = '#c6f76b';
+  drawChevron(ctx, x - r / 2, y, r);
+  drawChevron(ctx, x + r / 2, y, r);
+}
+
+function drawMagnetRing(ctx, x, y, radius)
+{
+  ctx.globalAlpha = 0.22;
+  ctx.strokeStyle = '#f35760';
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, 2 * Math.PI);
+  ctx.stroke();
+}
+
 export function drawPickup(ctx, item, x, cameraY) {
   x += item.offset;
   const y = item.y - cameraY;
@@ -19,7 +91,12 @@ export function drawPickup(ctx, item, x, cameraY) {
   } else if (item.kind === 'fire') {
     ctx.fillStyle = '#ffad54';
     polygon(ctx, [[x, y - r], [x + r, y + r], [x - r, y + r]]);
-  } else {
+  }
+  else if (item.kind === 'magnet')
+    drawMagnet(ctx, x, y, r);
+  else if (item.kind === 'dash')
+    drawDashPickup(ctx, x, y, r);
+  else {
     ctx.fillStyle = '#55e7ec';
     ctx.fillRect(x - r, y - r, item.size, item.size);
   }
@@ -58,6 +135,8 @@ export function drawItemEffects(ctx, game, x, feet, cameraY, alpha) {
   ctx.lineWidth = 3;
   for (const offset of offsets) {
     const center = x + offset;
+    if (game.effects.magnetUntil > tick)
+      drawMagnetRing(ctx, center, y, p.rules.magnetRadius);
     if (burstProgress < 1) {
       ctx.globalAlpha = 1 - burstProgress;
       ctx.strokeStyle = '#ff9a50';

@@ -1,8 +1,8 @@
 import { KICK_TIME } from '../game.js';
 import { clamp, tuningEntries } from '../params.js';
-import { jumpHeight, wrapX } from '../physics.js';
+import { jumpHeight, relativeX, wrapX } from '../physics.js';
 import { nextIntroduction } from '../world/generator.js';
-import { drawEnemies, drawFireWarning, drawItemEffects } from './objects.js';
+import { drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
 
 function drawPlayer(ctx, x, feet, color, alpha, p) {
@@ -18,13 +18,27 @@ function drawPlayer(ctx, x, feet, color, alpha, p) {
   ctx.globalAlpha = 1;
 }
 
+function drawDashImages(ctx, x, feet, game)
+{
+  const p = game.params;
+  let point;
+  let i;
+
+  for (i = 4; i > 0; i--)
+  {
+    point = x - i * 18 * game.dash.direction;
+    if (!p.walls)
+      point = wrapX(point, p.rules.width);
+    drawPlayer(ctx, point, feet, '#c6f76b', 0.38 - i * 0.075, p);
+  }
+}
+
 function drawWorld(ctx, game, alpha, fast) {
   const p = game.params;
   const { width, fireHeight, playerHeight } = p.rules;
   const { player, previous, viewHeight } = game;
   const cameraY = previous.cameraY + (game.cameraY - previous.cameraY) * alpha;
-  let dx = player.x - previous.x;
-  if (!p.walls && Math.abs(dx) > width / 2) dx -= Math.sign(dx) * width;
+  const dx = relativeX(player.x, previous.x, p);
   const position = previous.x + dx * alpha;
   const x = p.walls ? position : wrapX(position, width);
   const feet = previous.y + (player.y - previous.y) * alpha - cameraY;
@@ -38,11 +52,14 @@ function drawWorld(ctx, game, alpha, fast) {
     drawPlatform(ctx, platform, cameraY, time);
   }
 
+  drawFlyingCoins(ctx, game.flyingCoins, cameraY, p);
   drawEnemies(ctx, game.tower.enemies, cameraY, viewHeight, time, p);
   for (let i = 0; i < game.trail.length; i++) {
     const point = game.trail[i];
     drawPlayer(ctx, point.x, point.y - cameraY, '#6de2ed', 0.2 * (i + 1) / p.rules.trailSamples, p);
   }
+  if (game.dash && game.state === 'running')
+    drawDashImages(ctx, x, feet, game);
   drawItemEffects(ctx, game, x, feet, cameraY, alpha);
   const blink = game.tick < game.immuneUntil && Math.floor(time * 16) % 2 === 0;
   drawPlayer(ctx, x, feet, fast ? '#d9faff' : '#a9bccc', blink ? 0.3 : 1, p);
@@ -81,6 +98,7 @@ function renderEffects(hud, game) {
   const active = game.state === 'running';
   const timers = [
     ['boost', game.player.boostLeft, p.boost[1]],
+    ['magnet', (game.effects.magnetUntil - tick) * p.rules.step, p.magnetTime],
     ['fire', (fireUntil - tick) * p.rules.step, p.fireTime],
   ];
   const labels = [];
@@ -106,7 +124,7 @@ export function createRenderer(canvas, p) {
   const detail = document.querySelector('#status-detail');
   const stats = document.querySelector('#stats');
   const itemButton = document.querySelector('#item-button');
-  const effectsHud = Object.fromEntries(['boost', 'fire']
+  const effectsHud = Object.fromEntries(['boost', 'magnet', 'fire']
     .map((kind) => [kind, document.querySelector(`#effect-${kind}`)]));
   const threshold = p.jumpMax > p.jumpBase ? p.jumpBase / p.k : Infinity;
   mark.style.left = `${clamp(threshold / p.maxSpeed, 0, 1) * 100}%`;

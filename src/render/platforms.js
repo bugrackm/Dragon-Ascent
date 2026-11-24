@@ -1,7 +1,7 @@
 import {
   CRUMBLE_DELAY, SPRING_ANIMATION, platformRange, platformState, platformX,
 } from '../world/platforms.js';
-import { drawPickup } from './objects.js';
+import { drawCoin, drawPickup } from './objects.js';
 
 const HEIGHT = 12;
 
@@ -50,11 +50,6 @@ function drawCoil(ctx, platform, x, y, time) {
   ctx.stroke();
 }
 
-function drawItem(ctx, item, x, cameraY, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x + item.offset - item.size / 2, item.y - item.size / 2 - cameraY, item.size, item.size);
-}
-
 export function drawPlatform(ctx, platform, cameraY, time) {
   const state = platformState(platform, time);
   if (state === 'gone') return;
@@ -100,6 +95,7 @@ export function drawPlatform(ctx, platform, cameraY, time) {
   if (type === 'spring') drawCoil(ctx, platform, x, y, time);
 
   ctx.globalAlpha = 1;
-  if (state !== 'falling' && platform.coin) drawItem(ctx, platform.coin, x, cameraY, '#ffd362');
+  if (state !== 'falling' && platform.coin)
+    drawCoin(ctx, x + platform.coin.offset, platform.coin.y - cameraY, platform.coin.size);
   if (platform.pickup) drawPickup(ctx, platform.pickup, x, cameraY);
 }

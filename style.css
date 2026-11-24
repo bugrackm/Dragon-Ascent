@@ -141,6 +141,8 @@ body {
 .boost { --effect-color: #55e7ec; }
 .wings { --effect-color: #f5fbff; }
 .fire { --effect-color: #ffad54; }
+.magnet { --effect-color: #f35760; }
+.dash { --effect-color: #c6f76b; }
 
 .effect-icon {
   width: 11px;
@@ -149,6 +151,23 @@ body {
 }
 
 .wings .effect-icon { clip-path: polygon(0 0, 50% 67%, 100% 0, 100% 33%, 50% 100%, 0 33%); }
+.magnet .effect-icon {
+  background: transparent;
+  border: 3px solid var(--effect-color);
+  border-top: 0;
+  border-radius: 0 0 50% 50%;
+}
+.dash .effect-icon {
+  display: flex;
+  background: transparent;
+}
+.dash .effect-icon::before, .dash .effect-icon::after {
+  content: "";
+  width: 50%;
+  height: 100%;
+  background: var(--effect-color);
+  clip-path: polygon(0 0, 48% 0, 100% 50%, 48% 100%, 0 100%, 52% 50%);
+}
 .fire .effect-icon { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 
 #item-button {
