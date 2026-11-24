@@ -12,6 +12,7 @@ export function createInput(stage, itemButton) {
   let order = 0;
   let start = false;
   let use = false;
+  let swipe = 0;
 
   function pointOf(event) {
     return { x: event.clientX, y: event.clientY, time: event.timeStamp };
@@ -21,6 +22,8 @@ export function createInput(stage, itemButton) {
     if (!pressed?.flick) return;
     pressed.flick = sampleFlick(pressed.flick, pointOf(event));
     if (pressed.flick.use) use = true;
+    if (pressed.flick.swipe)
+      swipe = pressed.flick.swipe;
   }
 
   function sideOf(event) {
@@ -83,6 +86,7 @@ export function createInput(stage, itemButton) {
   function consumePresses() {
     start = false;
     use = false;
+    swipe = 0;
   }
 
   function clear() {
@@ -100,7 +104,7 @@ export function createInput(stage, itemButton) {
           if (pressed.order > last.order) last = pressed;
         }
       }
-      return { left: last.direction === -1, right: last.direction === 1, start, use };
+      return { left: last.direction === -1, right: last.direction === 1, start, use, swipe };
     },
     consumePresses,
     clear,

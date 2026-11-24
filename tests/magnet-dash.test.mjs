@@ -203,3 +203,38 @@ test('dash wraps and one press leaves a second collected dash in the slot', () =
     close(result.game.player.x, 4 * p.dashSpeed * dt - 3);
     assert.deepEqual(result.events, [{ type: 'dash' }, { type: 'pickup', kind: 'dash' }]);
 });
+
+test('a sideways swipe dashes that way over the held side and leaves other items alone', () =>
+{
+    let game;
+    let other;
+
+    game = { ...scene(), item: 'dash', facing: 1 };
+    game = step(game, { right: true, swipe: -1 });
+    assert.deepEqual(game.events, [{ type: 'dash' }]);
+    assert.equal(game.item, null);
+    assert.equal(game.dash.direction, -1);
+    close(game.player.x, 270 - p.dashSpeed * dt);
+    other = step({ ...scene(), item: 'wings' }, { swipe: 1 });
+    assert.equal(other.item, 'wings');
+    assert.equal(other.dash, null);
+    close(other.player.vy, p.gravity * dt);
+});
+
+test('one swipe in a long frame dashes once and keeps a second collected dash', () =>
+{
+    let game;
+    let result;
+    let params;
+    let pickup;
+
+    params = { ...p, walls: false };
+    game = { ...scene(params), item: 'dash' };
+    game.player = { ...game.player, x: p.rules.width - 3 };
+    pickup = { kind: 'dash', offset: 20, y: -140, size: p.rules.boostSize };
+    game = place(game, 0, -100, { pickup });
+    result = advance(game, 4 * dt, { swipe: 1 });
+    assert.equal(result.game.item, 'dash');
+    assert.equal(result.game.dash.direction, 1);
+    assert.deepEqual(result.events, [{ type: 'dash' }, { type: 'pickup', kind: 'dash' }]);
+});

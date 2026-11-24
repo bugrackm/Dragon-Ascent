@@ -214,6 +214,8 @@ function startDash(game, input, tick, dt, events)
   let steps;
 
   direction = 0;
+  if (input.swipe)
+    direction = input.swipe;
   if (!direction)
     direction = moveDirection(input);
   if (!direction)
@@ -270,6 +272,8 @@ export function stepGame(game, input, dt) {
   const time = game.tick * dt;
   const events = [];
   if (input.use && game.item) game = useItem(game, input, tick, dt, events);
+  else if (input.swipe && game.item === 'dash')
+    game = startDash(game, input, tick, dt, events);
   dash = game.dash;
   const result = stepPlayer(game.player, input, game.tower.platforms, p, dt, time, dash?.direction);
   const { landing, wallBounce } = result.events;
