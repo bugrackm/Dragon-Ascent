@@ -73,6 +73,10 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #111c29d9;
 }
 
 .counters {
@@ -90,7 +94,7 @@ body {
 }
 
 .speed-row {
-  margin-top: 6px;
+  margin-top: 3px;
   color: #c1ccd6;
 }
 

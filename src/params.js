@@ -35,6 +35,8 @@ const tuning = {
   walls: true,         // duvar: 0 or 1
   wallBounce: 0.9,     // sekme: 0–1 (share of speed kept when bouncing off a wall)
   wallLock: 0.18,      // sekmekilit: 0–0.5 s, input toward the wall just hit is ignored
+  zoneOffset: 0,      // bolge: 0–15, rounded
+  zoneSpeed: 1,       // bolgehiz: 1–50
   floorGap: default_gap, // kat: 60–200
   startWidth: 240,    // genis0: 80–540
   endWidth: 90,      // genis1: 80–540
@@ -158,6 +160,8 @@ const numbers =
   fren: ['decel', 0, 5000],
   sekme: ['wallBounce', 0, 1],
   sekmekilit: ['wallLock', 0, 0.5],
+  bolge: ['zoneOffset', 0, 15],
+  bolgehiz: ['zoneSpeed', 1, 50],
   kat: ['floorGap', 60, 200],
   genis0: ['startWidth', 80, DEFAULTS.rules.width],
   genis1: ['endWidth', 80, DEFAULTS.rules.width],
@@ -198,6 +202,7 @@ export function parseParams(searchString = '') {
     const value = readNumber(query.get(key));
     if (Number.isFinite(value)) params[name] = Math.round(clamp(value, 0, 1)) === 1;
   }
+  params.zoneOffset = Math.round(params.zoneOffset);
   params.pickupEvery = Math.round(params.pickupEvery);
   const pickupKind = query.get('pk');
   const item_kinds = ['wings', 'dash', 'fire'];

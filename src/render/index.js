@@ -2,23 +2,36 @@ import { KICK_TIME } from '../game.js';
 import { clamp, tuningEntries } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
 import { nextIntroduction } from '../world/generator.js';
-import { drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
+import { drawBlock, drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
+import { createSky, drawBanner } from './sky.js';
 
-function drawPlayer(ctx, x, feet, color, alpha, p) {
-  const { playerWidth, playerHeight, width } = p.rules;
+function drawPlayer(ctx, x, feet, color, alpha, p, ink)
+{
+  let left;
+  let top;
+  let w;
+  let h;
+
+  w = p.rules.playerWidth;
+  h = p.rules.playerHeight;
+  left = x - w / 2;
+  top = feet - h;
   ctx.fillStyle = color;
   ctx.globalAlpha = alpha;
-  ctx.fillRect(x - playerWidth / 2, feet - playerHeight, playerWidth, playerHeight);
-  if (!p.walls && x < playerWidth / 2) {
-    ctx.fillRect(x - playerWidth / 2 + width, feet - playerHeight, playerWidth, playerHeight);
-  } else if (!p.walls && x > width - playerWidth / 2) {
-    ctx.fillRect(x - playerWidth / 2 - width, feet - playerHeight, playerWidth, playerHeight);
+  drawBlock(ctx, left, top, w, h, ink);
+  if (!p.walls && (left < 0 || left + w > p.rules.width))
+  {
+    if (left < 0)
+      left += p.rules.width;
+    else
+      left -= p.rules.width;
+    drawBlock(ctx, left, top, w, h, ink);
   }
   ctx.globalAlpha = 1;
 }
 
-function drawDashImages(ctx, x, feet, game)
+function drawDashImages(ctx, x, feet, game, ink)
 {
   const p = game.params;
   let point;
@@ -29,11 +42,14 @@ function drawDashImages(ctx, x, feet, game)
     point = x - i * 18 * game.dash.direction;
     if (!p.walls)
       point = wrapX(point, p.rules.width);
-    drawPlayer(ctx, point, feet, '#c6f76b', 0.38 - i * 0.075, p);
+    drawPlayer(ctx, point, feet, '#c6f76b', 0.38 - i * 0.075, p, ink);
   }
 }
 
-function drawWorld(ctx, game, alpha, fast) {
+function drawWorld(ctx, game, alpha, fast, draw_sky)
+{
+  let frame;
+  let art;
   const p = game.params;
   const { width, fireHeight, playerHeight } = p.rules;
   const { player, previous, viewHeight } = game;
@@ -43,26 +59,26 @@ function drawWorld(ctx, game, alpha, fast) {
   const x = p.walls ? position : wrapX(position, width);
   const feet = previous.y + (player.y - previous.y) * alpha - cameraY;
 
-  ctx.fillStyle = '#181e25';
-  ctx.fillRect(0, 0, width, viewHeight);
   const time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;
+  frame = draw_sky(game, cameraY, time);
+  art = frame.art;
   for (const platform of game.tower.platforms) {
     const y = platform.y - cameraY;
     if (y < -48 || y > viewHeight + p.rules.pickupHeight + p.rules.boostSize) continue;
-    drawPlatform(ctx, platform, cameraY, time);
+    drawPlatform(ctx, platform, cameraY, time, art);
   }
 
-  drawFlyingCoins(ctx, game.flyingCoins, cameraY, p);
-  drawEnemies(ctx, game.tower.enemies, cameraY, viewHeight, time, p);
+  drawFlyingCoins(ctx, game.flyingCoins, cameraY, p, art.ink);
+  drawEnemies(ctx, game.tower.enemies, cameraY, viewHeight, time, p, art.ink);
   for (let i = 0; i < game.trail.length; i++) {
     const point = game.trail[i];
-    drawPlayer(ctx, point.x, point.y - cameraY, '#6de2ed', 0.2 * (i + 1) / p.rules.trailSamples, p);
+    drawPlayer(ctx, point.x, point.y - cameraY, '#6de2ed', 0.2 * (i + 1) / p.rules.trailSamples, p, art.ink);
   }
   if (game.dash && game.state === 'running')
-    drawDashImages(ctx, x, feet, game);
+    drawDashImages(ctx, x, feet, game, art.ink);
   drawItemEffects(ctx, game, x, feet, cameraY, alpha);
   const blink = game.tick < game.immuneUntil && Math.floor(time * 16) % 2 === 0;
-  drawPlayer(ctx, x, feet, fast ? '#d9faff' : '#a9bccc', blink ? 0.3 : 1, p);
+  drawPlayer(ctx, x, feet, fast ? '#d9faff' : '#a9bccc', blink ? 0.3 : 1, p, art.ink);
 
   if (game.kick) {
     const t = (game.tick - game.kick.tick + alpha) * p.rules.step / KICK_TIME;
@@ -75,7 +91,7 @@ function drawWorld(ctx, game, alpha, fast) {
 
   if (game.pop) {
     const t = (game.tick - game.pop.tick + alpha) * p.rules.step / p.rules.popTime;
-    ctx.fillStyle = '#f5fbff';
+    ctx.fillStyle = art.ink;
     ctx.font = '700 23px system-ui, sans-serif';
     ctx.globalAlpha = clamp(1 - t, 0, 1);
     ctx.textAlign = 'center';
@@ -84,6 +100,8 @@ function drawWorld(ctx, game, alpha, fast) {
     ctx.globalAlpha = 1;
   }
 
+  ctx.fillStyle = '#491f25';
+  ctx.fillRect(0, viewHeight - fireHeight - 2, width, 2);
   ctx.fillStyle = '#b43a27';
   ctx.fillRect(0, viewHeight - fireHeight, width, fireHeight);
   ctx.fillStyle = '#ff7f46';
@@ -91,6 +109,7 @@ function drawWorld(ctx, game, alpha, fast) {
   ctx.fillRect(0, viewHeight - fireHeight, width, fireHeight);
   ctx.globalAlpha = 1;
   drawFireWarning(ctx, game.danger, width, viewHeight, time);
+  drawBanner(ctx, frame, width, viewHeight);
 }
 
 function renderEffects(hud, game) {
@@ -114,6 +133,7 @@ function renderEffects(hud, game) {
 
 export function createRenderer(canvas, p) {
   const ctx = canvas.getContext('2d', { alpha: false });
+  const draw_sky = createSky(ctx, p);
   const floor = document.querySelector('#floor');
   const hurry = document.querySelector('#hurry');
   const coins = document.querySelector('#coins');
@@ -147,7 +167,7 @@ export function createRenderer(canvas, p) {
     ctx.setTransform(canvas.width / p.rules.width, 0, 0, canvas.height / game.viewHeight, 0, 0);
     const speed = Math.abs(game.player.vx);
     const fast = speed > threshold;
-    drawWorld(ctx, game, alpha, fast);
+    drawWorld(ctx, game, alpha, fast, draw_sky);
     const activeEffects = renderEffects(effectsHud, game);
     itemButton.hidden = paused || game.state !== 'running' || !game.item;
     if (!itemButton.hidden && itemButton.className !== game.item) {

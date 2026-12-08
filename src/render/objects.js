@@ -1,20 +1,39 @@
 import { enemyOnScreen, enemyPosition } from '../world/enemies.js';
 
-function polygon(ctx, points) {
+const OUTLINE = 1.6;
+
+function strokeShape(ctx, ink)
+{
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = OUTLINE;
+  ctx.stroke();
+}
+
+export function drawBlock(ctx, x, y, w, h, ink)
+{
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = OUTLINE;
+  ctx.strokeRect(x, y, w, h);
+}
+
+function polygon(ctx, points, ink)
+{
   ctx.beginPath();
   ctx.moveTo(...points[0]);
   for (let i = 1; i < points.length; i++) ctx.lineTo(...points[i]);
   ctx.closePath();
   ctx.fill();
+  strokeShape(ctx, ink);
 }
 
-export function drawCoin(ctx, x, y, size)
+export function drawCoin(ctx, x, y, size, ink)
 {
   ctx.fillStyle = '#ffd362';
-  ctx.fillRect(x - size / 2, y - size / 2, size, size);
+  drawBlock(ctx, x - size / 2, y - size / 2, size, size, ink);
 }
 
-export function drawFlyingCoins(ctx, coins, camera_y, p)
+export function drawFlyingCoins(ctx, coins, camera_y, p, ink)
 {
   let coin;
   let half_size;
@@ -24,15 +43,15 @@ export function drawFlyingCoins(ctx, coins, camera_y, p)
   {
     half_size = coin.size / 2;
     y = coin.y - camera_y;
-    drawCoin(ctx, coin.x, y, coin.size);
+    drawCoin(ctx, coin.x, y, coin.size, ink);
     if (!p.walls && coin.x < half_size)
-      drawCoin(ctx, coin.x + p.rules.width, y, coin.size);
+      drawCoin(ctx, coin.x + p.rules.width, y, coin.size, ink);
     else if (!p.walls && coin.x > p.rules.width - half_size)
-      drawCoin(ctx, coin.x - p.rules.width, y, coin.size);
+      drawCoin(ctx, coin.x - p.rules.width, y, coin.size, ink);
   }
 }
 
-function drawMagnet(ctx, x, y, r)
+function drawMagnet(ctx, x, y, r, ink)
 {
   let arm;
   let tip;
@@ -41,13 +60,16 @@ function drawMagnet(ctx, x, y, r)
   arm = r * 0.65;
   tip = r * 0.42;
   top = y - r * 0.8;
-  ctx.strokeStyle = '#f35760';
-  ctx.lineWidth = r * 0.45;
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = r * 0.45 + 2 * OUTLINE;
   ctx.beginPath();
   ctx.moveTo(x - arm, top);
   ctx.lineTo(x - arm, y);
   ctx.arc(x, y, arm, Math.PI, 0, true);
   ctx.lineTo(x + arm, top);
+  ctx.stroke();
+  ctx.strokeStyle = '#f35760';
+  ctx.lineWidth = r * 0.45;
   ctx.stroke();
   ctx.strokeStyle = '#f5fbff';
   ctx.beginPath();
@@ -58,17 +80,17 @@ function drawMagnet(ctx, x, y, r)
   ctx.stroke();
 }
 
-function drawChevron(ctx, x, y, r)
+function drawChevron(ctx, x, y, r, ink)
 {
   polygon(ctx, [[x - r / 2, y - r], [x, y - r], [x + r / 2, y],
-    [x, y + r], [x - r / 2, y + r], [x, y]]);
+    [x, y + r], [x - r / 2, y + r], [x, y]], ink);
 }
 
-function drawDashPickup(ctx, x, y, r)
+function drawDashPickup(ctx, x, y, r, ink)
 {
   ctx.fillStyle = '#c6f76b';
-  drawChevron(ctx, x - r / 2, y, r);
-  drawChevron(ctx, x + r / 2, y, r);
+  drawChevron(ctx, x - r / 2, y, r, ink);
+  drawChevron(ctx, x + r / 2, y, r, ink);
 }
 
 function drawMagnetRing(ctx, x, y, radius)
@@ -80,29 +102,31 @@ function drawMagnetRing(ctx, x, y, radius)
   ctx.stroke();
 }
 
-export function drawPickup(ctx, item, x, cameraY) {
+export function drawPickup(ctx, item, x, cameraY, ink)
+{
   x += item.offset;
   const y = item.y - cameraY;
   const r = item.size / 2;
   if (item.kind === 'wings') {
     ctx.fillStyle = '#f5fbff';
     polygon(ctx, [[x - r, y - r], [x, y + r * 0.32], [x + r, y - r],
-      [x + r, y - r * 0.32], [x, y + r], [x - r, y - r * 0.32]]);
+      [x + r, y - r * 0.32], [x, y + r], [x - r, y - r * 0.32]], ink);
   } else if (item.kind === 'fire') {
     ctx.fillStyle = '#ffad54';
-    polygon(ctx, [[x, y - r], [x + r, y + r], [x - r, y + r]]);
+    polygon(ctx, [[x, y - r], [x + r, y + r], [x - r, y + r]], ink);
   }
   else if (item.kind === 'magnet')
-    drawMagnet(ctx, x, y, r);
+    drawMagnet(ctx, x, y, r, ink);
   else if (item.kind === 'dash')
-    drawDashPickup(ctx, x, y, r);
+    drawDashPickup(ctx, x, y, r, ink);
   else {
     ctx.fillStyle = '#55e7ec';
-    ctx.fillRect(x - r, y - r, item.size, item.size);
+    drawBlock(ctx, x - r, y - r, item.size, item.size, ink);
   }
 }
 
-export function drawEnemies(ctx, enemies, cameraY, viewHeight, time, p) {
+export function drawEnemies(ctx, enemies, cameraY, viewHeight, time, p, ink)
+{
   for (const enemy of enemies) {
     const pos = enemyPosition(enemy, time, p);
     const y = pos.y - cameraY;
@@ -112,12 +136,13 @@ export function drawEnemies(ctx, enemies, cameraY, viewHeight, time, p) {
       const halfWidth = p.rules.flyerWidth / 2;
       const halfHeight = p.rules.flyerHeight / 2;
       ctx.fillStyle = '#ee686f';
-      polygon(ctx, [[x, y - halfHeight], [x + halfWidth, y + halfHeight], [x - halfWidth, y + halfHeight]]);
+      polygon(ctx, [[x, y - halfHeight], [x + halfWidth, y + halfHeight], [x - halfWidth, y + halfHeight]], ink);
     } else {
       ctx.fillStyle = '#b38bed';
       ctx.beginPath();
       ctx.arc(x, y, p.rules.bobberRadius, 0, 2 * Math.PI);
       ctx.fill();
+      strokeShape(ctx, ink);
     }
   }
 }
