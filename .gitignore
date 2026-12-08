@@ -1,0 +1,19 @@
+# AI working documents and tooling config (local only)
+CLAUDE.md
+AGENTS.md
+.claude/
+docs/ai/
+docs/codex-briefs/
+logs/
+Prompts.txt
+
+# Environment
+.env
+*.env
+
+# OS and tooling
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+node_modules/
