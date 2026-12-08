@@ -1,4 +1,29 @@
-export const DEFAULTS = Object.freeze({
+import { floorAtHeight } from './height.js';
+
+export const REFERENCE_FLOOR_GAP = 120;
+const default_gap = 150;
+
+function introductionFloor(height, floor_gap, milestone_every)
+{
+  let floor;
+
+  floor = floorAtHeight(height, floor_gap);
+  if (floor % milestone_every === 0)
+    floor++;
+  return (floor);
+}
+
+function introductionRules(floor_gap, rules)
+{
+  return ({
+    movingFirst: introductionFloor(rules.movingHeight, floor_gap, rules.milestoneEvery),
+    springFirst: introductionFloor(rules.springHeight, floor_gap, rules.milestoneEvery),
+    crumblingFirst: introductionFloor(rules.crumblingHeight, floor_gap, rules.milestoneEvery),
+    vanishingFirst: introductionFloor(rules.vanishingHeight, floor_gap, rules.milestoneEvery),
+  });
+}
+
+const tuning = {
   gravity: 3400,       // g: 1200–6000
   jumpBase: 1020,      // taban: 400–2300, raised if the next floor needs more clearance
   jumpMax: 1900,       // tavan: 400–2800, at least jumpBase
@@ -10,13 +35,13 @@ export const DEFAULTS = Object.freeze({
   walls: true,         // duvar: 0 or 1
   wallBounce: 0.9,     // sekme: 0–1 (share of speed kept when bouncing off a wall)
   wallLock: 0.18,      // sekmekilit: 0–0.5 s, input toward the wall just hit is ignored
-  floorGap: 120,      // kat: 60–200
+  floorGap: default_gap, // kat: 60–200
   startWidth: 240,    // genis0: 80–540
   endWidth: 90,      // genis1: 80–540
-  scroll0: 45,        // kayma0: 0–500
-  scrollSpeeds: Object.freeze([80, 110, 150, 185, 215, 250, 280, 310]), // kayma: stage speeds, each 0–500
+  scroll0: 34,        // kayma0: 0–500
+  scrollSpeeds: Object.freeze([60, 83, 113, 139, 161, 188, 210, 233]), // kayma: stage speeds, each 0–500
   boost: Object.freeze([1500, 1.1]), // sicrama: speed 300–3000, duration 0.1–3
-  pickupEvery: 40,    // pickup: 1–400 floors, rounded
+  pickupEvery: 4800 / default_gap, // pickup: 1–400 default-gap floors, rounded
   pickupKind: null,   // pk: boost, magnet, wings, dash or fire
   magnetTime: 6,     // miknatis: 1–30 s
   dashSpeed: 1250,   // atilma: 600–2500
@@ -37,23 +62,23 @@ export const DEFAULTS = Object.freeze({
     maxFrameDt: 0.1,
     maxDpr: 2,
     baseClearance: 20,
-    widthFloors: Object.freeze([1, 150, 300, 500]),
+    widthHeights: Object.freeze([REFERENCE_FLOOR_GAP, 18000, 36000, 60000]),
     widthProgress: Object.freeze([0, 100 / 150, 140 / 150, 1]),
-    firstGapFloor: 6,
+    firstGapHeight: 720,
     jumpTravelFraction: 0.88,
-    movingFirst: 16,
-    consecutiveMovingFirst: 100,
+    movingHeight: 1920,
+    consecutiveMovingHeight: 12000,
     movingShare: 0.30,
     movingWidth: 0.85,
     railSpeedFraction: 0.6,
     railAmplitude: Object.freeze([50, 110]),
     railPeriod: Object.freeze([2.8, 2.2]),
-    difficultyPeak: 200,
-    springFirst: 20,
-    springInterval: 10,
+    difficultyPeakHeight: 24000,
+    springHeight: 2400,
+    springSpacingHeight: 1200,
     springChance: 0.1,
-    crumblingFirst: 30,
-    vanishingFirst: 51,
+    crumblingHeight: 3600,
+    vanishingHeight: 6120,
     sideShare: 0.12,
     sideGap: 40,
     sideMinWidth: 56,
@@ -69,10 +94,10 @@ export const DEFAULTS = Object.freeze({
     dashTime: 0.2,
     wingImmunity: 0.6,
     fireAura: 18,
-    enemyFirst: 40,
-    enemyPeak: 250,
-    enemyChance: 0.18,
-    enemySpacing: 3,
+    enemyFirstHeight: 4800,
+    enemyPeakHeight: 30000,
+    enemyRollHeight: REFERENCE_FLOOR_GAP / 0.18, // mean height per spawn opportunity at peak difficulty
+    enemySpacingHeight: 360,
     enemyRestClearance: 2,
     flyerWidth: 44,
     flyerHeight: 30,
@@ -89,21 +114,37 @@ export const DEFAULTS = Object.freeze({
     floorsBehind: 2,
     groundScreenFraction: 0.82,
     followScreenFraction: 0.35,
-    scrollStartFloor: 5,
+    scrollStartHeight: 600,
     scrollStartTime: 3,
     scrollEaseTime: 1,
     hurryTime: 1.2,
-    scrollFloors: Object.freeze([25, 50, 100, 150, 200, 300, 400, 500]),
+    scrollHeights: Object.freeze([3000, 6000, 12000, 18000, 24000, 36000, 48000, 60000]),
     fireHeight: 20,
     retryDelay: 0.4,
-    bigJumpFloors: 3,
+    bigJumpHeight: 360,
     popTime: 0.65,
     trailSpeedFraction: 0.7,
     trailSamples: 5,
     trailSampleSteps: 3,
     debugFrames: 120,
   }),
-});
+};
+
+function resolveParams(params)
+{
+  let clearance;
+  let min_base;
+
+  // One extra gravity step covers semi-implicit Euler's loss of height.
+  clearance = params.floorGap + params.rules.baseClearance;
+  min_base = Math.ceil(Math.sqrt(2 * params.gravity * clearance) + params.gravity * params.rules.step);
+  params.jumpBase = Math.max(params.jumpBase, min_base);
+  params.jumpMax = Math.max(params.jumpMax, params.jumpBase);
+  params.rules = Object.freeze({ ...params.rules, ...introductionRules(params.floorGap, params.rules) });
+  return (params);
+}
+
+export const DEFAULTS = Object.freeze(resolveParams({ ...tuning }));
 
 const numbers = 
 {
@@ -147,7 +188,7 @@ function readList(query, key, limits, defaults) {
 
 export function parseParams(searchString = '') {
   const query = new URLSearchParams(searchString);
-  const params = { ...DEFAULTS };
+  const params = { ...tuning };
 
   for (const [key, [name, min, max]] of Object.entries(numbers)) {
     const value = readNumber(query.get(key));
@@ -175,13 +216,7 @@ export function parseParams(searchString = '') {
   params.boost = readList(query, 'sicrama', [[300, DEFAULTS.rules.maxVerticalSpeed], [0.1, 3]], DEFAULTS.boost);
   params.seed = query.get('seed');
 
-  // One extra gravity step covers semi-implicit Euler's loss of height.
-  const clearance = params.floorGap + params.rules.baseClearance;
-  const minBase = Math.ceil(Math.sqrt(2 * params.gravity * clearance) + params.gravity * params.rules.step);
-  params.jumpBase = Math.max(params.jumpBase, minBase);
-  params.jumpMax = Math.max(params.jumpMax, params.jumpBase);
-
-  return params;
+  return (resolveParams(params));
 }
 
 export function tuningEntries(params) {

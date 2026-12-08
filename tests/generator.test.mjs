@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { floorAtHeight } from '../src/height.js';
 import { clamp, parseParams } from '../src/params.js';
 import { stepPlayer } from '../src/physics.js';
 import { hashString } from '../src/rng.js';
@@ -144,7 +145,7 @@ test('the introduction schedule, risk clearance, widths and forbidden combinatio
       } else {
         assert.equal(width, normalWidth * (type === 'moving' ? 0.85 : 1));
       }
-      if (index >= 6 && !milestone && !previous.milestone) {
+      if (-y >= 720 && !milestone && !previous.milestone) {
         const prior = platformRange(previous);
         const nearest = Math.max(range.left - prior.right, prior.left - range.right);
         const farthest = nearest + 2 * ((previous.amplitude ?? 0) + (backbone.amplitude ?? 0));
@@ -158,72 +159,84 @@ test('the introduction schedule, risk clearance, widths and forbidden combinatio
       } else {
         lastDirection = 0;
       }
-      if (index < 16) assert.equal(type, 'solid');
-      if (index === 16) {
+      if (index < p.rules.movingFirst) assert.equal(type, 'solid');
+      if (index === p.rules.movingFirst) {
         assert.equal(type, 'moving');
-        assert.ok(backbone.amplitude > 0 && backbone.amplitude <= 50);
-        assert.equal(backbone.period, 2.8);
+        assert.ok(backbone.amplitude > 0 && backbone.amplitude <= p.rules.railAmplitude[0] + 60 * ((-y - 1920) / 22080));
         assert.equal(side, null);
       }
       if (type === 'moving') {
-        if (index < 100) assert.notEqual(previous.type, 'moving');
-        const difficulty = Math.min((index - 16) / 184, 1);
+        if (-y < 12000) assert.notEqual(previous.type, 'moving');
+        const difficulty = Math.min((-y - 1920) / 22080, 1);
         const amplitude = backbone.amplitude;
         assert.ok(amplitude > 0 && amplitude <= 50 + 60 * difficulty);
         const period = Math.max(2.8 - 0.6 * difficulty, 2 * Math.PI * amplitude / (0.6 * p.maxSpeed));
         assert.ok(Math.abs(backbone.period - period) < 1e-12);
-        if (index >= 200) lateMoving++;
+        if (-y >= 24000) lateMoving++;
       }
-      if (index === 20) assert.equal(type, 'spring');
+      if (index === p.rules.springFirst) assert.equal(type, 'spring');
       if (type === 'spring') {
-        assert.ok(index >= 20 && index - lastSpring >= 10);
+        assert.ok(-y >= 2400 && (index - lastSpring) * p.floorGap >= 1200);
         assert.notEqual((index + 1) % 50, 0);
         assert.notEqual(previous.amplitude, 110);
         lastSpring = index;
-        if (index >= 200) lateSprings++;
+        if (-y >= 24000) lateSprings++;
       }
-      if (index === 30) assert.ok(side?.type === 'crumbling' && side.coin);
-      if (index === 51) assert.ok(side?.type === 'vanishing' && type === 'solid' && previous.milestone);
+      if (index === p.rules.crumblingFirst) assert.ok(side?.type === 'crumbling' && side.coin);
+      if (index === p.rules.vanishingFirst) assert.ok(side?.type === 'vanishing' && type === 'solid');
       if (side) {
         assert.equal(side.index, index);
         assert.equal(side.y, y);
         assert.ok(side.x >= 0 && side.x + side.width <= p.rules.width + 1e-10);
         assert.ok(range.left - side.x - side.width >= 40 - 1e-10 || side.x - range.right >= 40 - 1e-10);
         assert.ok(['crumbling', 'vanishing'].includes(side.type) && side.coin);
-        if (side.type === 'crumbling') assert.ok(index >= 30);
-        if (side.type === 'vanishing') assert.ok(index >= 50);
+        if (side.type === 'crumbling') assert.ok(-y >= 3600);
+        if (side.type === 'vanishing') assert.ok(-y >= 6120);
         assert.equal(side.pickup, undefined);
-        if (index >= 200) lateSides++;
+        if (-y >= 24000) lateSides++;
       }
       previous = backbone;
     }
     assert.equal(previous.index, floorCount);
   }
-  const count = seedCount * (floorCount - 199);
+  const count = seedCount * (1 + floorCount - floorAtHeight(24000, p.floorGap));
   assert.ok(sameDirection > seedCount && smallGaps > seedCount && longGaps > seedCount);
   assert.ok(Math.abs(lateMoving / count - 0.30) < 0.015);
   assert.ok(Math.abs(lateSides / count - 0.12) < 0.01);
   assert.ok(Math.abs(lateSprings / count - 0.04) < 0.01);
-  t.diagnostic(`Floor 200+ shares: moving ${(100 * lateMoving / count).toFixed(1)}%, `
+  t.diagnostic(`Shares above 24,000 units: moving ${(100 * lateMoving / count).toFixed(1)}%, `
     + `side ${(100 * lateSides / count).toFixed(1)}%, spring ${(100 * lateSprings / count).toFixed(1)}%.`);
 });
 
 test('the next-platform hint follows the first guaranteed appearance of each type', () => {
-  assert.deepEqual(nextIntroduction(0), { type: 'moving', floor: 16 });
-  assert.deepEqual(nextIntroduction(16), { type: 'spring', floor: 20 });
-  assert.deepEqual(nextIntroduction(20), { type: 'crumbling', floor: 30 });
-  assert.deepEqual(nextIntroduction(30), { type: 'vanishing', floor: 51 });
-  assert.equal(nextIntroduction(51), null);
+  for (const gap of [60, 120, 150, 200])
+  {
+    let rules;
+    let floor;
+    let previous;
+
+    rules = parseParams(`?kat=${gap}`).rules;
+    previous = 0;
+    for (const [type, height] of [['moving', 1920], ['spring', 2400], ['crumbling', 3600], ['vanishing', 6120]])
+    {
+      floor = Math.ceil(height / gap);
+      if (floor % 50 === 0)
+        floor++;
+      assert.deepEqual(nextIntroduction(previous, rules), { type, floor });
+      previous = floor;
+    }
+    assert.equal(nextIntroduction(previous, rules), null);
+  }
 });
 
 test('wide URL tuning keeps the introductory rail and risk platforms inside the tower', () => {
   const params = parseParams('?genis0=540&genis1=540');
   const { platforms } = ensureFloors(createTower(hashString('wide'), params), 51);
-  const moving = platforms.find((platform) => platform.index === 16);
+  const moving = platforms.find((platform) => platform.index === params.rules.movingFirst);
   assert.equal(moving.width, 540 * 0.85);
   assert.equal(moving.amplitude, (540 - moving.width) / 2);
   assert.deepEqual(platformRange(moving), { left: 0, right: 540 });
-  for (const index of [30, 51]) {
+  for (const index of [params.rules.crumblingFirst, params.rules.vanishingFirst]) {
     const [backbone, side] = platforms.filter((platform) => platform.index === index);
     assert.equal(backbone.width, 444);
     assert.equal(side.width, 56);
@@ -231,9 +244,15 @@ test('wide URL tuning keeps the introductory rail and risk platforms inside the 
   }
 });
 
-test('normal width follows the four anchors and stays at 90 beyond floor 500', () => {
-  for (const [floor, width] of [[1, 240], [150, 140], [225, 120], [300, 100],
-    [400, 95], [500, 90], [1000, 90]]) {
-    assert.equal(backboneWidth(floor, p), width);
+test('normal width follows its height anchors at both floor gaps', () =>
+{
+  let params;
+
+  for (const gap of [120, 150])
+  {
+    params = parseParams(`?kat=${gap}`);
+    for (const [height, width] of [[120, 240], [18000, 140], [27000, 120], [36000, 100],
+      [48000, 95], [60000, 90], [120000, 90]])
+      assert.equal(backboneWidth(height / gap, params), width);
   }
 });

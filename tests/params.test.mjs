@@ -18,7 +18,7 @@ test('URL parsing ignores unknown and invalid input, clamps numbers, and parses 
   assert.equal(params.coinChance, 1);
   assert.deepEqual(params.scrollSpeeds, [55, 55, 80, 80, 125, 500, 500, 500]);
   assert.deepEqual(parseParams('?kayma=0,10,20,30,bad,50,60,999').scrollSpeeds,
-    [0, 10, 20, 30, 215, 50, 60, 500]);
+    [0, 10, 20, 30, p.scrollSpeeds[4], 50, 60, 500]);
   assert.deepEqual(params.boost, [300, 2.5]);
   assert.equal(params.debug, true);
   assert.equal(params.seed, 'a+b');

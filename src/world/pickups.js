@@ -1,14 +1,24 @@
+import { DEFAULTS } from '../params.js';
 import { overlapsX } from '../physics.js';
 import { hashString, nextRandom } from '../rng.js';
 import { isLandable, platformX } from './platforms.js';
 
-export function schedulePickup(rng, after, p) {
-  const roll = nextRandom(rng);
-  const spread = p.rules.pickupJitter;
-  const minInterval = Math.ceil(p.pickupEvery * (1 - spread));
-  const maxInterval = Math.floor(p.pickupEvery * (1 + spread));
-  const interval = minInterval + Math.floor(roll.value * (maxInterval - minInterval + 1));
-  return { index: after + interval, rng: roll.state };
+export function schedulePickup(rng, after, p)
+{
+  let roll;
+  let spread;
+  let floors;
+  let min_interval;
+  let max_interval;
+  let interval;
+
+  roll = nextRandom(rng);
+  spread = p.rules.pickupJitter;
+  floors = p.pickupEvery * DEFAULTS.floorGap / p.floorGap;
+  min_interval = Math.max(1, Math.ceil(floors * (1 - spread)));
+  max_interval = Math.max(min_interval, Math.floor(floors * (1 + spread)));
+  interval = min_interval + Math.floor(roll.value * (max_interval - min_interval + 1));
+  return ({ index: after + interval, rng: roll.state });
 }
 
 export function createPickup(platform, has_coin, seed, p)
@@ -25,7 +35,7 @@ export function createPickup(platform, has_coin, seed, p)
     kind = 'wings';
   else if (roll < 0.85)
     kind = 'dash';
-  else if (platform.index >= p.rules.enemyFirst && p.enemies)
+  else if (-platform.y >= p.rules.enemyFirstHeight && p.enemies)
     kind = 'fire';
   else
     kind = 'wings';

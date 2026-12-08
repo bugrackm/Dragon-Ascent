@@ -123,7 +123,7 @@ export function runBot(seed, p, mode) {
       if (big && next.state === 'running' && next.takeoff.floor > game.takeoff.floor) landedHigher++;
       const speed = jumpSpeed(next.player.vx, p);
       big = !assisted && next.state === 'running' && next.takeoff.speed === speed
-        && jumpHeight(speed, p) >= p.rules.bigJumpFloors * p.floorGap;
+        && jumpHeight(speed, p) >= p.rules.bigJumpHeight;
       if (big) launches++;
     }
     game = next;

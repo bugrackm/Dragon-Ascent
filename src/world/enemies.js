@@ -24,16 +24,23 @@ function bobberX(lower, upper, roll, rules) {
   return distance < leftRoom ? minX + distance : safeRight + distance - leftRoom;
 }
 
-export function generateEnemy(lower, upper, lastFloor, seed, p) {
+export function generateEnemy(lower, upper, last_floor, seed, p)
+{
+  let height;
+  let progress;
+
   const { rules } = p;
   const floor = upper.index;
+  height = -upper.y;
   const sinceRest = floor % rules.milestoneEvery;
-  if (!p.enemies || floor < rules.enemyFirst || floor - lastFloor < rules.enemySpacing
-      || Math.min(sinceRest, rules.milestoneEvery - sinceRest) <= rules.enemyRestClearance) return null;
+  if (!p.enemies || height < rules.enemyFirstHeight || (floor - last_floor) * p.floorGap < rules.enemySpacingHeight
+      || Math.min(sinceRest, rules.milestoneEvery - sinceRest) <= rules.enemyRestClearance)
+    return (null);
 
-  const progress = clamp((floor - rules.enemyFirst) / (rules.enemyPeak - rules.enemyFirst), 0, 1);
+  progress = clamp((height - rules.enemyFirstHeight) / (rules.enemyPeakHeight - rules.enemyFirstHeight), 0, 1);
   const spawn = nextRandom(hashString(`${seed}:enemy:${floor}`));
-  if (spawn.value >= rules.enemyChance * progress) return null;
+  if (spawn.value >= p.floorGap / rules.enemyRollHeight * progress)
+    return (null);
 
   const kind = nextRandom(spawn.state);
   const position = nextRandom(kind.state);

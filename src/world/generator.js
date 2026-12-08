@@ -1,3 +1,4 @@
+import { floorAtHeight, stageAt } from '../height.js';
 import { DEFAULTS, clamp } from '../params.js';
 import { stepPlayer } from '../physics.js';
 import { nextRandom } from '../rng.js';
@@ -24,28 +25,46 @@ export function baseJumpTravel(p) {
   }
 }
 
-export function backboneWidth(index, p) {
-  const { widthFloors, widthProgress } = p.rules;
-  for (let i = 1; i < widthFloors.length; i++) {
-    if (index <= widthFloors[i]) {
-      const t = (index - widthFloors[i - 1]) / (widthFloors[i] - widthFloors[i - 1]);
-      const progress = widthProgress[i - 1] + (widthProgress[i] - widthProgress[i - 1]) * t;
-      return p.startWidth + (p.endWidth - p.startWidth) * progress;
-    }
-  }
-  return p.endWidth;
+export function backboneWidth(index, p)
+{
+  let height;
+  let heights;
+  let progress;
+  let stage;
+  let t;
+  let fraction;
+
+  height = index * p.floorGap;
+  heights = p.rules.widthHeights;
+  progress = p.rules.widthProgress;
+  stage = stageAt(height, heights);
+  if (stage < 0)
+    return (p.startWidth);
+  if (stage === heights.length - 1)
+    return (p.endWidth);
+  t = (height - heights[stage]) / (heights[stage + 1] - heights[stage]);
+  fraction = progress[stage] + (progress[stage + 1] - progress[stage]) * t;
+  return (p.startWidth + (p.endWidth - p.startWidth) * fraction);
 }
 
-function chooseBackbone(index, previous, lastSpring, movingRoll, springRoll, difficulty, rules) {
-  const rest = index % rules.milestoneEvery === 0;
-  if (rest || index === rules.crumblingFirst || index === rules.vanishingFirst) return 'solid';
-  if (index === rules.movingFirst) return 'moving';
-  const movingAllowed = index >= rules.consecutiveMovingFirst || previous.type !== 'moving';
-  if (index !== rules.springFirst && movingAllowed && movingRoll < rules.movingShare * difficulty) return 'moving';
-  if (index >= rules.springFirst && index - lastSpring >= rules.springInterval
+function chooseBackbone(index, previous, last_spring, moving_roll, spring_roll, difficulty, p)
+{
+  let rules;
+  let moving_allowed;
+
+  rules = p.rules;
+  if (index % rules.milestoneEvery === 0 || index === rules.crumblingFirst || index === rules.vanishingFirst)
+    return ('solid');
+  if (index === rules.movingFirst)
+    return ('moving');
+  moving_allowed = index * p.floorGap >= rules.consecutiveMovingHeight || previous.type !== 'moving';
+  if (index !== rules.springFirst && moving_allowed && moving_roll < rules.movingShare * difficulty)
+    return ('moving');
+  if (index >= rules.springFirst && (index - last_spring) * p.floorGap >= rules.springSpacingHeight
       && (index + 1) % rules.milestoneEvery !== 0 && previous.amplitude !== rules.railAmplitude[1]
-      && (index === rules.springFirst || springRoll < rules.springChance)) return 'spring';
-  return 'solid';
+      && (index === rules.springFirst || spring_roll < rules.springChance))
+    return ('spring');
+  return ('solid');
 }
 
 // Work with the entire swept rail. Its near edge must clear the previous
@@ -61,7 +80,7 @@ function placementRanges(previous, width, amplitude, gap, reach, nextWidth, sepa
     : [[prior.left + 2 * (previous.amplitude ?? 0) - width - reach,
       prior.right - 2 * (previous.amplitude ?? 0) - 2 * amplitude + reach]];
   // Reserve room on at least one side for the next ordinary slab. This also
-  // keeps floor five and the exits from rest stops from blocking the next hop.
+  // keeps the exits from introductory slabs and rest stops open.
   const reserve = nextWidth + gap;
   const rooms = [[0, world - span - reserve], [reserve, world - span]];
   const ranges = [];
@@ -75,21 +94,30 @@ function placementRanges(previous, width, amplitude, gap, reach, nextWidth, sepa
   return ranges;
 }
 
-function placeBackbone(slab, previous, travel, difficulty, roll, p) {
+function placeBackbone(slab, previous, travel, difficulty, roll, p)
+{
+  let first_gap_floor;
+  let gap;
+  let separate;
+
   const { rules } = p;
-  // The first four wide slabs lead gently toward one wall. Floor five then
-  // leaves room for the first compulsory crossing in the opposite direction.
-  if (slab.index < rules.firstGapFloor - 1) {
+  first_gap_floor = floorAtHeight(rules.firstGapHeight, p.floorGap);
+  // Lead toward a wall to leave room for the first compulsory crossing.
+  if (slab.index < first_gap_floor - 1)
+  {
     const center = (rules.width - slab.width) / 2;
     const sign = slab.index === 1 ? (roll() < 0.5 ? -1 : 1)
       : Math.sign(previous.x + previous.width / 2 - rules.width / 2);
-    slab.x = center + sign * center * slab.index / (rules.firstGapFloor - 1);
+    slab.x = center + sign * center * slab.index / (first_gap_floor - 1);
     return;
   }
   const reach = travel * rules.jumpTravelFraction;
-  const gap = Math.min(rules.playerWidth, reach);
+  gap = Math.min(rules.playerWidth, reach);
+  // On a held base jump the far edge must still overlap the player's feet.
+  if (slab.type !== 'moving' && previous.type !== 'moving')
+    gap = Math.min(reach, Math.max(gap, travel - slab.width - rules.playerWidth / 2 + 1e-6));
   const nextWidth = backboneWidth(slab.index + 1, p);
-  const separate = slab.index >= rules.firstGapFloor && !previous.milestone;
+  separate = slab.index >= first_gap_floor && !previous.milestone;
   const moving = slab.type === 'moving';
   const [minA, maxA] = rules.railAmplitude;
   // Two consecutive moving slabs share the far-gap budget (two rail diameters).
@@ -122,7 +150,8 @@ function placeBackbone(slab, previous, travel, difficulty, roll, p) {
       : prior.left + priorTravel - slab.width - reach, 0, room);
     ranges = [[x, x]];
   }
-  if (slab.index === rules.firstGapFloor - 1 && ranges.length > 1) {
+  if (slab.index === first_gap_floor - 1 && ranges.length > 1)
+  {
     const midpoint = previous.x + previous.width / 2;
     ranges = [midpoint < rules.width / 2 ? ranges[0] : ranges.at(-1)];
   }
@@ -161,7 +190,14 @@ function placeCoin(platform, hasPickup, p) {
   platform.coin = { offset: width * (hasPickup ? 0.25 : 0.5), y: y - coinHeight, size: coinSize };
 }
 
-export function generateFloor(previous, generation, travel, p, seed) {
+export function generateFloor(previous, generation, travel, p, seed)
+{
+  let height;
+  let peak;
+  let difficulty;
+  let chance;
+  let type;
+
   let { rng, nextPickup, lastSpring, deferredPickup } = generation;
   function roll() {
     const next = nextRandom(rng);
@@ -172,12 +208,13 @@ export function generateFloor(previous, generation, travel, p, seed) {
   const index = previous.index + 1;
   const { rules } = p;
   const milestone = index % rules.milestoneEvery === 0;
-  const peak = rules.difficultyPeak;
-  const difficulty = clamp((index - rules.movingFirst) / (peak - rules.movingFirst), 0, 1);
-  const type = chooseBackbone(index, previous, lastSpring, roll(), roll(), difficulty, rules);
+  peak = rules.difficultyPeakHeight;
+  height = index * p.floorGap;
+  difficulty = clamp((height - rules.movingHeight) / (peak - rules.movingHeight), 0, 1);
+  type = chooseBackbone(index, previous, lastSpring, roll(), roll(), difficulty, p);
   const width = backboneWidth(index, p);
   const introduction = index === rules.crumblingFirst || index === rules.vanishingFirst;
-  const backbone = { type, x: 0, y: -index * p.floorGap, width, index, milestone, backbone: true };
+  const backbone = { type, x: 0, y: -height, width, index, milestone, backbone: true };
   if (milestone) {
     backbone.width = rules.width;
   } else {
@@ -187,7 +224,7 @@ export function generateFloor(previous, generation, travel, p, seed) {
   }
 
   let side = null;
-  const chance = rules.sideShare * clamp((index - rules.crumblingFirst) / (peak - rules.crumblingFirst), 0, 1);
+  chance = rules.sideShare * clamp((height - rules.crumblingHeight) / (peak - rules.crumblingHeight), 0, 1);
   if (introduction || (!milestone && roll() < chance)) {
     const sideType = index === rules.vanishingFirst || (index > rules.vanishingFirst && roll() < 0.5)
       ? 'vanishing' : 'crumbling';

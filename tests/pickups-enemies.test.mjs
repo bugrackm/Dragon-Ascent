@@ -203,7 +203,7 @@ test('pickups honor seeded floor weights, backbone placement and all URL overrid
       if (!platform.pickup) continue;
       assert.ok(platform.backbone && !platform.milestone && ['moving', 'solid', 'spring'].includes(platform.type));
       assert.equal(platform.y - platform.pickup.y, 30);
-      (platform.index < params.rules.enemyFirst ? early : late)[platform.pickup.kind]++;
+      (-platform.y < params.rules.enemyFirstHeight ? early : late)[platform.pickup.kind]++;
     }
   }
   assert.equal(early.fire, 0);
@@ -236,15 +236,20 @@ test('400,000 generated floors honor the enemy ramp, spacing, and bobber path cl
     let previous = -Infinity;
     for (const enemy of enemies) {
       const { floor } = enemy;
-      assert.ok(floor > 40 && floor - previous >= 3);
+      assert.ok(floor * p.floorGap > 4800 && (floor - previous) * p.floorGap >= 360);
       const rest = floor % 50;
       assert.ok(rest > 2 && rest < 48);
       previous = floor;
-      bands[floor < 100 ? 0 : floor < 200 ? 1 : 2]++;
+      if (floor * p.floorGap < 12000)
+        bands[0]++;
+      else if (floor * p.floorGap < 24000)
+        bands[1]++;
+      else
+        bands[2]++;
       assert.equal(enemy.y, -(floor - 0.5) * p.floorGap);
       if (enemy.kind === 'flyer') {
         flyers++;
-        close(enemy.speed, 120 + 100 * Math.min(1, (floor - 40) / 210));
+        close(enemy.speed, 120 + 100 * Math.min(1, (floor * p.floorGap - 4800) / 25200));
         continue;
       }
       bobbers++;
@@ -260,10 +265,15 @@ test('400,000 generated floors honor the enemy ramp, spacing, and bobber path cl
       }
     }
   }
-  const [early, mid, late] = bands.map((n, i) => n / ([60, 100, 201][i] * 1000));
+  const first = Math.ceil(4800 / p.floorGap);
+  const mid_start = Math.ceil(12000 / p.floorGap);
+  const late_start = Math.ceil(24000 / p.floorGap);
+  const early = bands[0] / ((mid_start - first) * 1000);
+  const mid = bands[1] / ((late_start - mid_start) * 1000);
+  const late = bands[2] / ((401 - late_start) * 1000);
   assert.ok(early > 0.015 && early < mid && mid < late && late < 0.18);
   assert.ok(bobbers > 10_000 && flyers > 10_000);
-  t.diagnostic(`${flyers} flyers, ${bobbers} bobbers. Spawn shares in floors 40–99, 100–199 and 200–400: ${[early, mid, late].map((x) => (100 * x).toFixed(1)).join('/')}%.`);
+  t.diagnostic(`${flyers} flyers, ${bobbers} bobbers. Spawn shares in the three height bands: ${[early, mid, late].map((x) => (100 * x).toFixed(1)).join('/')}%.`);
 });
 
 test('enemy generation is lazy, stable across chunks and independent of tower and pickup placement', () => {

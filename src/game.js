@@ -1,3 +1,4 @@
+import { stageAt } from './height.js';
 import { clamp } from './params.js';
 import { jumpHeight, jumpSpeed, moveDirection, stepPlayer } from './physics.js';
 import { hashString } from './rng.js';
@@ -17,11 +18,18 @@ function speedFraction(vx, p) {
   return clamp(Math.abs(vx) / p.maxSpeed, 0, 1);
 }
 
-function emitJump(events, vx, verticalSpeed, p) {
-  const speed = speedFraction(vx, p);
-  const floorsGained = jumpHeight(verticalSpeed, p) / p.floorGap;
-  events.push({ type: 'jump', speed, floorsGained });
-  if (floorsGained >= p.rules.bigJumpFloors) events.push({ type: 'jump_big', speed, floorsGained });
+function emitJump(events, vx, vertical_speed, p)
+{
+  let speed;
+  let height;
+  let floors_gained;
+
+  speed = speedFraction(vx, p);
+  height = jumpHeight(vertical_speed, p);
+  floors_gained = height / p.floorGap;
+  events.push({ type: 'jump', speed, floorsGained: floors_gained });
+  if (height >= p.rules.bigJumpHeight)
+    events.push({ type: 'jump_big', speed, floorsGained: floors_gained });
 }
 
 function snapshot(game) {
@@ -169,18 +177,27 @@ function emitPlatformEvents(events, platforms, time, endTime, cameraY, deathLine
   }
 }
 
-function updateScroll(scroll, floor, tick, dt, p, events) {
-  const rules = p.rules;
-  let target = 0;
-  let stage = 0;
-  if (floor >= rules.scrollStartFloor || tick * dt >= rules.scrollStartTime) {
+function updateScroll(scroll, floor, tick, dt, p, events)
+{
+  let rules;
+  let target;
+  let stage;
+  let height;
+  let index;
+
+  rules = p.rules;
+  target = 0;
+  stage = 0;
+  height = floor * p.floorGap;
+  if (height >= rules.scrollStartHeight || tick * dt >= rules.scrollStartTime)
+  {
     target = p.scroll0;
     stage = 1;
-    for (let i = 0; i < rules.scrollFloors.length; i++) {
-      if (floor >= rules.scrollFloors[i]) {
-        target = p.scrollSpeeds[i];
-        stage = i + 2;
-      }
+    index = stageAt(height, rules.scrollHeights);
+    if (index >= 0)
+    {
+      target = p.scrollSpeeds[index];
+      stage = index + 2;
     }
   }
   if (scroll.target !== target) {
@@ -295,7 +312,8 @@ export function stepGame(game, input, dt) {
   if (landing) {
     const index = landing.index;
     const gained = index - takeoff.floor;
-    if (gained >= rules.bigJumpFloors) pop = { gained, tick };
+    if (gained * p.floorGap >= rules.bigJumpHeight)
+      pop = { gained, tick };
     takeoff = { floor: index, speed: -result.player.vy };
     floor = Math.max(floor, index);
     if (landing.type === 'spring') events.push({ type: 'spring' });

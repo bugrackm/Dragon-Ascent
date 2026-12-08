@@ -15,8 +15,10 @@ function close(actual, expected, epsilon = 1e-8) {
 }
 
 test('jumpSpeed has a base, a momentum range, and a cap', () => {
-  assert.equal(jumpSpeed(299, p), 1020);
-  assert.equal(jumpSpeed(300, p), 1020);
+  assert.equal(p.floorGap, 150);
+  assert.equal(jumpSpeed(299, parseParams('?kat=120')), 1020);
+  assert.equal(jumpSpeed(299, p), p.jumpBase);
+  assert.equal(jumpSpeed(300, p), p.jumpBase);
   assert.equal(jumpSpeed(-400, p), 1360);
   assert.equal(jumpSpeed(560, p), 1900);
   assert.equal(jumpSpeed(-1000, p), 1900);

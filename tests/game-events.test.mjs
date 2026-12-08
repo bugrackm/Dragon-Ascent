@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createGame, stepGame } from '../src/game.js';
+import { floorAtHeight } from '../src/height.js';
 import { parseParams } from '../src/params.js';
 import { jumpHeight, jumpSpeed } from '../src/physics.js';
 import { advance } from '../src/sim.js';
@@ -76,7 +77,7 @@ test('coin streaks use simulation time, count through eight and expire after 1.5
 
 test('spring, crumble and on-screen vanish warning cues fire at their transitions', () => {
   assert.deepEqual(types(land(running(), platform(1, 'spring'))), ['spring', 'jump', 'jump_big']);
-  let game = land(running(), platform(4, 'crumbling'));
+  let game = land(running(), platform(2, 'crumbling'));
   assert.deepEqual(types(game), ['jump']);
   const stepsUntilBreak = Math.ceil(CRUMBLE_DELAY / dt);
   for (let i = 1; i < stepsUntilBreak; i++) {
@@ -112,8 +113,9 @@ test('milestones are awarded once per landed floor and reset on retry', () => {
 
 test('each scroll speed increase emits its stage at the start of the hurry flash', () => {
   let game = running();
-  for (const [index, floor] of [p.rules.scrollStartFloor, ...p.rules.scrollFloors].entries()) {
-    game = step(place({ ...game, floor }, [], { y: -400 }));
+  for (const [index, height] of [p.rules.scrollStartHeight, ...p.rules.scrollHeights].entries())
+  {
+    game = step(place({ ...game, floor: floorAtHeight(height, p.floorGap) }, [], { y: -400 }));
     assert.deepEqual(game.events, [{ type: 'speed_up', stage: index + 1 }]);
     assert.equal(game.scroll.hurryUntil, game.tick + Math.round(p.rules.hurryTime / dt));
     game = step(game);
@@ -122,7 +124,7 @@ test('each scroll speed increase emits its stage at the start of the hurry flash
 });
 
 test('danger ramps from halfway up the view to the death line, and death emits once', () => {
-  const game = { ...running(), floor: 4 };
+  const game = { ...running(), floor: 0 };
   const bottom = game.cameraY + game.viewHeight;
   const at = (top) => step(place(game, [], { y: top + p.rules.playerHeight, vy: -p.gravity * dt }));
   assert.equal(at(bottom - game.viewHeight / 2 - 1).danger, 0);
@@ -131,7 +133,7 @@ test('danger ramps from halfway up the view to the death line, and death emits o
   assert.equal(at(bottom).state, 'running');
   const dead = at(bottom + 1);
   assert.equal(dead.state, 'dead');
-  assert.deepEqual(dead.events, [{ type: 'death', floor: 4 }]);
+  assert.deepEqual(dead.events, [{ type: 'death', floor: 0 }]);
   assert.deepEqual(step(dead, start).events, []);
   assert.deepEqual(advance(dead, 3 * dt, idle).events, []);
 });
