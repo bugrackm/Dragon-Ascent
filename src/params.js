@@ -125,6 +125,7 @@ const tuning = {
     fireWarningStartTime: 0.9,
     fireWarningFullTime: 0.25,
     fireWarningDanger: 0.6,
+    fireWarningDecay: 4,
     retryDelay: 0.4,
     bigJumpHeight: 360,
     popTime: 0.65,

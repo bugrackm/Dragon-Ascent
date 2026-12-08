@@ -78,6 +78,39 @@ test('the warning reaches full intensity before contact', function warnBeforeCon
     assert.equal(next.warning, 1);
 });
 
+test('a landing fades a full warning to the distance fallback', function fadeAfterLanding()
+{
+    const decay = 4;
+    let game;
+    let next;
+    let platform;
+    let steps;
+    let i;
+    let fallback;
+
+    game = stepGame(fallingGame(120, 800), {}, dt);
+    assert.equal(game.warning, 1);
+    platform = { index: 1, x: 200, y: game.player.y, width: 140, type: 'solid' };
+    game = { ...game, tower: { ...game.tower, platforms: [platform] } };
+    next = stepGame(game, {}, dt);
+    assert.equal(next.takeoff.floor, platform.index);
+    assert.equal(next.player.y, game.player.y);
+    assert.equal(next.cameraY, game.cameraY);
+    assert.ok(next.warning >= game.warning - decay * dt, `landing warning was ${next.warning}`);
+    assert.ok(next.warning < game.warning);
+
+    steps = Math.floor(1 / (decay * dt));
+    for (i = 1; i < steps; i++)
+    {
+        game = next;
+        next = stepGame(game, {}, dt);
+        assert.ok(next.warning + Number.EPSILON >= game.warning - decay * dt);
+    }
+    fallback = Math.max(0, (next.danger - params.rules.fireWarningDanger) / (1 - params.rules.fireWarningDanger));
+    assert.equal(next.warning, fallback);
+    assert.equal(params.rules.fireWarningDecay, decay);
+});
+
 test('the old distance warning still applies during a slow approach', function warnNearFire()
 {
     let next;
