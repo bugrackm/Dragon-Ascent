@@ -1,9 +1,10 @@
 import { createAudioBridge } from './audio-bridge.js';
-import { canRetry, createGame, resizeGame } from './game.js';
+import { createGame, resizeGame } from './game.js';
 import { createInput } from './input.js';
 import { parseParams } from './params.js';
 import { createRenderer } from './render/index.js';
 import { advance } from './sim.js';
+import { canRetry } from './status.js';
 
 const p = parseParams(window.location.search);
 const stage = document.querySelector('#stage');

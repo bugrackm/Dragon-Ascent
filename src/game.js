@@ -1,8 +1,9 @@
-import { distanceWarning, stepFireWarning } from './fire-warning.js';
+import { dangerAt, deathLineAt, distanceWarning, stepFireWarning } from './fire-warning.js';
 import { stageAt } from './height.js';
 import { clamp } from './params.js';
 import { jumpHeight, jumpSpeed, moveDirection, stepPlayer } from './physics.js';
 import { hashString } from './rng.js';
+import { canRetry } from './status.js';
 import { coinProgress, collectCoin, flyCoins, launchCoins } from './world/coins.js';
 import { enemyInteractions, fireBurst } from './world/enemies.js';
 import { touchesItem } from './world/pickups.js';
@@ -10,15 +11,6 @@ import { platformState, recordLanding } from './world/platforms.js';
 import { createTower, updateTower } from './world/tower.js';
 
 export const KICK_TIME = 0.25; // seconds a wall-bounce flash stays visible
-
-function deathLineAt(camera_y, view_height)
-{
-  return (camera_y + view_height);
-}
-
-function dangerAt(playerTop, deathLine, viewHeight) {
-  return clamp(1 - (deathLine - playerTop) / (viewHeight / 2), 0, 1);
-}
 
 function speedFraction(vx, p) {
   return clamp(Math.abs(vx) / p.maxSpeed, 0, 1);
@@ -108,8 +100,7 @@ export function resizeGame(game, view_height)
     tower: updateTower(game.tower, camera_y, view_height, p),
     danger: dangerAt(player_top, deathLineAt(camera_y, view_height), view_height),
   };
-  if (game.state === 'ready')
-    next.warning = distanceWarning(next.danger, p.rules);
+  next.warning = distanceWarning(next.danger, p.rules);
   return ({ ...next, previous: snapshot(next) });
 }
 
@@ -294,11 +285,6 @@ function useItem(game, input, tick, dt, events) {
     tower: { ...game.tower, enemies: result.enemies },
     coins: game.coins + result.coins,
   };
-}
-
-export function canRetry(game, dt = game.params.rules.step)
-{
-  return (game.state === 'dead' && game.deadTicks * dt >= game.params.rules.retryDelay);
 }
 
 export function stepGame(game, input, dt) {

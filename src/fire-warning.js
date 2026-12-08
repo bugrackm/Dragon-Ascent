@@ -1,5 +1,15 @@
 import { clamp } from './params.js';
 
+export function deathLineAt(camera_y, view_height)
+{
+    return (camera_y + view_height);
+}
+
+export function dangerAt(player_top, death_line, view_height)
+{
+    return (clamp(1 - (death_line - player_top) / (view_height / 2), 0, 1));
+}
+
 export function distanceWarning(danger, rules)
 {
     return (Math.max(0, (danger - rules.fireWarningDanger) / (1 - rules.fireWarningDanger)));
@@ -16,7 +26,7 @@ export function stepFireWarning(game, player_top, death_line, danger, dt)
     let fallback;
 
     distance = death_line - player_top;
-    previous_distance = game.cameraY + game.viewHeight - (game.player.y - rules.playerHeight);
+    previous_distance = deathLineAt(game.cameraY, game.viewHeight) - (game.player.y - rules.playerHeight);
     // The gap change includes both player motion and the camera's actual rise.
     closing_speed = (previous_distance - distance) / dt;
     fallback = distanceWarning(danger, rules);

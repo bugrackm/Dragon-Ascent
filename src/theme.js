@@ -8,10 +8,7 @@ const FADE = 12;
 export const PLAYFIELD_EDGE = Object.freeze({ light: '#EDF7E8', dark: '#142C33' });
 export const DANGER = '#F2613E';
 export const ATLAS = Object.freeze({
-    ink: PLAYFIELD_EDGE.dark,
-    light: PLAYFIELD_EDGE.light,
     rule: PLAYFIELD_EDGE.light + '59',
-    danger: DANGER,
     mono: 'ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace',
 });
 
@@ -32,10 +29,10 @@ function relativeLuminance(color)
 }
 
 // Both contrast ratios are equal at this luminance.
-const INK_CROSSOVER = Math.sqrt((relativeLuminance(ATLAS.ink) + 0.05)
-    * (relativeLuminance(ATLAS.light) + 0.05)) - 0.05;
-const DARK_LABEL = Object.freeze({ text: ATLAS.ink, halo: ATLAS.light });
-const LIGHT_LABEL = Object.freeze({ text: ATLAS.light, halo: ATLAS.ink });
+const INK_CROSSOVER = Math.sqrt((relativeLuminance(PLAYFIELD_EDGE.dark) + 0.05)
+    * (relativeLuminance(PLAYFIELD_EDGE.light) + 0.05)) - 0.05;
+const DARK_LABEL = Object.freeze({ text: PLAYFIELD_EDGE.dark, halo: PLAYFIELD_EDGE.light });
+const LIGHT_LABEL = Object.freeze({ text: PLAYFIELD_EDGE.light, halo: PLAYFIELD_EDGE.dark });
 
 export function rulerColors(middle_stop)
 {
@@ -191,19 +188,27 @@ export function mixColor(from, to, blend)
     return (color);
 }
 
+export function foregroundOf(palette)
+{
+    return ({ platform: palette.platform, ink: palette.ink, wall: palette.wall, detail: palette.sky[1] });
+}
+
 export function blendForeground(from, to, blend)
 {
+    let foreground;
+    let target;
     let lead;
     let lag;
 
+    foreground = foregroundOf(from);
+    target = foregroundOf(to);
     lead = 1 - (1 - blend) ** 3;
     lag = blend ** 3;
-    return ({
-        platform: mixColor(from.platform, to.platform, lag),
-        ink: mixColor(from.ink, to.ink, lead),
-        wall: mixColor(from.wall, to.wall, blend),
-        detail: mixColor(from.sky[1], to.sky[1], lag),
-    });
+    foreground.platform = mixColor(foreground.platform, target.platform, lag);
+    foreground.ink = mixColor(foreground.ink, target.ink, lead);
+    foreground.wall = mixColor(foreground.wall, target.wall, blend);
+    foreground.detail = mixColor(foreground.detail, target.detail, lag);
+    return (foreground);
 }
 
 export function farGeometry(seed, zone)

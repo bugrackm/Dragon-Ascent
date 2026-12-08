@@ -1,5 +1,5 @@
 import { rulerMarks } from '../ruler.js';
-import { ATLAS, blendForeground, farGeometry, mixColor, rulerColors, zoneAtCamera, zonePalette } from '../theme.js';
+import { ATLAS, PLAYFIELD_EDGE, blendForeground, farGeometry, foregroundOf, mixColor, rulerColors, zoneAtCamera, zonePalette } from '../theme.js';
 import { drawAmbient } from './ambient.js';
 import { farTile, midTile } from './scenery.js';
 
@@ -29,7 +29,7 @@ function makeScene(ctx, w, h, seed, zone)
     art = zonePalette(zone);
     points = farGeometry(seed, zone);
     scene = {
-        foreground: { platform: art.platform, ink: art.ink, wall: art.wall, detail: art.sky[1] },
+        foreground: foregroundOf(art),
         art, points, sky: ctx.createLinearGradient(0, 0, 0, h),
         far: farTile(w, h, art, points), mid: midTile(w, h, art, points),
     };
@@ -108,7 +108,7 @@ function drawWalls(ctx, w, h, camera_y, art, marks, scale, colors, label_offset)
             length = 12;
         y = (mark.y - camera_y) / scale;
         ctx.globalAlpha = 0.75;
-        ctx.fillStyle = ATLAS.light;
+        ctx.fillStyle = PLAYFIELD_EDGE.light;
         ctx.fillRect(0, y, length, 1);
         ctx.fillRect(w / scale - length, y, length, 1);
         if (mark.label)
@@ -155,6 +155,7 @@ export function createSky(ctx, p)
     let origin_y;
     let last_tick;
     let bitmap_width;
+    let client_width;
     let ruler_scale;
 
     scenes = new Map();
@@ -177,10 +178,13 @@ export function createSky(ctx, p)
     {
         if (game.seed !== seed || game.tick < last_tick || game.state === 'ready')
             origin_y = -p.rules.groundScreenFraction * game.viewHeight;
-        if (bitmap_width !== ctx.canvas.width || height !== game.viewHeight)
+        if (bitmap_width !== ctx.canvas.width || height !== game.viewHeight || client_width === 0)
         {
             bitmap_width = ctx.canvas.width;
-            ruler_scale = p.rules.width / ctx.canvas.clientWidth;
+            client_width = ctx.canvas.clientWidth;
+            ruler_scale = 1;
+            if (client_width > 0)
+                ruler_scale = p.rules.width / client_width;
         }
         if (game.seed !== seed || game.viewHeight !== height)
             scenes.clear();

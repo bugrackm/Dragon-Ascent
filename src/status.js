@@ -1,4 +1,7 @@
-import { canRetry } from './game.js';
+export function canRetry(game, dt = game.params.rules.step)
+{
+    return (game.state === 'dead' && game.deadTicks * dt >= game.params.rules.retryDelay);
+}
 
 export function statusText(game, paused)
 {

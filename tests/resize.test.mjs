@@ -45,6 +45,33 @@ test('growing a running view preserves the fire line', function growNearFire()
     assert.equal(resized.cameraY + resized.viewHeight, game.cameraY + game.viewHeight);
 });
 
+test('resizing a running game refreshes the warning from the new distance', function resizeRunningWarning()
+{
+    let game;
+    let resized;
+
+    game = gameNearFire();
+    resized = resizeGame(game, 990);
+    assert.equal(game.state, 'running');
+    assert.notEqual(resized.danger, game.danger);
+    assert.equal(resized.warning, (resized.danger - 0.6) / 0.4);
+});
+
+test('resizing after death refreshes the warning from the new distance', function resizeDeadWarning()
+{
+    let game;
+    let resized;
+
+    game = gameNearFire();
+    while (game.state === 'running')
+        game = stepGame(game, idle, dt);
+    resized = resizeGame(game, 1230);
+    assert.equal(game.state, 'dead');
+    assert.equal(game.warning, 1);
+    assert.ok(resized.danger > 0.6 && resized.danger < 1);
+    assert.equal(resized.warning, (resized.danger - 0.6) / 0.4);
+});
+
 test('shrinking the view still lets the camera follow a high player', function shrinkWhileFollowing()
 {
     let game;
