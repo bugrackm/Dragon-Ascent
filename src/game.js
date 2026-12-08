@@ -10,6 +10,11 @@ import { createTower, updateTower } from './world/tower.js';
 
 export const KICK_TIME = 0.25; // seconds a wall-bounce flash stays visible
 
+function deathLineAt(camera_y, view_height)
+{
+  return (camera_y + view_height);
+}
+
 function dangerAt(playerTop, deathLine, viewHeight) {
   return clamp(1 - (deathLine - playerTop) / (viewHeight / 2), 0, 1);
 }
@@ -63,7 +68,7 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight) {
     lastCoinTick: -Infinity,
     milestones: [],
     events: [],
-    danger: dangerAt(player.y - p.rules.playerHeight, cameraY + viewHeight, viewHeight),
+    danger: dangerAt(player.y - p.rules.playerHeight, deathLineAt(cameraY, viewHeight), viewHeight),
     tick: 0,
     deadTicks: 0,
     accumulator: 0,
@@ -76,15 +81,33 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight) {
   return { ...game, previous: snapshot(game) };
 }
 
-export function resizeGame(game, viewHeight) {
-  if (game.viewHeight === viewHeight) return game;
+export function resizeGame(game, view_height)
+{
   const p = game.params;
-  const cameraY = game.state === 'ready'
-    ? -p.rules.groundScreenFraction * viewHeight
-    : Math.min(game.cameraY, game.player.y - p.rules.playerHeight - p.rules.followScreenFraction * viewHeight);
-  const next = { ...game, viewHeight, cameraY, tower: updateTower(game.tower, cameraY, viewHeight, p) };
-  next.danger = dangerAt(game.player.y - p.rules.playerHeight, cameraY + viewHeight, viewHeight);
-  return { ...next, previous: snapshot(next) };
+  let player_top;
+  let camera_y;
+  let follow_y;
+  let next;
+
+  if (game.viewHeight === view_height)
+    return (game);
+  player_top = game.player.y - p.rules.playerHeight;
+  if (game.state === 'ready')
+    camera_y = -p.rules.groundScreenFraction * view_height;
+  else
+  {
+    camera_y = game.cameraY;
+    if (game.state === 'running')
+      camera_y = deathLineAt(game.cameraY, game.viewHeight) - view_height;
+    follow_y = player_top - p.rules.followScreenFraction * view_height;
+    camera_y = Math.min(camera_y, follow_y);
+  }
+  next = {
+    ...game, viewHeight: view_height, cameraY: camera_y,
+    tower: updateTower(game.tower, camera_y, view_height, p),
+    danger: dangerAt(player_top, deathLineAt(camera_y, view_height), view_height),
+  };
+  return ({ ...next, previous: snapshot(next) });
 }
 
 function updatePlatforms(game, player, landing, dt, events)
@@ -341,7 +364,7 @@ export function stepGame(game, input, dt) {
   const playerTop = player.y - rules.playerHeight;
   const followY = playerTop - rules.followScreenFraction * game.viewHeight;
   const cameraY = Math.min(game.cameraY - scroll.speed * dt, followY);
-  const deathLine = cameraY + game.viewHeight;
+  const deathLine = deathLineAt(cameraY, game.viewHeight);
   const danger = dangerAt(playerTop, deathLine, game.viewHeight);
   const state = playerTop > deathLine ? 'dead' : 'running';
   emitPlatformEvents(events, tower.platforms, time, tick * dt, cameraY, deathLine);
