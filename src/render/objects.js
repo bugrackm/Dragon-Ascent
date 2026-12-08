@@ -1,3 +1,4 @@
+import { DANGER } from '../theme.js';
 import { enemyOnScreen, enemyPosition } from '../world/enemies.js';
 
 const OUTLINE = 1.6;
@@ -198,16 +199,20 @@ export function drawItemEffects(ctx, game, x, feet, cameraY, alpha) {
   ctx.globalAlpha = 1;
 }
 
-export function drawFireWarning(ctx, danger, width, height, time) {
-  if (danger <= 0.6) return;
-  const intensity = (danger - 0.6) / 0.4;
-  const depth = 52 + 76 * intensity;
-  const gradient = ctx.createLinearGradient(0, height - depth, 0, height);
+export function drawFireWarning(ctx, warning, width, height, time)
+{
+  let depth;
+  let gradient;
+
+  if (warning <= 0)
+    return;
+  depth = 52 + 76 * warning;
+  gradient = ctx.createLinearGradient(0, height - depth, 0, height);
   gradient.addColorStop(0, 'transparent');
-  gradient.addColorStop(0.65, '#fc431976');
-  gradient.addColorStop(1, '#ff763e');
+  gradient.addColorStop(0.65, `${DANGER}76`);
+  gradient.addColorStop(1, DANGER);
   ctx.fillStyle = gradient;
-  ctx.globalAlpha = intensity * (0.66 + 0.22 * Math.sin(time * 10));
+  ctx.globalAlpha = warning * (0.66 + 0.22 * Math.sin(time * 10));
   ctx.fillRect(0, height - depth, width, depth);
   ctx.globalAlpha = 1;
 }

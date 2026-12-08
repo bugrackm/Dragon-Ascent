@@ -2,6 +2,7 @@ import { KICK_TIME } from '../game.js';
 import { clamp, tuningEntries } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
 import { statusText } from '../status.js';
+import { PLAYFIELD_EDGE } from '../theme.js';
 import { nextIntroduction } from '../world/generator.js';
 import { drawBlock, drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
@@ -101,15 +102,15 @@ function drawWorld(ctx, game, alpha, fast, draw_sky)
     ctx.globalAlpha = 1;
   }
 
-  ctx.fillStyle = '#491f25';
-  ctx.fillRect(0, viewHeight - fireHeight - 2, width, 2);
   ctx.fillStyle = '#b43a27';
   ctx.fillRect(0, viewHeight - fireHeight, width, fireHeight);
   ctx.fillStyle = '#ff7f46';
   ctx.globalAlpha = 0.36 + 0.18 * Math.sin((game.tick + alpha) * 0.23);
   ctx.fillRect(0, viewHeight - fireHeight, width, fireHeight);
   ctx.globalAlpha = 1;
-  drawFireWarning(ctx, game.danger, width, viewHeight, time);
+  drawFireWarning(ctx, game.warning, width, viewHeight, time);
+  ctx.fillStyle = PLAYFIELD_EDGE.dark;
+  ctx.fillRect(0, viewHeight - fireHeight - 2, width, 2);
   drawBanner(ctx, frame, width, viewHeight);
 }
 

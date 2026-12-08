@@ -1,3 +1,4 @@
+import { distanceWarning, stepFireWarning } from './fire-warning.js';
 import { stageAt } from './height.js';
 import { clamp } from './params.js';
 import { jumpHeight, jumpSpeed, moveDirection, stepPlayer } from './physics.js';
@@ -78,7 +79,7 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight) {
     trail: [],
     scroll: { speed: 0, from: 0, target: 0, changedAt: 0, hurryUntil: 0 },
   };
-  return { ...game, previous: snapshot(game) };
+  return ({ ...game, warning: distanceWarning(game.danger, p.rules), previous: snapshot(game) });
 }
 
 export function resizeGame(game, view_height)
@@ -107,6 +108,8 @@ export function resizeGame(game, view_height)
     tower: updateTower(game.tower, camera_y, view_height, p),
     danger: dangerAt(player_top, deathLineAt(camera_y, view_height), view_height),
   };
+  if (game.state === 'ready')
+    next.warning = distanceWarning(next.danger, p.rules);
   return ({ ...next, previous: snapshot(next) });
 }
 
@@ -388,6 +391,7 @@ export function stepGame(game, input, dt) {
   return {
     ...game, state, player, item, dash, facing, effects, flyingCoins: flying_coins, immuneUntil,
     cameraY, floor, coins, coinStreak, lastCoinTick, milestones, takeoff, pop, kick, tick, trail, scroll, danger, events,
+    warning: stepFireWarning(game, playerTop, deathLine, danger, dt),
     best: Math.max(game.best, floor),
     tower: updateTower(tower, cameraY, game.viewHeight, p),
     previous: snapshot(game),

@@ -6,6 +6,7 @@ const GROWTH = 50;
 const FADE = 12;
 
 export const PLAYFIELD_EDGE = Object.freeze({ light: '#EDF7E8', dark: '#142C33' });
+export const DANGER = '#F2613E';
 
 // HSL swatches keep the lightness of each material stable across sky laps.
 const ZONES = [
