@@ -22,7 +22,7 @@ export function relativeX(x, center, p)
 
   dx = x - center;
   if (!p.walls)
-    dx -= Math.round(dx / p.rules.width) * p.rules.width;p
+    dx -= Math.round(dx / p.rules.width) * p.rules.width;
   return (dx);
 }
 
