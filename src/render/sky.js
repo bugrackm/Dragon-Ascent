@@ -1,6 +1,10 @@
-import { blendForeground, farGeometry, zoneAtCamera, zonePalette } from '../theme.js';
+import { rulerMarks } from '../ruler.js';
+import { ATLAS, blendForeground, farGeometry, mixColor, rulerColors, zoneAtCamera, zonePalette } from '../theme.js';
 import { drawAmbient } from './ambient.js';
 import { farTile, midTile } from './scenery.js';
+
+const MAJOR_FONT = '600 11px ' + ATLAS.mono;
+const ZONE_FONT = '700 13px ' + ATLAS.mono;
 
 function ribbonGradient(ctx, h, color)
 {
@@ -80,41 +84,45 @@ function layers(ctx, scene, w, h, climb, time, opacity)
     }
 }
 
-function drawWalls(ctx, w, h, climb, art)
+function drawWalls(ctx, w, h, camera_y, art, marks, scale, colors, label_offset)
 {
-    let x;
+    let mark;
+    let length;
     let y;
 
     ctx.fillStyle = art.wall;
     ctx.fillRect(0, 0, 7, h);
     ctx.fillRect(w - 7, 0, 7, h);
-    ctx.fillStyle = art.ink;
-    ctx.globalAlpha = 0.55;
-    for (x of [0, w - 7])
-    {
-        ctx.fillRect(x + 3, 0, 1, h);
-        for (y = climb % 52 - 52; y < h; y += 52)
-            ctx.fillRect(x, y, 7, 2);
-    }
-    ctx.globalAlpha = 1;
-}
-
-export function drawBanner(ctx, frame, w, h)
-{
-    let age;
-
-    age = frame.age;
-    if (age >= 2 || !frame.name)
-        return;
+    ctx.fillStyle = ATLAS.rule;
+    ctx.fillRect(3, 0, 1, h);
+    ctx.fillRect(w - 4, 0, 1, h);
     ctx.save();
-    ctx.globalAlpha = 0.88 * Math.min(age / 0.22, 1, (2 - age) / 0.65);
-    ctx.textAlign = 'center';
-    ctx.font = '600 36px system-ui, sans-serif';
-    ctx.strokeStyle = frame.art.detail;
-    ctx.lineWidth = 2;
-    ctx.strokeText(frame.name, w / 2, h * 0.19);
-    ctx.fillStyle = frame.art.ink;
-    ctx.fillText(frame.name, w / 2, h * 0.19);
+    ctx.scale(scale, scale);
+    ctx.textAlign = 'left';
+    ctx.strokeStyle = colors.halo;
+    ctx.lineWidth = 3;
+    for (mark of marks)
+    {
+        length = 5;
+        if (mark.kind !== 'tick')
+            length = 12;
+        y = (mark.y - camera_y) / scale;
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = ATLAS.light;
+        ctx.fillRect(0, y, length, 1);
+        ctx.fillRect(w / scale - length, y, length, 1);
+        if (mark.label)
+        {
+            ctx.font = MAJOR_FONT;
+            if (mark.kind === 'zone')
+                ctx.font = ZONE_FONT;
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = colors.text;
+            y -= label_offset / scale;
+            ctx.strokeText(mark.label, length + 2, y);
+            ctx.fillText(mark.label, length + 2, y);
+        }
+    }
     ctx.restore();
 }
 
@@ -142,18 +150,15 @@ function paintSky(ctx, from, to, blend, w, h, climb, time)
 export function createSky(ctx, p)
 {
     let scenes;
-    let seen;
     let seed;
     let height;
     let origin_y;
     let last_tick;
-    let banner_zone;
-    let banner_start;
+    let bitmap_width;
+    let ruler_scale;
 
     scenes = new Map();
-    seen = new Set();
     last_tick = -1;
-    banner_start = 0;
 
     function getScene(zone)
     {
@@ -171,10 +176,11 @@ export function createSky(ctx, p)
     function updateRun(game)
     {
         if (game.seed !== seed || game.tick < last_tick || game.state === 'ready')
-        {
-            seen.clear();
-            banner_zone = null;
             origin_y = -p.rules.groundScreenFraction * game.viewHeight;
+        if (bitmap_width !== ctx.canvas.width || height !== game.viewHeight)
+        {
+            bitmap_width = ctx.canvas.width;
+            ruler_scale = p.rules.width / ctx.canvas.clientWidth;
         }
         if (game.seed !== seed || game.viewHeight !== height)
             scenes.clear();
@@ -192,8 +198,10 @@ export function createSky(ctx, p)
         let from;
         let to;
         let art;
-        let name;
         let key;
+        let middle_stop;
+        let label_offset;
+        let marks;
 
         updateRun(game);
         w = p.rules.width;
@@ -209,19 +217,16 @@ export function createSky(ctx, p)
             to = getScene(zone + 1);
         art = paintSky(ctx, from, to, blend, w, height, climb, time);
         if (p.walls)
-            drawWalls(ctx, w, height, climb, art);
-        if (game.state === 'running')
         {
-            if (!seen.has(zone))
-            {
-                seen.add(zone);
-                banner_zone = zone;
-                banner_start = time;
-            }
-            if (banner_zone === zone)
-                name = from.art.name;
+            middle_stop = from.art.sky[1];
+            if (to)
+                middle_stop = mixColor(middle_stop, to.art.sky[1], blend);
+            label_offset = 0.35 * p.floorGap;
+            // A raised label can enter the viewport before its floor line.
+            marks = rulerMarks(camera_y, camera_y + height + label_offset + 15 * ruler_scale, p, origin_y);
+            drawWalls(ctx, w, height, camera_y, art, marks, ruler_scale, rulerColors(middle_stop), label_offset);
         }
-        return ({ art, name, age: time - banner_start });
+        return (art);
     }
 
     return (drawSky);

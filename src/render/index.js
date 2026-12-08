@@ -6,7 +6,7 @@ import { PLAYFIELD_EDGE } from '../theme.js';
 import { nextIntroduction } from '../world/generator.js';
 import { drawBlock, drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
-import { createSky, drawBanner } from './sky.js';
+import { createSky } from './sky.js';
 
 function drawPlayer(ctx, x, feet, color, alpha, p, ink)
 {
@@ -50,7 +50,6 @@ function drawDashImages(ctx, x, feet, game, ink)
 
 function drawWorld(ctx, game, alpha, fast, draw_sky)
 {
-  let frame;
   let art;
   const p = game.params;
   const { width, fireHeight, playerHeight } = p.rules;
@@ -62,8 +61,7 @@ function drawWorld(ctx, game, alpha, fast, draw_sky)
   const feet = previous.y + (player.y - previous.y) * alpha - cameraY;
 
   const time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;
-  frame = draw_sky(game, cameraY, time);
-  art = frame.art;
+  art = draw_sky(game, cameraY, time);
   for (const platform of game.tower.platforms) {
     const y = platform.y - cameraY;
     if (y < -48 || y > viewHeight + p.rules.pickupHeight + p.rules.boostSize) continue;
@@ -111,7 +109,6 @@ function drawWorld(ctx, game, alpha, fast, draw_sky)
   drawFireWarning(ctx, game.warning, width, viewHeight, time);
   ctx.fillStyle = PLAYFIELD_EDGE.dark;
   ctx.fillRect(0, viewHeight - fireHeight - 2, width, 2);
-  drawBanner(ctx, frame, width, viewHeight);
 }
 
 function renderEffects(hud, game) {
@@ -131,6 +128,25 @@ function renderEffects(hud, game) {
     labels.push(`${kind} ${seconds.toFixed(1)}s`);
   }
   return labels.join(', ') || 'none';
+}
+
+function setStatusHeading(title, heading)
+{
+  let digits;
+  let number;
+
+  if (title.textContent === heading)
+    return;
+  digits = /\d+/.exec(heading);
+  if (!digits)
+  {
+    title.textContent = heading;
+    return;
+  }
+  number = document.createElement('span');
+  number.className = 'floor-number';
+  number.textContent = digits[0];
+  title.replaceChildren(heading.slice(0, digits.index), number, heading.slice(digits.index + digits[0].length));
 }
 
 export function createRenderer(canvas, p) {
@@ -176,8 +192,13 @@ export function createRenderer(canvas, p) {
       itemButton.className = game.item;
       itemButton.setAttribute('aria-label', `Use ${game.item}`);
     }
-    if (floor.textContent !== `Floor ${game.floor}`) floor.textContent = `Floor ${game.floor}`;
-    if (coins.textContent !== `Coins ${game.coins}`) coins.textContent = `Coins ${game.coins}`;
+    if (floor.textContent !== String(game.floor))
+      floor.textContent = String(game.floor);
+    if (coins.textContent !== String(game.coins))
+    {
+      coins.textContent = String(game.coins);
+      coins.setAttribute('aria-label', 'Coins ' + game.coins);
+    }
     hurry.hidden = paused || game.state !== 'running' || game.tick >= game.scroll.hurryUntil;
     fill.style.transform = `scaleX(${clamp(speed / p.maxSpeed, 0, 1)})`;
     fill.classList.toggle('fast', fast);
@@ -186,7 +207,7 @@ export function createRenderer(canvas, p) {
     if (!status.hidden)
     {
       const { heading, subheading } = statusText(game, paused);
-      if (title.textContent !== heading) title.textContent = heading;
+      setStatusHeading(title, heading);
       if (detail.textContent !== subheading) detail.textContent = subheading;
       detail.hidden = subheading === '';
     }

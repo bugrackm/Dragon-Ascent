@@ -16,7 +16,6 @@ export function createAudioBridge(button, {
 
   function updateMute() {
     engine.mute(muted);
-    button.textContent = muted ? '🔇' : '🔊';
     button.setAttribute('aria-pressed', String(muted));
   }
 

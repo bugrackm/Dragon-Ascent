@@ -7,6 +7,42 @@ const FADE = 12;
 
 export const PLAYFIELD_EDGE = Object.freeze({ light: '#EDF7E8', dark: '#142C33' });
 export const DANGER = '#F2613E';
+export const ATLAS = Object.freeze({
+    ink: PLAYFIELD_EDGE.dark,
+    light: PLAYFIELD_EDGE.light,
+    rule: PLAYFIELD_EDGE.light + '59',
+    danger: DANGER,
+    mono: 'ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace',
+});
+
+function linearChannel(color, start)
+{
+    let value;
+
+    value = parseInt(color.slice(start, start + 2), 16) / 255;
+    if (value <= 0.04045)
+        return (value / 12.92);
+    return (((value + 0.055) / 1.055) ** 2.4);
+}
+
+function relativeLuminance(color)
+{
+    return (0.2126 * linearChannel(color, 1) + 0.7152 * linearChannel(color, 3)
+        + 0.0722 * linearChannel(color, 5));
+}
+
+// Both contrast ratios are equal at this luminance.
+const INK_CROSSOVER = Math.sqrt((relativeLuminance(ATLAS.ink) + 0.05)
+    * (relativeLuminance(ATLAS.light) + 0.05)) - 0.05;
+const DARK_LABEL = Object.freeze({ text: ATLAS.ink, halo: ATLAS.light });
+const LIGHT_LABEL = Object.freeze({ text: ATLAS.light, halo: ATLAS.ink });
+
+export function rulerColors(middle_stop)
+{
+    if (relativeLuminance(middle_stop) > INK_CROSSOVER)
+        return (DARK_LABEL);
+    return (LIGHT_LABEL);
+}
 
 // HSL swatches keep the lightness of each material stable across sky laps.
 const ZONES = [
@@ -104,9 +140,20 @@ function swatch(hsl, rotation)
         + hueChannel(light, amplitude, hue + 120));
 }
 
+function zoneIndex(zone)
+{
+    if (zone <= 0)
+        return (0);
+    return (1 + (zone - 1) % (ZONES.length - 1));
+}
+
+export function zoneName(zone)
+{
+    return (ZONES[zoneIndex(zone)].name);
+}
+
 export function zonePalette(zone)
 {
-    let index;
     let rotation;
     let repeat_count;
     let source;
@@ -115,14 +162,10 @@ export function zonePalette(zone)
     let stop;
 
     repeat_count = ZONES.length - 1;
-    index = 0;
     rotation = 0;
     if (zone > 0)
-    {
-        index = 1 + (zone - 1) % repeat_count;
         rotation = Math.floor((zone - 1) / repeat_count) * 45 % 360;
-    }
-    source = ZONES[index];
+    source = ZONES[zoneIndex(zone)];
     palette = { name: source.name, rotation, sky: [] };
     for (stop of source.sky)
         palette.sky.push(swatch(stop, rotation));

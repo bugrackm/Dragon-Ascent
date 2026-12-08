@@ -1,10 +1,11 @@
 import {
   CRUMBLE_DELAY, SPRING_ANIMATION, platformRange, platformState, platformX,
 } from '../world/platforms.js';
-import { PLAYFIELD_EDGE } from '../theme.js';
+import { ATLAS, PLAYFIELD_EDGE } from '../theme.js';
 import { drawCoin, drawPickup } from './objects.js';
 
 const HEIGHT = 12;
+const MILESTONE_FONT = '700 17px ' + ATLAS.mono;
 
 function drawRail(ctx, platform, y, ink)
 {
@@ -103,7 +104,7 @@ export function drawPlatform(ctx, platform, cameraY, time, art)
   }
   if (platform.milestone) {
     ctx.fillStyle = art.detail;
-    ctx.font = '700 17px system-ui, sans-serif';
+    ctx.font = MILESTONE_FONT;
     ctx.fillText(String(platform.index), x + 10, y + 20);
   }
   if (type === 'moving') {
