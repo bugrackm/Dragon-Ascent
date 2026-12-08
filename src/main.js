@@ -1,5 +1,5 @@
 import { createAudioBridge } from './audio-bridge.js';
-import { createGame, resizeGame } from './game.js';
+import { canRetry, createGame, resizeGame } from './game.js';
 import { createInput } from './input.js';
 import { parseParams } from './params.js';
 import { createRenderer } from './render/index.js';
@@ -57,10 +57,8 @@ function frame(now) {
       // Clear steering and item use from the resume gesture.
       input.clear();
     } else if (!paused) {
-      if (controls.start && game.state === 'dead' && p.seed === null
-          && game.deadTicks * p.rules.step >= p.rules.retryDelay) {
+      if (controls.start && p.seed === null && canRetry(game))
         controls.seed = randomSeed();
-      }
       const next = advance(game, frameDt, controls);
       ({ game, alpha } = next);
       events = next.events;

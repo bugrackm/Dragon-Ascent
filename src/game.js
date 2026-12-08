@@ -293,6 +293,11 @@ function useItem(game, input, tick, dt, events) {
   };
 }
 
+export function canRetry(game, dt = game.params.rules.step)
+{
+  return (game.state === 'dead' && game.deadTicks * dt >= game.params.rules.retryDelay);
+}
+
 export function stepGame(game, input, dt) {
   let dash;
   let facing;
@@ -301,7 +306,8 @@ export function stepGame(game, input, dt) {
   const rules = p.rules;
   if (game.state === 'ready') return input.start ? startGame(game) : game;
   if (game.state === 'dead') {
-    if (input.start && game.deadTicks * dt >= rules.retryDelay) {
+    if (input.start && canRetry(game, dt))
+    {
       const seed = p.seed ?? input.seed ?? game.seed;
       return startGame({ ...createGame(seed, p, game.viewHeight), best: game.best });
     }

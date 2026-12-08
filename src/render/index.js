@@ -1,6 +1,7 @@
 import { KICK_TIME } from '../game.js';
 import { clamp, tuningEntries } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
+import { statusText } from '../status.js';
 import { nextIntroduction } from '../world/generator.js';
 import { drawBlock, drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
@@ -181,17 +182,9 @@ export function createRenderer(canvas, p) {
     fill.classList.toggle('fast', fast);
 
     status.hidden = !paused && game.state === 'running';
-    if (!status.hidden) {
-      let heading = 'Hold left / right side to move';
-      let subheading = 'Tap to start';
-      if (game.state === 'dead') {
-        heading = `Floor ${game.floor} — tap to retry`;
-        subheading = `Best floor ${game.best} this session`;
-      }
-      if (paused) {
-        heading = 'Tap to continue';
-        subheading = '';
-      }
+    if (!status.hidden)
+    {
+      const { heading, subheading } = statusText(game, paused);
       if (title.textContent !== heading) title.textContent = heading;
       if (detail.textContent !== subheading) detail.textContent = subheading;
       detail.hidden = subheading === '';
