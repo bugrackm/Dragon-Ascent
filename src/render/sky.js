@@ -1,4 +1,4 @@
-import { farGeometry, zoneAtCamera, zonePalette } from '../theme.js';
+import { blendForeground, farGeometry, zoneAtCamera, zonePalette } from '../theme.js';
 import { drawAmbient } from './ambient.js';
 import { farTile, midTile } from './scenery.js';
 
@@ -80,23 +80,6 @@ function layers(ctx, scene, w, h, climb, time, opacity)
     }
 }
 
-function blendColor(a, b, t)
-{
-    let color;
-    let first;
-    let second;
-    let i;
-
-    color = '#';
-    for (i = 1; i < 7; i += 2)
-    {
-        first = parseInt(a.slice(i, i + 2), 16);
-        second = parseInt(b.slice(i, i + 2), 16);
-        color += Math.round(first + (second - first) * t).toString(16).padStart(2, '0');
-    }
-    return (color);
-}
-
 function drawWalls(ctx, w, h, climb, art)
 {
     let x;
@@ -138,8 +121,6 @@ export function drawBanner(ctx, frame, w, h)
 function paintSky(ctx, from, to, blend, w, h, climb, time)
 {
     let art;
-    let key;
-    let amount;
 
     art = from.foreground;
     ctx.fillStyle = from.sky;
@@ -149,17 +130,7 @@ function paintSky(ctx, from, to, blend, w, h, climb, time)
         ctx.globalAlpha = blend;
         ctx.fillStyle = to.sky;
         ctx.fillRect(0, 0, w, h);
-        art = {};
-        // Lead with the outline so a light/dark handoff never greys out every playfield cue together.
-        for (key of Object.keys(from.foreground))
-        {
-            amount = blend;
-            if (key === 'ink')
-                amount = 1 - (1 - blend) ** 3;
-            else if (key === 'platform' || key === 'detail')
-                amount = blend ** 3;
-            art[key] = blendColor(from.foreground[key], to.foreground[key], amount);
-        }
+        art = blendForeground(from.art, to.art, blend);
     }
     layers(ctx, from, w, h, climb, time, 1 - blend);
     if (to)

@@ -1,6 +1,7 @@
 import {
   CRUMBLE_DELAY, SPRING_ANIMATION, platformRange, platformState, platformX,
 } from '../world/platforms.js';
+import { PLAYFIELD_EDGE } from '../theme.js';
 import { drawCoin, drawPickup } from './objects.js';
 
 const HEIGHT = 12;
@@ -56,6 +57,7 @@ function drawCoil(ctx, platform, x, y, time, ink)
 export function drawPlatform(ctx, platform, cameraY, time, art)
 {
   let slab_height;
+  let dash_top;
   const state = platformState(platform, time);
   if (state === 'gone') return;
 
@@ -70,29 +72,34 @@ export function drawPlatform(ctx, platform, cameraY, time, art)
     ctx.globalAlpha = Math.max(0, 1 - elapsed * 3.5);
   }
 
-  if (type === 'vanishing') {
-    if (state === 'solid') {
-      ctx.fillStyle = art.platform;
-      ctx.fillRect(x, y, width, HEIGHT);
-    } else {
-      ctx.globalAlpha = Math.floor(time * 12) % 2 ? 0.3 : 1;
-    }
-    ctx.setLineDash([7, 4]);
-    ctx.strokeStyle = art.platform;
-    if (state === 'solid')
-      ctx.strokeStyle = art.detail;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 1, y + 1, width - 2, HEIGHT - 2);
-    ctx.setLineDash([]);
-  } else {
+  if (type !== 'vanishing' || state === 'solid')
+  {
     slab_height = HEIGHT;
     if (platform.milestone)
       slab_height = 28;
     ctx.fillStyle = art.platform;
     ctx.fillRect(x, y, width, slab_height);
     ctx.lineWidth = 1.6;
-    ctx.strokeStyle = '#253038';
+    ctx.strokeStyle = PLAYFIELD_EDGE.dark;
     ctx.strokeRect(x, y, width, slab_height);
+    ctx.fillStyle = PLAYFIELD_EDGE.light;
+    ctx.fillRect(x, y, width, 2);
+  }
+  if (type === 'vanishing')
+  {
+    dash_top = 1;
+    if (state !== 'solid')
+      ctx.globalAlpha = Math.floor(time * 12) % 2 ? 0.3 : 1;
+    ctx.setLineDash([7, 4]);
+    ctx.strokeStyle = art.platform;
+    if (state === 'solid')
+    {
+      ctx.strokeStyle = art.detail;
+      dash_top = 3;
+    }
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + dash_top, width - 2, HEIGHT - dash_top - 1);
+    ctx.setLineDash([]);
   }
   if (platform.milestone) {
     ctx.fillStyle = art.detail;

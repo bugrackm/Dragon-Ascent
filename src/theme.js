@@ -5,6 +5,8 @@ const FIRST_LENGTH = 150;
 const GROWTH = 50;
 const FADE = 12;
 
+export const PLAYFIELD_EDGE = Object.freeze({ light: '#EDF7E8', dark: '#142C33' });
+
 // HSL swatches keep the lightness of each material stable across sky laps.
 const ZONES = [
     {
@@ -126,6 +128,38 @@ export function zonePalette(zone)
     for (key of ['far', 'near', 'glow', 'platform', 'ink', 'wall'])
         palette[key] = swatch(source[key], rotation);
     return (palette);
+}
+
+export function mixColor(from, to, blend)
+{
+    let color;
+    let first;
+    let second;
+    let i;
+
+    color = '#';
+    for (i = 1; i < 7; i += 2)
+    {
+        first = parseInt(from.slice(i, i + 2), 16);
+        second = parseInt(to.slice(i, i + 2), 16);
+        color += Math.round(first + (second - first) * blend).toString(16).padStart(2, '0');
+    }
+    return (color);
+}
+
+export function blendForeground(from, to, blend)
+{
+    let lead;
+    let lag;
+
+    lead = 1 - (1 - blend) ** 3;
+    lag = blend ** 3;
+    return ({
+        platform: mixColor(from.platform, to.platform, lag),
+        ink: mixColor(from.ink, to.ink, lead),
+        wall: mixColor(from.wall, to.wall, blend),
+        detail: mixColor(from.sky[1], to.sky[1], lag),
+    });
 }
 
 export function farGeometry(seed, zone)
