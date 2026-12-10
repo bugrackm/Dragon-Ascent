@@ -1,3 +1,4 @@
+import { DEFAULT_DRAGON_SKIN, DRAGON_SKINS } from './dragon-skins.js';
 import { floorAtHeight } from './height.js';
 
 export const REFERENCE_FLOOR_GAP = 120;
@@ -53,12 +54,14 @@ const tuning = {
   enemies: true,      // dusman: 0 or 1
   coinChance: 0.35,   // coin: 0–1
   seed: null,         // seed: any string, including the empty string
+  skin: DEFAULT_DRAGON_SKIN,
   debug: false,       // debug: 0 or 1
   rules: Object.freeze({
     width: 540,
     minViewHeight: 960,
     playerWidth: 34,
     playerHeight: 40,
+    apexBand: 260,
     maxVerticalSpeed: 3000,
     step: 1 / 120,
     maxFrameDt: 0.1,
@@ -129,8 +132,7 @@ const tuning = {
     retryDelay: 0.4,
     bigJumpHeight: 360,
     popTime: 0.65,
-    trailSpeedFraction: 0.7,
-    trailSamples: 5,
+    trailSamples: 2,
     trailSampleSteps: 3,
     debugFrames: 120,
   }),
@@ -180,6 +182,13 @@ const numbers =
 
 export const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
+export function wingThreshold(p)
+{
+  if (p.jumpMax <= p.jumpBase || p.k === 0)
+    return (Infinity);
+  return (p.jumpBase / p.k);
+}
+
 function readNumber(value) {
   return value === null || value.trim() === '' ? NaN : Number(value);
 }
@@ -206,6 +215,9 @@ export function parseParams(searchString = '') {
     const value = readNumber(query.get(key));
     if (Number.isFinite(value)) params[name] = Math.round(clamp(value, 0, 1)) === 1;
   }
+  const skin = query.get('skin');
+  if (Object.hasOwn(DRAGON_SKINS, skin))
+    params.skin = skin;
   params.zoneOffset = Math.round(params.zoneOffset);
   params.pickupEvery = Math.round(params.pickupEvery);
   const pickupKind = query.get('pk');
@@ -232,7 +244,7 @@ export function tuningEntries(params) {
   const keys = [
     ...Object.entries(numbers).map(([key, [name]]) => [key, name]),
     ['duvar', 'walls'], ['kayma', 'scrollSpeeds'], ['sicrama', 'boost'],
-    ['pk', 'pickupKind'], ['esya', 'startItem'], ['dusman', 'enemies'], ['seed', 'seed'], ['debug', 'debug'],
+    ['skin', 'skin'], ['pk', 'pickupKind'], ['esya', 'startItem'], ['dusman', 'enemies'], ['seed', 'seed'], ['debug', 'debug'],
   ];
   const format = (value) => typeof value === 'boolean' ? String(Number(value)) : value?.toString() ?? 'auto';
   return keys.map(([key, name]) => ({

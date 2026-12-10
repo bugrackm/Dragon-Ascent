@@ -151,11 +151,10 @@ export function drawEnemies(ctx, enemies, cameraY, viewHeight, time, p, ink)
 
 export function drawItemEffects(ctx, game, x, feet, cameraY, alpha) {
   if (game.state !== 'running') return;
-  const { params: p, tick, burst, flap, fireUntil } = game;
+  const { params: p, tick, burst, fireUntil } = game;
   const { playerHeight, playerWidth, width, step, fireAura } = p.rules;
   const elapsed = (effect) => effect ? (tick - effect.tick + alpha) * step : Infinity;
   const burstProgress = elapsed(burst) / 0.35;
-  const flapProgress = elapsed(flap) / 0.25;
   const y = feet - playerHeight / 2;
   const phase = (tick + alpha) * 0.35;
   const offsets = p.walls ? [0] : [-width, 0, width];
@@ -184,16 +183,6 @@ export function drawItemEffects(ctx, game, x, feet, cameraY, alpha) {
         else ctx.lineTo(edgeX, edgeY);
       }
       ctx.closePath();
-      ctx.stroke();
-    }
-    if (flapProgress < 1) {
-      ctx.globalAlpha = 1 - flapProgress;
-      ctx.strokeStyle = '#f5fbff';
-      ctx.beginPath();
-      for (const side of [-1, 1]) {
-        ctx.moveTo(center + side * 16, y + 4);
-        ctx.quadraticCurveTo(center + side * 29, y - 27, center + side * (47 + 14 * flapProgress), y - 15);
-      }
       ctx.stroke();
     }
   }

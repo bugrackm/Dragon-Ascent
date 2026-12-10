@@ -7,6 +7,8 @@ const FADE = 12;
 
 export const PLAYFIELD_EDGE = Object.freeze({ light: '#EDF7E8', dark: '#142C33' });
 export const DANGER = '#F2613E';
+// HUD speed bar above the wing threshold.
+export const SPEED = '#6DE2ED';
 export const ATLAS = Object.freeze({
     rule: PLAYFIELD_EDGE.light + '59',
     mono: 'ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace',

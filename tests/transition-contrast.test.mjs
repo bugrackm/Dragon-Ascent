@@ -1,32 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PLAYFIELD_EDGE, blendForeground, mixColor, rulerColors, zonePalette } from '../src/theme.js';
-
-function luminance(color)
-{
-    let weights;
-    let result;
-    let value;
-    let i;
-
-    weights = [0.2126, 0.7152, 0.0722];
-    result = 0;
-    for (i = 0; i < 3; i++)
-    {
-        value = parseInt(color.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
-        if (value <= 0.04045)
-            value /= 12.92;
-        else
-            value = ((value + 0.055) / 1.055) ** 2.4;
-        result += weights[i] * value;
-    }
-    return (result);
-}
-
-function contrast(a, b)
-{
-    return ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
-}
+import { contrast, luminance } from './contrast.mjs';
 
 test('platforms reach 3:1 against every sky stop throughout every transition', () =>
 {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { ATLAS, DANGER, PLAYFIELD_EDGE } from '../src/theme.js';
+import { ATLAS, DANGER, PLAYFIELD_EDGE, SPEED } from '../src/theme.js';
 
 test('CSS root colours match the canvas theme', async function checkColourSync()
 {
@@ -11,6 +11,7 @@ test('CSS root colours match the canvas theme', async function checkColourSync()
         light: PLAYFIELD_EDGE.light,
         rule: ATLAS.rule,
         danger: DANGER,
+        fast: SPEED,
     };
     let css;
     let root;

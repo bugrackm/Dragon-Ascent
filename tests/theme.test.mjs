@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { contrast, luminance } from './contrast.mjs';
 import { parseParams, tuningEntries } from '../src/params.js';
 import { farGeometry, zoneAtCamera, zoneAtFloor, zonePalette } from '../src/theme.js';
 
@@ -98,27 +99,6 @@ test('preview parameters clamp, appear in tuning, and scale zone lengths and fad
     assert.deepEqual(parseParams('?bolge=no&bolgehiz='), parseParams());
 });
 
-function luminance(color)
-{
-    let weights;
-    let result;
-    let value;
-    let i;
-
-    weights = [0.2126, 0.7152, 0.0722];
-    result = 0;
-    for (i = 0; i < 3; i++)
-    {
-        value = parseInt(color.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
-        if (value <= 0.04045)
-            value /= 12.92;
-        else
-            value = ((value + 0.055) / 1.055) ** 2.4;
-        result += weights[i] * value;
-    }
-    return (result);
-}
-
 test('platform and outline reach 3:1 against every sky stop in every hue lap', () =>
 {
     let zone;
@@ -137,7 +117,7 @@ test('platform and outline reach 3:1 against every sky stop in every hue lap', (
             for (color of [art.platform, art.ink])
             {
                 b = luminance(color);
-                assert.ok((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 3,
+                assert.ok(contrast(a, b) >= 3,
                     `${art.name} +${art.rotation}: ${color} on ${stop}`);
             }
         }

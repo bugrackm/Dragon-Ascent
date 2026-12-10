@@ -1,6 +1,7 @@
+import { createDragonMotion, stepDragonMotion } from './dragon.js';
 import { dangerAt, deathLineAt, distanceWarning, stepFireWarning } from './fire-warning.js';
 import { stageAt } from './height.js';
-import { clamp } from './params.js';
+import { clamp, wingThreshold } from './params.js';
 import { jumpHeight, jumpSpeed, moveDirection, stepPlayer } from './physics.js';
 import { hashString } from './rng.js';
 import { canRetry } from './status.js';
@@ -44,6 +45,7 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight) {
     player,
     item: p.startItem,
     facing: 1,
+    dragon: createDragonMotion(),
     dash: null,
     effects: { magnetUntil: 0 },
     flyingCoins: [],
@@ -238,7 +240,7 @@ function startGame(game) {
     state: 'running',
     events,
     player: { ...game.player, vy: -speed },
-    takeoff: { floor: 0, speed },
+    takeoff: { floor: 0, speed, tick: game.tick },
   };
 }
 
@@ -332,7 +334,7 @@ export function stepGame(game, input, dt) {
     const gained = index - takeoff.floor;
     if (gained * p.floorGap >= rules.bigJumpHeight)
       pop = { gained, tick };
-    takeoff = { floor: index, speed: -result.player.vy };
+    takeoff = { floor: index, speed: -result.player.vy, tick };
     floor = Math.max(floor, index);
     if (landing.type === 'spring') events.push({ type: 'spring' });
     emitJump(events, result.player.vx, takeoff.speed, p);
@@ -366,17 +368,20 @@ export function stepGame(game, input, dt) {
   if (state === 'dead') events.push({ type: 'death', floor });
 
   facing = Math.sign(player.vx) || game.facing;
-  if (game.dash)
-    trail = [];
-  else if (Math.abs(player.vx) <= p.maxSpeed * rules.trailSpeedFraction) {
-    if (trail.length) trail = [];
-  } else if (tick % rules.trailSampleSteps === 0) {
-    trail = [...trail.slice(1 - rules.trailSamples), { x: game.player.x, y: game.player.y }];
+  if (Math.abs(player.vx) < wingThreshold(p))
+  {
+    if (trail.length)
+      trail = [];
+  }
+  else if (tick % rules.trailSampleSteps === 0)
+  {
+    trail = [...trail.slice(1 - rules.trailSamples), { x: game.player.x, y: game.player.y, facing: game.facing }];
   }
 
   return {
     ...game, state, player, item, dash, facing, effects, flyingCoins: flying_coins, immuneUntil,
     cameraY, floor, coins, coinStreak, lastCoinTick, milestones, takeoff, pop, kick, tick, trail, scroll, danger, events,
+    dragon: stepDragonMotion(game, player, kick || dash, dt, events),
     warning: stepFireWarning(game, playerTop, deathLine, danger, dt),
     best: Math.max(game.best, floor),
     tower: updateTower(tower, cameraY, game.viewHeight, p),

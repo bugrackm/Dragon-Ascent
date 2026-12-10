@@ -1,54 +1,15 @@
 import { KICK_TIME } from '../game.js';
-import { clamp, tuningEntries } from '../params.js';
+import { clamp, tuningEntries, wingThreshold } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
 import { statusText } from '../status.js';
 import { PLAYFIELD_EDGE } from '../theme.js';
 import { nextIntroduction } from '../world/generator.js';
-import { drawBlock, drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
+import { createDragonPainter } from './dragon.js';
+import { drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
 import { createSky } from './sky.js';
 
-function drawPlayer(ctx, x, feet, color, alpha, p, ink)
-{
-  let left;
-  let top;
-  let w;
-  let h;
-
-  w = p.rules.playerWidth;
-  h = p.rules.playerHeight;
-  left = x - w / 2;
-  top = feet - h;
-  ctx.fillStyle = color;
-  ctx.globalAlpha = alpha;
-  drawBlock(ctx, left, top, w, h, ink);
-  if (!p.walls && (left < 0 || left + w > p.rules.width))
-  {
-    if (left < 0)
-      left += p.rules.width;
-    else
-      left -= p.rules.width;
-    drawBlock(ctx, left, top, w, h, ink);
-  }
-  ctx.globalAlpha = 1;
-}
-
-function drawDashImages(ctx, x, feet, game, ink)
-{
-  const p = game.params;
-  let point;
-  let i;
-
-  for (i = 4; i > 0; i--)
-  {
-    point = x - i * 18 * game.dash.direction;
-    if (!p.walls)
-      point = wrapX(point, p.rules.width);
-    drawPlayer(ctx, point, feet, '#c6f76b', 0.38 - i * 0.075, p, ink);
-  }
-}
-
-function drawWorld(ctx, game, alpha, fast, draw_sky)
+function drawWorld(ctx, game, alpha, draw_sky, draw_dragon)
 {
   let art;
   const p = game.params;
@@ -70,15 +31,8 @@ function drawWorld(ctx, game, alpha, fast, draw_sky)
 
   drawFlyingCoins(ctx, game.flyingCoins, cameraY, p, art.ink);
   drawEnemies(ctx, game.tower.enemies, cameraY, viewHeight, time, p, art.ink);
-  for (let i = 0; i < game.trail.length; i++) {
-    const point = game.trail[i];
-    drawPlayer(ctx, point.x, point.y - cameraY, '#6de2ed', 0.2 * (i + 1) / p.rules.trailSamples, p, art.ink);
-  }
-  if (game.dash && game.state === 'running')
-    drawDashImages(ctx, x, feet, game, art.ink);
   drawItemEffects(ctx, game, x, feet, cameraY, alpha);
-  const blink = game.tick < game.immuneUntil && Math.floor(time * 16) % 2 === 0;
-  drawPlayer(ctx, x, feet, fast ? '#d9faff' : '#a9bccc', blink ? 0.3 : 1, p, art.ink);
+  draw_dragon(ctx, game, x, feet, cameraY, time, art.ink);
 
   if (game.kick) {
     const t = (game.tick - game.kick.tick + alpha) * p.rules.step / KICK_TIME;
@@ -152,6 +106,7 @@ function setStatusHeading(title, heading)
 export function createRenderer(canvas, p) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const draw_sky = createSky(ctx, p);
+  const draw_dragon = createDragonPainter(p);
   const floor = document.querySelector('#floor');
   const hurry = document.querySelector('#hurry');
   const coins = document.querySelector('#coins');
@@ -164,7 +119,7 @@ export function createRenderer(canvas, p) {
   const itemButton = document.querySelector('#item-button');
   const effectsHud = Object.fromEntries(['boost', 'magnet', 'fire']
     .map((kind) => [kind, document.querySelector(`#effect-${kind}`)]));
-  const threshold = p.jumpMax > p.jumpBase ? p.jumpBase / p.k : Infinity;
+  const threshold = wingThreshold(p);
   mark.style.left = `${clamp(threshold / p.maxSpeed, 0, 1) * 100}%`;
 
   const frames = new Array(p.rules.debugFrames);
@@ -184,8 +139,8 @@ export function createRenderer(canvas, p) {
   return function render(game, alpha, frameDt, paused) {
     ctx.setTransform(canvas.width / p.rules.width, 0, 0, canvas.height / game.viewHeight, 0, 0);
     const speed = Math.abs(game.player.vx);
-    const fast = speed > threshold;
-    drawWorld(ctx, game, alpha, fast, draw_sky);
+    const fast = speed >= threshold;
+    drawWorld(ctx, game, alpha, draw_sky, draw_dragon);
     const activeEffects = renderEffects(effectsHud, game);
     itemButton.hidden = paused || game.state !== 'running' || !game.item;
     if (!itemButton.hidden && itemButton.className !== game.item) {
