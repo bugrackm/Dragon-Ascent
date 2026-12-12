@@ -1,87 +1,39 @@
 import { rulerMarks } from '../ruler.js';
-import { ATLAS, PLAYFIELD_EDGE, blendForeground, farGeometry, foregroundOf, mixColor, rulerColors, zoneAtCamera, zonePalette } from '../theme.js';
-import { drawAmbient } from './ambient.js';
-import { farTile, midTile } from './scenery.js';
+import { ATLAS, PLAYFIELD_EDGE, blendForeground, farGeometry, foregroundOf, mixColor, rulerColors, zoneAtCamera, zoneEntryCamera, zonePalette } from '../theme.js';
+import { drawDistantSky, drawRain, makeStars, makeSun } from './ambient.js';
+import { backdropKey, backdropLayout, drawBackdrop } from './backdrop-layout.js';
 
 const MAJOR_FONT = '600 11px ' + ATLAS.mono;
 const ZONE_FONT = '700 13px ' + ATLAS.mono;
 
-function ribbonGradient(ctx, h, color)
-{
-    let fill;
-
-    fill = ctx.createLinearGradient(0, h * 0.23, 0, h * 0.43);
-    fill.addColorStop(0, color + '15');
-    fill.addColorStop(0.7, color + '76');
-    fill.addColorStop(1, color + 'ae');
-    return (fill);
-}
-
-function makeScene(ctx, w, h, seed, zone)
+function makeScene(ctx, w, h, seed, zone, backdrop)
 {
     let art;
     let points;
     let scene;
-    let x;
-    let y;
     let i;
 
     art = zonePalette(zone);
     points = farGeometry(seed, zone);
     scene = {
         foreground: foregroundOf(art),
-        art, points, sky: ctx.createLinearGradient(0, 0, 0, h),
-        far: farTile(w, h, art, points), mid: midTile(w, h, art, points),
+        art, points, backdrop, sky: ctx.createLinearGradient(0, 0, 0, h),
+        items: backdropLayout(backdropKey(art), points),
+        stars: makeStars(w, h, art, points), sun: makeSun(w, art), rain: art.ink + '59',
     };
     for (i = 0; i < art.sky.length; i++)
         scene.sky.addColorStop(i / (art.sky.length - 1), art.sky[i]);
-    if (art.name === 'Storm')
-    {
-        x = w * (0.18 + points[0].x * 0.64);
-        y = h * 0.22;
-        scene.lightning = ctx.createRadialGradient(x, y, 0, x, y, w * 0.42);
-        scene.lightning.addColorStop(0, art.glow);
-        scene.lightning.addColorStop(1, art.glow + '00');
-    }
-    if (art.name === 'Aurora')
-    {
-        scene.green = ribbonGradient(ctx, h, art.far);
-        scene.violet = ribbonGradient(ctx, h, art.near);
-    }
     return (scene);
 }
 
-function scrollTile(ctx, tile, w, h, distance)
+function layers(ctx, scene, w, h, camera_y, time, opacity)
 {
-    let y;
-    let split;
+    let climb;
 
-    y = distance % h;
-    if (y === 0)
-    {
-        ctx.drawImage(tile, 0, 0, w, h);
-        return;
-    }
-    split = tile.height * (1 - y / h);
-    ctx.drawImage(tile, 0, 0, tile.width, split, 0, y, w, h - y);
-    ctx.drawImage(tile, 0, split, tile.width, tile.height - split, 0, 0, w, y);
-}
-
-function layers(ctx, scene, w, h, climb, time, opacity)
-{
-    let far_offset;
-
-    far_offset = climb * 0.14;
-    ctx.globalAlpha = opacity;
-    scrollTile(ctx, scene.far, w, h, far_offset);
-    if (scene.mid && scene.art.name !== 'Edge of Space')
-        scrollTile(ctx, scene.mid, w, h, climb * 0.23);
-    drawAmbient(ctx, scene, w, h, time, climb, far_offset, opacity);
-    if (scene.art.name === 'Edge of Space')
-    {
-        ctx.globalAlpha = opacity;
-        ctx.drawImage(scene.mid, 0, 0, w, h);
-    }
+    climb = Math.max(0, scene.entry - camera_y);
+    drawDistantSky(ctx, scene, w, h, climb, time, opacity);
+    drawBackdrop(ctx, scene, w, h, climb, time, opacity);
+    drawRain(ctx, scene, w, h, time, climb, opacity);
 }
 
 function drawWalls(ctx, w, h, camera_y, art, marks, scale, colors, label_offset)
@@ -126,7 +78,7 @@ function drawWalls(ctx, w, h, camera_y, art, marks, scale, colors, label_offset)
     ctx.restore();
 }
 
-function paintSky(ctx, from, to, blend, w, h, climb, time)
+function paintSky(ctx, from, to, blend, w, h, camera_y, time)
 {
     let art;
 
@@ -140,20 +92,21 @@ function paintSky(ctx, from, to, blend, w, h, climb, time)
         ctx.fillRect(0, 0, w, h);
         art = blendForeground(from.art, to.art, blend);
     }
-    layers(ctx, from, w, h, climb, time, 1 - blend);
+    layers(ctx, from, w, h, camera_y, time, 1 - blend);
     if (to)
-        layers(ctx, to, w, h, climb, time, blend);
+        layers(ctx, to, w, h, camera_y, time, blend);
     ctx.globalAlpha = 1;
     return (art);
 }
 
-export function createSky(ctx, p)
+export function createSky(ctx, p, cache)
 {
     let scenes;
     let seed;
     let height;
     let origin_y;
     let last_tick;
+    let active_zone;
     let bitmap_width;
     let client_width;
     let ruler_scale;
@@ -168,9 +121,10 @@ export function createSky(ctx, p)
         scene = scenes.get(zone);
         if (!scene)
         {
-            scene = makeScene(ctx, p.rules.width, height, seed, zone);
+            scene = makeScene(ctx, p.rules.width, height, seed, zone, cache.get(zone, false));
             scenes.set(zone, scene);
         }
+        scene.entry = zoneEntryCamera(zone, origin_y, p);
         return (scene);
     }
 
@@ -196,7 +150,6 @@ export function createSky(ctx, p)
     function drawSky(game, camera_y, time)
     {
         let w;
-        let climb;
         let zone;
         let blend;
         let from;
@@ -209,17 +162,21 @@ export function createSky(ctx, p)
 
         updateRun(game);
         w = p.rules.width;
-        climb = Math.max(0, origin_y - camera_y);
         ({ zone, blend } = zoneAtCamera(camera_y, origin_y, p));
-        for (key of scenes.keys())
+        if (active_zone !== zone)
         {
-            if (Math.abs(key - zone) > 1)
-                scenes.delete(key);
+            active_zone = zone;
+            cache.select(zone);
+            for (key of scenes.keys())
+            {
+                if (key !== zone && key !== zone + 1)
+                    scenes.delete(key);
+            }
         }
         from = getScene(zone);
         if (blend > 0)
             to = getScene(zone + 1);
-        art = paintSky(ctx, from, to, blend, w, height, climb, time);
+        art = paintSky(ctx, from, to, blend, w, height, camera_y, time);
         if (p.walls)
         {
             middle_stop = from.art.sky[1];

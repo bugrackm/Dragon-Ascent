@@ -1,28 +1,65 @@
-import { starY } from './scenery.js';
-
 const TURN = 2 * Math.PI;
 
-function birds(ctx, w, h, points, time, climb)
+function starY(point, height)
 {
-    let i;
-    let x;
-    let y;
-    let wing;
-    let size;
+    return ((0.01 + point.y * 0.98) * height);
+}
 
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    for (i = 0; i < 4; i++)
+export function makeStars(w, h, art, points)
+{
+    let tile;
+    let ctx;
+    let count;
+    let point;
+    let i;
+
+    count = 23;
+    if (art.name === 'Night')
+        count = 10;
+    else if (art.name === 'Edge of Space')
+        count = points.length;
+    else if (art.name !== 'Aurora' && art.name !== 'Nebula')
+        return (null);
+    tile = document.createElement('canvas');
+    tile.width = Math.ceil(w / 2);
+    tile.height = Math.ceil(h / 2);
+    ctx = tile.getContext('2d');
+    ctx.scale(tile.width / w, tile.height / h);
+    ctx.fillStyle = art.ink + 'b8';
+    for (i = 0; i < count; i++)
     {
-        x = (points[i].x * w + time * (5 + points[i].size * 5)) % (w + 20) - 10;
-        y = (h * (0.18 + points[i].y * 0.32) + climb * 0.19) % (h + 16) - 8;
-        size = 3 + points[i].size * 3;
-        wing = size * (0.35 + 0.3 * Math.sin(time * 3 + points[i].phase * TURN));
-        ctx.moveTo(x - size, y - wing);
-        ctx.quadraticCurveTo(x - size * 0.4, y - wing, x, y + 1);
-        ctx.quadraticCurveTo(x + size * 0.4, y - wing, x + size, y - wing);
+        point = points[i];
+        ctx.beginPath();
+        ctx.arc(point.x * w, starY(point, h), 0.65 + point.size * 1.05, 0, TURN);
+        ctx.fill();
     }
-    ctx.stroke();
+    return (tile);
+}
+
+export function makeSun(w, art)
+{
+    let tile;
+    let ctx;
+    let glow;
+    let radius;
+
+    if (art.name !== 'Sunset')
+        return (null);
+    tile = document.createElement('canvas');
+    radius = Math.ceil(w * 0.18);
+    tile.width = radius * 2;
+    tile.height = radius * 2;
+    ctx = tile.getContext('2d');
+    glow = ctx.createRadialGradient(radius, radius, 0, radius, radius, radius);
+    glow.addColorStop(0, art.glow + '7a');
+    glow.addColorStop(1, art.glow + '00');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, tile.width, tile.height);
+    ctx.beginPath();
+    ctx.arc(radius, radius, w * 0.068, 0, TURN);
+    ctx.fillStyle = art.glow;
+    ctx.fill();
+    return (tile);
 }
 
 function rain(ctx, w, h, points, time, climb)
@@ -43,39 +80,6 @@ function rain(ctx, w, h, points, time, climb)
     ctx.stroke();
 }
 
-function ribbon(ctx, w, h, phase, time, color, edge)
-{
-    let x;
-    let y;
-    let wave;
-    let i;
-
-    ctx.beginPath();
-    for (i = -1; i <= 25; i++)
-    {
-        x = i * w / 24;
-        wave = Math.sin(i * 0.21 + phase + time * 0.18);
-        y = h * (0.34 + wave * 0.052 + 0.018 * Math.sin(i * 0.43 - time * 0.22));
-        if (i === -1)
-            ctx.moveTo(x, y);
-        else
-            ctx.lineTo(x, y);
-    }
-    ctx.strokeStyle = edge;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    for (i = 25; i >= -1; i--)
-    {
-        x = i * w / 24;
-        wave = Math.sin(i * 0.21 + phase + time * 0.18);
-        y = h * (0.29 + wave * 0.033 + 0.018 * Math.sin(i * 0.39 - time * 0.22));
-        ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-}
-
 function twinkles(ctx, w, h, points, time, far_offset, opacity)
 {
     let i;
@@ -94,42 +98,37 @@ function twinkles(ctx, w, h, points, time, far_offset, opacity)
     }
 }
 
-export function drawAmbient(ctx, scene, w, h, time, climb, far_offset, opacity)
+export function drawDistantSky(ctx, scene, w, h, climb, time, opacity)
 {
-    let art;
-    let points;
-    let phase;
+    let offset;
+    let y;
+    let x;
 
-    art = scene.art;
-    points = scene.points;
     ctx.globalAlpha = opacity;
-    if (art.name === 'Valley' || art.name === 'Sunset')
+    if (scene.sun)
     {
-        ctx.strokeStyle = art.ink + '99';
-        birds(ctx, w, h, points, time, climb);
+        x = w * (0.18 + 0.64 * scene.points[0].x) - scene.sun.width / 2;
+        y = h * (0.55 + 0.08 * scene.points[0].y) + climb * 0.14 - scene.sun.height / 2;
+        if (y < h && y + scene.sun.height > 0)
+            ctx.drawImage(scene.sun, x, y);
     }
-    else if (art.name === 'Storm')
+    if (scene.stars)
     {
-        phase = (time + points[0].phase * 6) % 6;
-        if (phase < 0.65)
-        {
-            ctx.globalAlpha = opacity * 0.45 * Math.sin(Math.PI * phase / 0.65) ** 2;
-            ctx.fillStyle = scene.lightning;
-            ctx.fillRect(0, 0, w, h);
-        }
+        offset = climb * 0.14 % h;
+        ctx.drawImage(scene.stars, 0, offset, w, h);
+        if (offset > 0)
+            ctx.drawImage(scene.stars, 0, offset - h, w, h);
+        ctx.fillStyle = scene.art.glow;
+        twinkles(ctx, w, h, scene.points, time, offset, opacity);
+    }
+}
+
+export function drawRain(ctx, scene, w, h, time, climb, opacity)
+{
+    if (scene.art.name === 'Storm')
+    {
         ctx.globalAlpha = opacity;
-        ctx.strokeStyle = art.ink + '59';
-        rain(ctx, w, h, points, time, climb);
-    }
-    else if (art.name !== 'Clouds')
-    {
-        if (art.name === 'Aurora')
-        {
-            phase = points[0].phase * TURN + climb * 0.0004;
-            ribbon(ctx, w, h, phase, time, scene.green, art.far + 'a6');
-            ribbon(ctx, w, h, phase + 1.2, time, scene.violet, art.near + '8c');
-        }
-        ctx.fillStyle = art.glow;
-        twinkles(ctx, w, h, points, time, far_offset, opacity);
+        ctx.strokeStyle = scene.rain;
+        rain(ctx, w, h, scene.points, time, climb);
     }
 }

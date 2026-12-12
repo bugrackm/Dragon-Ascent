@@ -54,9 +54,12 @@ def packAtlas(frames, rows, path, *, outline=0):
             boxes[name] = (x, y, frame.width, frame.height)
             x += frame.width + 2 * PAD
         y += max(frames[name].height for name in row) + 2 * PAD
-    atlas = atlas.quantize(256, method=Image.Quantize.FASTOCTREE)
     path.parent.mkdir(parents=True, exist_ok=True)
-    atlas.save(path, optimize=True)
+    if path.suffix == ".webp":
+        atlas.save(path, quality=85, method=6)
+    else:
+        atlas = atlas.quantize(256, method=Image.Quantize.FASTOCTREE)
+        atlas.save(path, optimize=True)
     return atlas, boxes
 
 

@@ -105,6 +105,22 @@ export function zoneAtFloor(floor, p)
     return ({ zone, blend: clamp(1 - (length - distance) / FADE, 0, 1) });
 }
 
+export function zoneEntryCamera(zone, opening_y, p)
+{
+    let count;
+    let distance;
+    let origin;
+
+    count = zone - p.zoneOffset;
+    if (count === 0)
+        return (opening_y);
+    distance = count * (FIRST_LENGTH + (p.zoneOffset + (count - 1) / 2) * GROWTH);
+    origin = 0;
+    if (p.zoneSpeed !== 1)
+        origin = opening_y;
+    return (origin - distance * p.floorGap / p.zoneSpeed);
+}
+
 export function zoneAtCamera(camera_y, opening_y, p)
 {
     let height;

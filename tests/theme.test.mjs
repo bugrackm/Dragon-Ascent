@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { backdropLayout } from '../src/render/backdrop-layout.js';
 import { SLABS } from '../src/world-frames.js';
 import { slabContrast } from './contrast.mjs';
 import { parseParams, tuningEntries } from '../src/params.js';
@@ -124,10 +125,10 @@ test('each slab has a visible edge against every sky stop in every hue lap', () 
 
 test('far scenery is deterministic and specific to its seed and zone', () =>
 {
-    let points;
+    let items;
 
-    points = farGeometry('tower', 2);
-    assert.deepEqual(points, farGeometry('tower', 2));
-    assert.notDeepEqual(points, farGeometry('other tower', 2));
-    assert.notDeepEqual(points, farGeometry('tower', 3));
+    items = backdropLayout('clouds', farGeometry('tower', 1));
+    assert.deepEqual(items, backdropLayout('clouds', farGeometry('tower', 1)));
+    assert.notDeepEqual(items, backdropLayout('clouds', farGeometry('other tower', 1)));
+    assert.notDeepEqual(items, backdropLayout('clouds', farGeometry('tower', 8)));
 });

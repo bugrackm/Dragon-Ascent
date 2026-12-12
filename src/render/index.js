@@ -4,12 +4,13 @@ import { KICK_TIME } from '../game.js';
 import { clamp, tuningEntries, wingThreshold } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
 import { statusText } from '../status.js';
-import { PLAYFIELD_EDGE } from '../theme.js';
+import { PLAYFIELD_EDGE, zoneAtCamera } from '../theme.js';
 import { nextIntroduction } from '../world/generator.js';
 import { createDragonPainter } from './dragon.js';
 import { drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
 import { createSky } from './sky.js';
+import { createBackdropCache } from './backdrop-cache.js';
 
 function drawWorld(ctx, game, alpha, draw_sky, draw_dragon, atlas)
 {
@@ -105,12 +106,16 @@ function setStatusHeading(title, heading)
   title.replaceChildren(heading.slice(0, digits.index), number, heading.slice(digits.index + digits[0].length));
 }
 
-export async function createRenderer(canvas, p)
+export async function createRenderer(canvas, p, opening_y)
 {
   const skin = DRAGON_SKINS[p.skin] ?? DRAGON_SKINS[DEFAULT_DRAGON_SKIN];
-  const [atlas, dragon_atlas] = await Promise.all([loadAtlas('assets/world/world.png'), loadAtlas(skin.atlas)]);
+  const cache = createBackdropCache();
+  const opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
+  const [atlas, dragon_atlas] = await Promise.all([
+    loadAtlas('assets/world/world.png'), loadAtlas(skin.atlas), cache.get(opening_zone, false).ready,
+  ]);
   const ctx = canvas.getContext('2d', { alpha: false });
-  const draw_sky = createSky(ctx, p);
+  const draw_sky = createSky(ctx, p, cache);
   const draw_dragon = createDragonPainter(p, skin, dragon_atlas);
   const floor = document.querySelector('#floor');
   const hurry = document.querySelector('#hurry');
