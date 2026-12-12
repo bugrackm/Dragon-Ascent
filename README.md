@@ -21,8 +21,9 @@ Then open `http://localhost:8642/` (or your computer's LAN address on a phone).
 | Action | Phone | Keyboard |
 |---|---|---|
 | Steer | Hold the left or right half of the screen | ← → or A / D |
-| Use item | Flick up, or the item button | Space, ↑ or W |
-| Dash (dash item) | Swipe left or right | Space, ↑ or W |
+| Select item slot | Tap a numbered slot | 1 / 2 (number row or numpad) |
+| Use selected item | Flick up | Space, ↑ or W |
+| Dash (dash selected) | Swipe left or right | Space, ↑ or W |
 
 ## Tests
 

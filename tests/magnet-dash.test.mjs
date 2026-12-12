@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createGame, stepGame } from '../src/game.js';
+import { createInventory } from '../src/inventory.js';
 import { parseParams } from '../src/params.js';
 import { advance } from '../src/sim.js';
 
@@ -43,21 +44,21 @@ test('magnet activates on touch, restarts its timer and leaves a full slot alone
     let coin;
     let ends;
 
-    game = { ...scene(), item: 'dash' };
+    game = { ...scene(), inventory: createInventory(p.rules.itemSlots, 'dash') };
     pickup = { kind: 'magnet', offset: 20, y: -140, size: p.rules.boostSize };
     coin = { offset: 20, y: -140, size: p.rules.coinSize };
     game = place(game, 320, -100, { coin });
     game = step(place(game, 250, -100, { pickup }));
     ends = game.tick + Math.ceil(p.magnetTime / dt);
     assert.equal(game.effects.magnetUntil, ends);
-    assert.equal(game.item, 'dash');
+    assert.equal(game.inventory.slots[0], 'dash');
     assert.equal(game.tower.platforms[1].pickup, undefined);
     assert.equal(game.tower.platforms[0].coin, undefined);
     assert.equal(game.flyingCoins.length, 1);
     assert.deepEqual(game.events, [{ type: 'magnet' }]);
     game = step(place(game, 250, -100, { pickup }));
     assert.equal(game.effects.magnetUntil, ends + 1);
-    assert.equal(game.item, 'dash');
+    assert.equal(game.inventory.slots[0], 'dash');
     assert.deepEqual(game.events, [{ type: 'magnet' }]);
 });
 
@@ -125,7 +126,7 @@ test('dash uses held direction, crosses enemies and resumes gravity at full spee
     let i;
     let bumped;
 
-    game = { ...scene(), item: 'dash', facing: -1 };
+    game = { ...scene(), inventory: createInventory(p.rules.itemSlots, 'dash'), facing: -1 };
     game.player = { ...game.player, x: 250, vx: -150, vy: -500, boostLeft: 0.1 };
     game.tower.enemies = [{ kind: 'bobber', floor: 1, x: 350, y: -140, phase: 0 }];
     ticks = Math.ceil(p.rules.dashTime / dt);
@@ -142,7 +143,7 @@ test('dash uses held direction, crosses enemies and resumes gravity at full spee
             game = step(game, { left: true });
             assert.deepEqual(game.events, []);
         }
-        assert.equal(game.item, null);
+        assert.equal(game.inventory.slots[0], null);
         assert.equal(game.player.y, -120);
         assert.equal(game.player.vy, 0);
         assert.equal(game.immuneUntil, 0);
@@ -169,7 +170,7 @@ test('dash uses stationary facing and ends on a wall with a clamped bounce', () 
 {
     let game;
 
-    game = { ...scene(), item: 'dash', facing: -1 };
+    game = { ...scene(), inventory: createInventory(p.rules.itemSlots, 'dash'), facing: -1 };
     game.player = { ...game.player, x: p.rules.playerWidth / 2 + 2 };
     game = step(game, { use: true });
     assert.equal(game.dash, null);
@@ -192,12 +193,12 @@ test('dash wraps and one press leaves a second collected dash in the slot', () =
     let pickup;
 
     params = { ...p, walls: false };
-    game = { ...scene(params), item: 'dash' };
+    game = { ...scene(params), inventory: createInventory(p.rules.itemSlots, 'dash') };
     game.player = { ...game.player, x: p.rules.width - 3 };
     pickup = { kind: 'dash', offset: 20, y: -140, size: p.rules.boostSize };
     game = place(game, 0, -100, { pickup });
     result = advance(game, 4 * dt, { use: true, right: true });
-    assert.equal(result.game.item, 'dash');
+    assert.equal(result.game.inventory.slots[0], 'dash');
     assert.equal(result.game.dash.direction, 1);
     assert.equal(result.game.player.vx, p.dashSpeed);
     close(result.game.player.x, 4 * p.dashSpeed * dt - 3);
@@ -209,14 +210,14 @@ test('a sideways swipe dashes that way over the held side and leaves other items
     let game;
     let other;
 
-    game = { ...scene(), item: 'dash', facing: 1 };
+    game = { ...scene(), inventory: createInventory(p.rules.itemSlots, 'dash'), facing: 1 };
     game = step(game, { right: true, swipe: -1 });
     assert.deepEqual(game.events, [{ type: 'dash' }]);
-    assert.equal(game.item, null);
+    assert.equal(game.inventory.slots[0], null);
     assert.equal(game.dash.direction, -1);
     close(game.player.x, 270 - p.dashSpeed * dt);
-    other = step({ ...scene(), item: 'wings' }, { swipe: 1 });
-    assert.equal(other.item, 'wings');
+    other = step({ ...scene(), inventory: createInventory(p.rules.itemSlots, 'wings') }, { swipe: 1 });
+    assert.equal(other.inventory.slots[0], 'wings');
     assert.equal(other.dash, null);
     close(other.player.vy, p.gravity * dt);
 });
@@ -229,12 +230,12 @@ test('one swipe in a long frame dashes once and keeps a second collected dash', 
     let pickup;
 
     params = { ...p, walls: false };
-    game = { ...scene(params), item: 'dash' };
+    game = { ...scene(params), inventory: createInventory(p.rules.itemSlots, 'dash') };
     game.player = { ...game.player, x: p.rules.width - 3 };
     pickup = { kind: 'dash', offset: 20, y: -140, size: p.rules.boostSize };
     game = place(game, 0, -100, { pickup });
     result = advance(game, 4 * dt, { swipe: 1 });
-    assert.equal(result.game.item, 'dash');
+    assert.equal(result.game.inventory.slots[0], 'dash');
     assert.equal(result.game.dash.direction, 1);
     assert.deepEqual(result.events, [{ type: 'dash' }, { type: 'pickup', kind: 'dash' }]);
 });

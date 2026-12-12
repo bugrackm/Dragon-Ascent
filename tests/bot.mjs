@@ -17,20 +17,46 @@ function towardNext(game, p) {
   return idle;
 }
 
-function shouldUseItem(game, p) {
-  if (game.item === 'wings') {
-    const drop = game.player.y + game.takeoff.floor * p.floorGap;
-    return game.player.vy > 0 && (game.danger >= 0.55 || drop >= 1.5 * p.floorGap);
+function shouldUseItem(game, p, kind)
+{
+  let drop;
+  let enemy;
+  let y;
+
+  if (kind === 'wings')
+  {
+    drop = game.player.y + game.takeoff.floor * p.floorGap;
+    return (game.player.vy > 0 && (game.danger >= 0.55 || drop >= 1.5 * p.floorGap));
   }
-  if (game.item === 'fire') {
-    return game.tower.enemies.some((enemy) => {
-      const { y } = enemyPosition(enemy, game.tick * p.rules.step, p);
-      return Math.abs(y - game.player.y) <= 300 && enemyOnScreen(y, game.cameraY, game.viewHeight, p);
-    });
+  if (kind === 'fire')
+  {
+    for (enemy of game.tower.enemies)
+    {
+      y = enemyPosition(enemy, game.tick * p.rules.step, p).y;
+      if (Math.abs(y - game.player.y) <= 300 && enemyOnScreen(y, game.cameraY, game.viewHeight, p))
+        return (true);
+    }
   }
-  if (game.item === 'dash')
+  if (kind === 'dash')
     return (game.player.y !== -game.takeoff.floor * p.floorGap && Math.abs(game.player.vx) < 0.4 * p.maxSpeed);
-  return false;
+  return (false);
+}
+
+function itemInput(game, p, held)
+{
+  let slots;
+  let selected;
+  let slot;
+  let i;
+
+  ({ slots, selected } = game.inventory);
+  for (i = 0; i < slots.length; i++)
+  {
+    slot = (selected + i) % slots.length;
+    if (shouldUseItem(game, p, slots[slot]))
+      return ({ ...held, slot, use: true });
+  }
+  return (held);
 }
 
 // Consider holding left, holding right or releasing until the next landing.
@@ -109,7 +135,7 @@ export function runBot(seed, p, mode) {
       held = planned;
       planned = momentumDecision(game, held, delay, p);
     }
-    const input = mode === 'momentum' && shouldUseItem(game, p) ? { ...held, use: true } : held;
+    const input = mode === 'momentum' ? itemInput(game, p, held) : held;
     const next = stepGame(game, input, dt);
     if (next.events.some(({ type }) => type === 'enemy_bump')) bumps++;
     maxSpeed = Math.max(maxSpeed, Math.abs(next.player.vx));

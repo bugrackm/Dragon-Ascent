@@ -1,12 +1,14 @@
 import { createDragonMotion, stepDragonMotion } from './dragon.js';
 import { dangerAt, deathLineAt, distanceWarning, stepFireWarning } from './fire-warning.js';
+import { createInventory, storeItem } from './inventory.js';
+import { applyItemInput } from './item-use.js';
 import { stageAt } from './height.js';
 import { clamp, wingThreshold } from './params.js';
-import { jumpHeight, jumpSpeed, moveDirection, stepPlayer } from './physics.js';
+import { jumpHeight, jumpSpeed, stepPlayer } from './physics.js';
 import { hashString } from './rng.js';
 import { canRetry } from './status.js';
 import { coinProgress, collectCoin, flyCoins, launchCoins } from './world/coins.js';
-import { enemyInteractions, fireBurst } from './world/enemies.js';
+import { enemyInteractions } from './world/enemies.js';
 import { touchesItem } from './world/pickups.js';
 import { platformState, recordLanding } from './world/platforms.js';
 import { createTower, updateTower } from './world/tower.js';
@@ -43,7 +45,7 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight) {
     params: p,
     state: 'ready',
     player,
-    item: p.startItem,
+    inventory: createInventory(p.rules.itemSlots, p.startItem),
     facing: 1,
     dragon: createDragonMotion(),
     dash: null,
@@ -113,7 +115,8 @@ function updatePlatforms(game, player, landing, dt, events)
   let time;
   let platforms;
   let effects;
-  let item;
+  let inventory;
+  let stored;
   let progress;
   let flying_coins;
   let platform;
@@ -126,7 +129,7 @@ function updatePlatforms(game, player, landing, dt, events)
   time = game.tick * dt;
   platforms = tower.platforms;
   effects = game.effects;
-  item = game.item;
+  inventory = game.inventory;
   progress = coinProgress(game, tick, dt);
   flying_coins = game.flyingCoins;
   for (i = 0; i < platforms.length; i++)
@@ -156,15 +159,19 @@ function updatePlatforms(game, player, landing, dt, events)
         effects = { ...effects, magnetUntil: tick + Math.ceil(p.magnetTime / dt) };
         events.push({ type: 'magnet' });
       }
-      else if (item)
-      {
-        progress.coins += p.rules.itemCoins;
-        events.push({ type: 'item_full', kind });
-      }
       else
       {
-        item = kind;
-        events.push({ type: 'pickup', kind });
+        stored = storeItem(inventory, kind);
+        if (stored === inventory)
+        {
+          progress.coins += p.rules.itemCoins;
+          events.push({ type: 'item_full', kind });
+        }
+        else
+        {
+          inventory = stored;
+          events.push({ type: 'pickup', kind });
+        }
       }
       next = { ...next, pickup: undefined };
     }
@@ -178,8 +185,8 @@ function updatePlatforms(game, player, landing, dt, events)
     ({ platforms, coins: flying_coins } = launchCoins(platforms, flying_coins, player, time, p));
   flying_coins = flyCoins(flying_coins, player, progress, tick, dt, p, events);
   if (platforms !== tower.platforms)
-    return ({ player, ...progress, item, effects, flyingCoins: flying_coins, tower: { ...tower, platforms } });
-  return ({ player, ...progress, item, effects, flyingCoins: flying_coins, tower });
+    return ({ player, ...progress, inventory, effects, flyingCoins: flying_coins, tower: { ...tower, platforms } });
+  return ({ player, ...progress, inventory, effects, flyingCoins: flying_coins, tower });
 }
 
 function emitPlatformEvents(events, platforms, time, endTime, cameraY, deathLine) {
@@ -244,51 +251,6 @@ function startGame(game) {
   };
 }
 
-function startDash(game, input, tick, dt, events)
-{
-  let direction;
-  let steps;
-
-  direction = 0;
-  if (input.swipe)
-    direction = input.swipe;
-  if (!direction)
-    direction = moveDirection(input);
-  if (!direction)
-    direction = Math.sign(game.player.vx);
-  if (!direction)
-    direction = game.facing;
-  steps = Math.ceil(game.params.rules.dashTime / dt);
-  events.push({ type: 'dash' });
-  return ({
-    ...game, item: null, dash: { direction, endTick: tick + steps - 1 },
-    player: { ...game.player, boostLeft: 0 },
-  });
-}
-
-function useItem(game, input, tick, dt, events) {
-  const { player, params: p } = game;
-  if (game.item === 'wings') {
-    events.push({ type: 'wings' });
-    return {
-      ...game, item: null, flap: { tick },
-      player: { ...player, vy: Math.min(player.vy, -p.wingLaunch) },
-      immuneUntil: Math.max(game.immuneUntil, tick + Math.ceil(p.rules.wingImmunity / dt)),
-    };
-  }
-  if (game.item === 'dash')
-    return (startDash(game, input, tick, dt, events));
-  const result = fireBurst(game.tower.enemies, game.cameraY, game.viewHeight, game.tick * dt, p);
-  events.push(...result.events, { type: 'fire_burst', burned: result.events.length });
-  if (game.fireUntil < tick) events.push({ type: 'fire_start' });
-  return {
-    ...game, item: null, fireUntil: tick + Math.ceil(p.fireTime / dt),
-    burst: { tick, x: player.x, y: player.y - p.rules.playerHeight / 2 },
-    tower: { ...game.tower, enemies: result.enemies },
-    coins: game.coins + result.coins,
-  };
-}
-
 export function stepGame(game, input, dt) {
   let dash;
   let facing;
@@ -308,9 +270,7 @@ export function stepGame(game, input, dt) {
   const tick = game.tick + 1;
   const time = game.tick * dt;
   const events = [];
-  if (input.use && game.item) game = useItem(game, input, tick, dt, events);
-  else if (input.swipe && game.item === 'dash')
-    game = startDash(game, input, tick, dt, events);
+  game = applyItemInput(game, input, tick, dt, events);
   dash = game.dash;
   const result = stepPlayer(game.player, input, game.tower.platforms, p, dt, time, dash?.direction);
   const { landing, wallBounce } = result.events;
@@ -344,7 +304,7 @@ export function stepGame(game, input, dt) {
     }
   }
 
-  let { player, coins, coinStreak, lastCoinTick, tower, item, effects, flyingCoins: flying_coins } =
+  let { player, coins, coinStreak, lastCoinTick, tower, inventory, effects, flyingCoins: flying_coins } =
     updatePlatforms(game, result.player, landing, dt, events);
   if (game.fireUntil === tick) events.push({ type: 'fire_end' });
   let immuneUntil = game.immuneUntil;
@@ -379,7 +339,7 @@ export function stepGame(game, input, dt) {
   }
 
   return {
-    ...game, state, player, item, dash, facing, effects, flyingCoins: flying_coins, immuneUntil,
+    ...game, state, player, inventory, dash, facing, effects, flyingCoins: flying_coins, immuneUntil,
     cameraY, floor, coins, coinStreak, lastCoinTick, milestones, takeoff, pop, kick, tick, trail, scroll, danger, events,
     dragon: stepDragonMotion(game, player, kick || dash, dt, events),
     warning: stepFireWarning(game, playerTop, deathLine, danger, dt),

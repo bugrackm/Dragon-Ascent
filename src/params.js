@@ -93,6 +93,7 @@ const tuning = {
     boostSize: 28,
     pickupHeight: 30,
     pickupJitter: 0.3,
+    itemSlots: 2,
     itemCoins: 3,
     magnetRadius: 260,
     magnetSpeed: 1100,

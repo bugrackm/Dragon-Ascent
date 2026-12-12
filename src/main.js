@@ -10,7 +10,7 @@ const p = parseParams(window.location.search);
 const stage = document.querySelector('#stage');
 const canvas = document.querySelector('#world');
 const audio = createAudioBridge(document.querySelector('#mute-sound'));
-const input = createInput(stage, document.querySelector('#item-button'));
+const input = createInput(stage, document.querySelector('#item-slots'));
 
 function randomSeed() {
   const words = crypto.getRandomValues(new Uint32Array(2));

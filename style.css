@@ -94,7 +94,7 @@ body {
   clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%);
 }
 
-#mute-sound, #item-button, #hurry, .effect, .status-panel, #debug {
+#mute-sound, .item-slot, #hurry, .effect, .status-panel, #debug {
   background: var(--ink);
   border: 1px solid var(--rule);
   border-radius: 0;
@@ -180,54 +180,51 @@ body {
 }
 
 .boost { --effect-color: var(--fast); }
-.wings { --effect-color: var(--light); }
 .fire { --effect-color: #f3d279; }
 .magnet { --effect-color: #c1a9e8; }
-.dash { --effect-color: #c6f76b; }
-
 .effect-icon {
   width: 11px;
   height: 11px;
   background: var(--effect-color);
 }
 
-.wings .effect-icon { clip-path: polygon(0 0, 50% 67%, 100% 0, 100% 33%, 50% 100%, 0 33%); }
 .magnet .effect-icon {
   background: transparent;
   border: 3px solid var(--effect-color);
   border-top: 0;
 }
-.dash .effect-icon {
-  display: flex;
-  background: transparent;
-}
-.dash .effect-icon::before, .dash .effect-icon::after {
-  content: "";
-  width: 50%;
-  height: 100%;
-  background: var(--effect-color);
-  clip-path: polygon(0 0, 48% 0, 100% 50%, 48% 100%, 0 100%, 52% 50%);
-}
 .fire .effect-icon { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 
-#item-button {
+#item-slots {
   position: absolute;
   left: 50%;
   bottom: max(16px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.item-slot {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 1px;
-  width: 64px;
-  height: 64px;
+  gap: 2px;
+  width: 48px;
+  height: 48px;
   padding: 0;
-  color: var(--effect-color);
-  font: 700 14px/1 system-ui, sans-serif;
+  color: var(--light);
+  font: 700 11px/1 var(--mono);
   cursor: pointer;
+  pointer-events: auto;
 }
 
-#item-button .effect-icon { width: 24px; height: 24px; }
+.item-slot canvas { width: 22px; height: 22px; }
+
+.item-slot[aria-pressed="true"] {
+  border: 3px solid var(--light);
+  transform: scale(1.06);
+}
 
 .effect-track {
   width: 21px;
