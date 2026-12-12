@@ -5,7 +5,7 @@ const FIRST_LENGTH = 150;
 const GROWTH = 50;
 const FADE = 12;
 
-export const PLAYFIELD_EDGE = Object.freeze({ light: '#EDF7E8', dark: '#142C33' });
+export const PLAYFIELD_EDGE = Object.freeze({ light: '#EDF7E8' });
 export const DANGER = '#F2613E';
 // HUD speed bar above the wing threshold.
 export const SPEED = '#6DE2ED';

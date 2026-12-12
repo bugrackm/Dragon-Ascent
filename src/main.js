@@ -75,5 +75,6 @@ function frame(now) {
 }
 
 resize();
-const render = await createRenderer(canvas, p, game.cameraY);
+const fire_preview = new URLSearchParams(window.location.search).get('fire-preview') === '1';
+const render = await createRenderer(canvas, p, game.cameraY, fire_preview);
 requestAnimationFrame(frame);

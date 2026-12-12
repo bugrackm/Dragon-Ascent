@@ -125,7 +125,6 @@ const tuning = {
     scrollEaseTime: 1,
     hurryTime: 1.2,
     scrollHeights: Object.freeze([3000, 6000, 12000, 18000, 24000, 36000, 48000, 60000]),
-    fireHeight: 20,
     fireWarningStartTime: 0.9,
     fireWarningFullTime: 0.25,
     fireWarningDanger: 0.6,
