@@ -1,14 +1,15 @@
+@font-face {
+  font-family: "Young Serif";
+  src: url("./assets/fonts/YoungSerif-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: block;
+}
+
 :root {
-  --ink: #142C33;
-  --light: #EDF7E8;
-  --rule: #EDF7E859;
-  --danger: #F2613E;
-  --fast: #6DE2ED;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
+  font-family: "Young Serif", Georgia, serif;
   background: #0b0e12;
-  color: var(--light);
+  color: var(--parchment);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -52,20 +53,14 @@ body {
   position: absolute;
   inset: 0 0 auto;
   display: grid;
-  grid-template-columns: fit-content(35%) minmax(0, 1fr) fit-content(27%) 44px;
+  grid-template-columns: fit-content(27%) minmax(0, 1fr) fit-content(28%) 44px;
   align-items: center;
-  column-gap: 8px;
+  column-gap: clamp(6px, 2vw, 12px);
   height: calc(54px + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
-  background: var(--ink);
-  border-bottom: 1px solid var(--rule);
+  padding: env(safe-area-inset-top) max(32px, env(safe-area-inset-right)) 0 max(38px, env(safe-area-inset-left));
+  border-image: url("./assets/hud/bar.webp") 14 75 12 fill / 7px 37.5px 6px stretch;
   pointer-events: none;
   font-size: 12px;
-}
-
-#floor, #coins, .floor-number, #debug {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
 }
 
 .floor-counter, .speed-row {
@@ -75,40 +70,52 @@ body {
   line-height: 1;
 }
 
-#floor, #coins {
+#floor, #coin-count {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-#floor { font-size: 29px; }
-#coins { font-size: 16px; }
-#coins::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 10px;
-  margin-right: 4px;
-  background: currentColor;
-  clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%);
+#floor {
+  font-size: 27px;
+  font-weight: 400;
 }
 
-#mute-sound, .item-slot, #hurry, .effect, .status-panel, #debug {
-  background: var(--ink);
-  border: 1px solid var(--rule);
-  border-radius: 0;
+#coins {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 18px;
 }
 
-#mute-sound {
+#coin-icon {
+  flex: none;
+  width: 21px;
+  height: 22px;
+}
+
+#mute-sound, .item-slot {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
   padding: 0;
+  border: 0;
   color: inherit;
   cursor: pointer;
   pointer-events: auto;
+}
+
+#mute-sound {
+  width: 44px;
+  height: 44px;
+  background: url("./assets/hud/button.webp") center / auto 40px no-repeat;
+}
+
+#mute-sound:focus-visible, .item-slot:focus-visible {
+  outline: 2px solid var(--parchment);
+  border-radius: 50%;
 }
 
 #mute-sound .speaker-slash, #mute-sound[aria-pressed="true"] .speaker-waves { display: none; }
@@ -129,35 +136,37 @@ body {
 }
 
 #hurry {
-  padding: 3px 6px;
-  color: var(--danger);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  #hurry:not([hidden]) { animation: hurry-pulse 0.6s ease-in-out 2; }
-  @keyframes hurry-pulse {
-    50% { opacity: 0.55; }
-  }
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 3px 17px;
+  border-image: url("./assets/hud/warning.webp") 9 30 fill / 4.5px 15px stretch;
+  background: var(--enamel) content-box;
+  font-weight: 400;
+  letter-spacing: 0.045em;
 }
 
 .speed-row {
-  gap: 6px;
+  gap: 2px;
 }
 
 .speed-track {
   position: relative;
-  height: 7px;
-  border-bottom: 1px solid var(--rule);
-  background: linear-gradient(to right, var(--rule) 1px, transparent 1px) left / 10% 100% repeat-x;
+  height: 16px;
+  border-image: url("./assets/hud/gauge.webp") 8 22 fill / 4px 11px stretch;
+}
+
+.speed-groove {
+  position: absolute;
+  inset: 5px 11px;
 }
 
 #speed-fill {
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
+  height: 100%;
+  border-radius: 2px;
   transform: scaleX(0);
   transform-origin: left;
-  background: var(--light);
+  background: var(--parchment);
 }
 
 #speed-fill.fast { background: var(--fast); }
@@ -167,7 +176,7 @@ body {
   top: -2px;
   bottom: -2px;
   width: 2px;
-  background: var(--light);
+  background: var(--brass);
   transform: translateX(-50%);
 }
 
@@ -175,8 +184,11 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 21px;
-  padding: 3px 5px;
+  min-height: 22px;
+  padding: 3px 8px;
+  border: 1px solid var(--brass);
+  border-radius: 12px;
+  background: var(--slate);
 }
 
 .boost { --effect-color: var(--fast); }
@@ -206,30 +218,33 @@ body {
 }
 
 .item-slot {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 2px;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  color: var(--light);
-  font: 700 11px/1 var(--mono);
-  cursor: pointer;
-  pointer-events: auto;
+  width: 52px;
+  height: 52px;
+  background: url("./assets/hud/socket.webp") center / contain no-repeat;
 }
 
-.item-slot canvas { width: 22px; height: 22px; }
-
 .item-slot[aria-pressed="true"] {
-  border: 3px solid var(--light);
-  transform: scale(1.06);
+  background-image: url("./assets/hud/socket-selected.webp");
+}
+
+.item-slot canvas { width: 26px; height: 26px; }
+
+.slot-number {
+  position: absolute;
+  bottom: -2px;
+  right: 1px;
+  min-width: 16px;
+  padding: 1px 3px;
+  border: 1px solid var(--brass);
+  border-radius: 5px;
+  background: var(--slate);
+  font: 400 11px/13px "Young Serif", Georgia, serif;
 }
 
 .effect-track {
   width: 21px;
   height: 3px;
-  background: var(--rule);
+  background: var(--ink);
 }
 
 .effect-track span {
@@ -250,13 +265,14 @@ body {
 }
 
 .status-panel {
-  padding: 14px 16px;
+  padding: 16px 24px;
+  border-image: url("./assets/hud/panel.webp") 40 fill / 20px stretch;
 }
 
 #status-title {
   margin: 0;
-  font-weight: 700;
-  font-size: clamp(14px, 4vw, 21px);
+  font-weight: 400;
+  font-size: clamp(16px, 4vw, 21px);
 }
 
 #status-detail {
@@ -265,6 +281,9 @@ body {
 }
 
 #debug {
+  background: var(--slate);
+  border: 1px solid var(--brass);
+  font-family: monospace;
   width: fit-content;
   max-width: 100%;
   margin-top: 10px;

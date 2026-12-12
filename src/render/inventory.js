@@ -1,10 +1,11 @@
-import { PLAYFIELD_EDGE } from '../theme.js';
+import { HUD } from '../theme.js';
 import { drawPickup } from './objects.js';
 
 function createSlot(index)
 {
     let button;
     let icon;
+    let badge;
 
     button = document.createElement('button');
     button.type = 'button';
@@ -14,7 +15,10 @@ function createSlot(index)
     icon.width = 44;
     icon.height = 44;
     icon.setAttribute('aria-hidden', 'true');
-    button.append(icon, String(index + 1));
+    badge = document.createElement('span');
+    badge.className = 'slot-number';
+    badge.textContent = String(index + 1);
+    button.append(icon, badge);
     return (button);
 }
 
@@ -25,15 +29,7 @@ function drawSlot(button, kind)
     ctx = button.firstElementChild.getContext('2d');
     ctx.clearRect(0, 0, 44, 44);
     if (kind)
-        drawPickup(ctx, { kind, y: 22, offset: 0, size: 36 }, 22, 0, PLAYFIELD_EDGE.dark);
-    else
-    {
-        ctx.beginPath();
-        ctx.arc(22, 22, 13, 0, Math.PI * 2);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = PLAYFIELD_EDGE.light;
-        ctx.stroke();
-    }
+        drawPickup(ctx, { kind, y: 22, offset: 0, size: 36 }, 22, 0, HUD.ink);
 }
 
 export function createInventoryHud(group, slot_count)

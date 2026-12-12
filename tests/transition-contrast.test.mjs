@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SLABS } from '../src/world-frames.js';
-import { PLAYFIELD_EDGE, mixColor, rulerColors, zonePalette } from '../src/theme.js';
+import { HUD, mixColor, zonePalette } from '../src/theme.js';
 import { contrast, luminance, slabContrast } from './contrast.mjs';
 
 // A rounded RGB stop changes only at half-channel crossings. Include the
@@ -63,14 +63,13 @@ test('each slab reaches 3:1 against every sky stop throughout every transition',
     }
 });
 
-test('ruler text uses the stronger contrast throughout fades and reaches 4.5:1 in each zone', () =>
+test('ruler lettering or its outline stays visible against the sky through every fade', () =>
 {
     let zone;
     let step;
     let from;
     let to;
     let sky;
-    let colors;
     let text_ratio;
     let halo_ratio;
 
@@ -81,13 +80,11 @@ test('ruler text uses the stronger contrast throughout fades and reaches 4.5:1 i
         for (step = 0; step <= 20; step++)
         {
             sky = mixColor(from, to, step / 20);
-            colors = rulerColors(sky);
-            assert.deepEqual([colors.text, colors.halo].sort(), [PLAYFIELD_EDGE.dark, PLAYFIELD_EDGE.light]);
-            text_ratio = contrast(luminance(colors.text), luminance(sky));
-            halo_ratio = contrast(luminance(colors.halo), luminance(sky));
-            assert.ok(text_ratio >= halo_ratio);
+            text_ratio = contrast(luminance(HUD.parchment), luminance(sky));
+            halo_ratio = contrast(luminance(HUD.ink), luminance(sky));
+            assert.ok(Math.max(text_ratio, halo_ratio) >= 3);
             if (step === 0)
-                assert.ok(text_ratio >= 4.5, zonePalette(zone).name + ' ' + text_ratio);
+                assert.ok(Math.max(text_ratio, halo_ratio) >= 4.5, zonePalette(zone).name);
         }
     }
 });

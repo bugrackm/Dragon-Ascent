@@ -1,5 +1,7 @@
 import { DEFAULT_DRAGON_SKIN, DRAGON_SKINS } from '../dragon-skins.js';
-import { loadAtlas } from './sprites.js';
+import { drawFrame, loadAtlas } from './sprites.js';
+import { WORLD_FRAMES } from '../world-frames.js';
+import { drawHudText, hudFont } from './lettering.js';
 import { KICK_TIME } from '../game.js';
 import { clamp, tuningEntries, wingThreshold } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
@@ -49,13 +51,11 @@ function drawWorld(ctx, game, alpha, draw_sky, draw_dragon, atlas)
 
   if (game.pop) {
     const t = (game.tick - game.pop.tick + alpha) * p.rules.step / p.rules.popTime;
-    ctx.fillStyle = art.ink;
-    ctx.font = '700 23px system-ui, sans-serif';
+    ctx.save();
     ctx.globalAlpha = clamp(1 - t, 0, 1);
     ctx.textAlign = 'center';
-    ctx.fillText(`+${game.pop.gained}`, clamp(x, 24, width - 24), feet - playerHeight - 10 - 25 * t);
-    ctx.textAlign = 'left';
-    ctx.globalAlpha = 1;
+    drawHudText(ctx, `+${game.pop.gained}`, clamp(x, 24, width - 24), feet - playerHeight - 10 - 25 * t, 23);
+    ctx.restore();
   }
 
   ctx.fillStyle = '#b43a27';
@@ -88,25 +88,6 @@ function renderEffects(hud, game) {
   return labels.join(', ') || 'none';
 }
 
-function setStatusHeading(title, heading)
-{
-  let digits;
-  let number;
-
-  if (title.textContent === heading)
-    return;
-  digits = /\d+/.exec(heading);
-  if (!digits)
-  {
-    title.textContent = heading;
-    return;
-  }
-  number = document.createElement('span');
-  number.className = 'floor-number';
-  number.textContent = digits[0];
-  title.replaceChildren(heading.slice(0, digits.index), number, heading.slice(digits.index + digits[0].length));
-}
-
 export async function createRenderer(canvas, p, opening_y)
 {
   const skin = DRAGON_SKINS[p.skin] ?? DRAGON_SKINS[DEFAULT_DRAGON_SKIN];
@@ -114,6 +95,7 @@ export async function createRenderer(canvas, p, opening_y)
   const opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
   const [atlas, dragon_atlas] = await Promise.all([
     loadAtlas('assets/world/world.png'), loadAtlas(skin.atlas), cache.get(opening_zone, false).ready,
+    document.fonts.load(hudFont(20)),
   ]);
   const ctx = canvas.getContext('2d', { alpha: false });
   const draw_sky = createSky(ctx, p, cache);
@@ -121,6 +103,8 @@ export async function createRenderer(canvas, p, opening_y)
   const floor = document.querySelector('#floor');
   const hurry = document.querySelector('#hurry');
   const coins = document.querySelector('#coins');
+  const coin_count = document.querySelector('#coin-count');
+  const coin_icon = document.querySelector('#coin-icon');
   const fill = document.querySelector('#speed-fill');
   const mark = document.querySelector('#speed-mark');
   const status = document.querySelector('#status');
@@ -131,6 +115,7 @@ export async function createRenderer(canvas, p, opening_y)
   const effectsHud = Object.fromEntries(['boost', 'magnet', 'fire']
     .map((kind) => [kind, document.querySelector(`#effect-${kind}`)]));
   const threshold = wingThreshold(p);
+  drawFrame(coin_icon.getContext('2d'), atlas, WORLD_FRAMES.coin_front, 0, 0, coin_icon.width, coin_icon.height);
   mark.style.left = `${clamp(threshold / p.maxSpeed, 0, 1) * 100}%`;
 
   const frames = new Array(p.rules.debugFrames);
@@ -156,9 +141,9 @@ export async function createRenderer(canvas, p, opening_y)
     render_inventory(game.inventory, !paused && game.state === 'running');
     if (floor.textContent !== String(game.floor))
       floor.textContent = String(game.floor);
-    if (coins.textContent !== String(game.coins))
+    if (coin_count.textContent !== String(game.coins))
     {
-      coins.textContent = String(game.coins);
+      coin_count.textContent = String(game.coins);
       coins.setAttribute('aria-label', 'Coins ' + game.coins);
     }
     hurry.hidden = paused || game.state !== 'running' || game.tick >= game.scroll.hurryUntil;
@@ -169,7 +154,8 @@ export async function createRenderer(canvas, p, opening_y)
     if (!status.hidden)
     {
       const { heading, subheading } = statusText(game, paused);
-      setStatusHeading(title, heading);
+      if (title.textContent !== heading)
+        title.textContent = heading;
       if (detail.textContent !== subheading) detail.textContent = subheading;
       detail.hidden = subheading === '';
     }

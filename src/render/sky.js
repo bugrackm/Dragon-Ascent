@@ -1,10 +1,8 @@
 import { rulerMarks } from '../ruler.js';
-import { ATLAS, PLAYFIELD_EDGE, blendForeground, farGeometry, foregroundOf, mixColor, rulerColors, zoneAtCamera, zoneEntryCamera, zonePalette } from '../theme.js';
+import { HUD, blendForeground, farGeometry, foregroundOf, zoneAtCamera, zoneEntryCamera, zonePalette } from '../theme.js';
 import { drawDistantSky, drawRain, makeStars, makeSun } from './ambient.js';
 import { backdropKey, backdropLayout, drawBackdrop } from './backdrop-layout.js';
-
-const MAJOR_FONT = '600 11px ' + ATLAS.mono;
-const ZONE_FONT = '700 13px ' + ATLAS.mono;
+import { drawHudText } from './lettering.js';
 
 function makeScene(ctx, w, h, seed, zone, backdrop)
 {
@@ -36,43 +34,41 @@ function layers(ctx, scene, w, h, camera_y, time, opacity)
     drawRain(ctx, scene, w, h, time, climb, opacity);
 }
 
-function drawWalls(ctx, w, h, camera_y, art, marks, scale, colors, label_offset)
+function drawWalls(ctx, w, h, camera_y, art, marks, scale, label_offset)
 {
     let mark;
     let length;
+    let size;
     let y;
 
     ctx.fillStyle = art.wall;
     ctx.fillRect(0, 0, 7, h);
     ctx.fillRect(w - 7, 0, 7, h);
-    ctx.fillStyle = ATLAS.rule;
+    ctx.save();
+    ctx.fillStyle = HUD.brass;
+    ctx.globalAlpha = 0.45;
     ctx.fillRect(3, 0, 1, h);
     ctx.fillRect(w - 4, 0, 1, h);
-    ctx.save();
     ctx.scale(scale, scale);
     ctx.textAlign = 'left';
-    ctx.strokeStyle = colors.halo;
-    ctx.lineWidth = 3;
     for (mark of marks)
     {
         length = 5;
         if (mark.kind !== 'tick')
             length = 12;
         y = (mark.y - camera_y) / scale;
-        ctx.globalAlpha = 0.75;
-        ctx.fillStyle = PLAYFIELD_EDGE.light;
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = HUD.brass;
         ctx.fillRect(0, y, length, 1);
         ctx.fillRect(w / scale - length, y, length, 1);
         if (mark.label)
         {
-            ctx.font = MAJOR_FONT;
+            size = 11;
             if (mark.kind === 'zone')
-                ctx.font = ZONE_FONT;
+                size = 13;
             ctx.globalAlpha = 1;
-            ctx.fillStyle = colors.text;
             y -= label_offset / scale;
-            ctx.strokeText(mark.label, length + 2, y);
-            ctx.fillText(mark.label, length + 2, y);
+            drawHudText(ctx, mark.label, length + 2, y, size);
         }
     }
     ctx.restore();
@@ -156,7 +152,6 @@ export function createSky(ctx, p, cache)
         let to;
         let art;
         let key;
-        let middle_stop;
         let label_offset;
         let marks;
 
@@ -179,13 +174,10 @@ export function createSky(ctx, p, cache)
         art = paintSky(ctx, from, to, blend, w, height, camera_y, time);
         if (p.walls)
         {
-            middle_stop = from.art.sky[1];
-            if (to)
-                middle_stop = mixColor(middle_stop, to.art.sky[1], blend);
             label_offset = 0.35 * p.floorGap;
             // A raised label can enter the viewport before its floor line.
             marks = rulerMarks(camera_y, camera_y + height + label_offset + 15 * ruler_scale, p, origin_y);
-            drawWalls(ctx, w, height, camera_y, art, marks, ruler_scale, rulerColors(middle_stop), label_offset);
+            drawWalls(ctx, w, height, camera_y, art, marks, ruler_scale, label_offset);
         }
         return (art);
     }

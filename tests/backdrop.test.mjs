@@ -134,3 +134,40 @@ test('panoramas enter at the zone boundary, pass below the viewport once and ski
     drawBackdrop(ctx, scene, 540, 960, 30000, 0, 1);
     assert.equal(draws.length, 2);
 });
+
+test('portrait zone previews frame the panorama near mid-screen and hide its base', () =>
+{
+    let zone;
+    let key;
+    let items;
+    let item;
+    let scene;
+    let height;
+    let draws;
+    let ctx;
+    let x;
+    let y;
+    let width;
+    let depth;
+
+    for (zone of [0, 2, 6])
+    {
+        key = backdropKey(zonePalette(zone));
+        items = backdropLayout(key, farGeometry('preview', zone));
+        item = items.find(layer => layer.motion === 'panorama');
+        scene = { items, backdrop: { images: { [item.name]: {} } } };
+        for (height of [960, 540 * 844 / 390, 540 * 720 / 320])
+        {
+            draws = [];
+            ctx = { drawImage(...args) { draws.push(args); } };
+            drawBackdrop(ctx, scene, 540, height, 0, 0, 1);
+            assert.equal(draws.length, 1);
+            [, x, y, width, depth] = draws[0];
+            assert.ok(y > 0.40 * height && y < 0.55 * height);
+            assert.ok(x <= 0 && x + width >= 540 && y + depth > height);
+            assert.ok(Math.abs(width / depth - item.frame.w / item.frame.h) < 1e-9);
+            drawBackdrop(ctx, scene, 540, height, 100, 0, 1);
+            assert.equal(draws[1][2] - y, 15);
+        }
+    }
+});

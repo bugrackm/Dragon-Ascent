@@ -5,6 +5,10 @@ import { parseParams } from './params.js';
 import { createRenderer } from './render/index.js';
 import { advance } from './sim.js';
 import { canRetry } from './status.js';
+import { HUD } from './theme.js';
+
+for (const [name, color] of Object.entries(HUD))
+  document.documentElement.style.setProperty('--' + name, color);
 
 const p = parseParams(window.location.search);
 const stage = document.querySelector('#stage');

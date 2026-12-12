@@ -4,11 +4,11 @@ const FAR = Object.freeze({ speed: 0.15, tint: 0.50 });
 const MID = Object.freeze({ speed: 0.29, tint: 0.30 });
 
 // Centres in viewport fractions, ordered from the far sky toward the tower.
-// Panoramas use their bottom edge so the first valley meets the ground.
+// Panoramas specify the horizontal crop focus and the height of the skyline at entry.
 export const BACKDROP_LAYERS = {
     valley: [
         ['wisps', 0.74, 0.23, FAR, 'drift'], ['lowCloud', 0.19, 0.46, FAR, 'drift'],
-        ['valley', 0.50, 1, FAR, 'panorama'],
+        ['valley', 0.59, 0.48, FAR, 'panorama'],
     ],
     clouds: [
         ['wisps', 0.23, 0.12, FAR, 'drift'], ['cumulus', 0.66, 0.39, FAR, 'drift'],
@@ -17,7 +17,7 @@ export const BACKDROP_LAYERS = {
     ],
     sunset: [
         ['wisps', 0.22, 0.22, FAR, 'drift'], ['lowCloud', 0.84, 0.40, FAR, 'drift'],
-        ['ridges', 0.50, 0.79, FAR, 'panorama'],
+        ['ridges', 0.38, 0.48, FAR, 'panorama'],
     ],
     storm: [
         ['fork', 0.09, 0.29, FAR, 'flash'], ['bolt', 0.91, 0.35, FAR, 'flash'],
@@ -33,7 +33,7 @@ export const BACKDROP_LAYERS = {
         ['ribbon', 0.62, 0.68, MID, 'sway'],
     ],
     space: [
-        ['limb', 0.50, 0.88, FAR, 'panorama'],
+        ['limb', 0.50, 0.50, FAR, 'panorama'],
     ],
     nebula: [
         ['vortex', 0.22, 0.22, FAR], ['galaxy', 0.23, 0.75, FAR], ['swirl', 0.77, 0.53, FAR],
@@ -82,6 +82,22 @@ function wrap(value, span)
     return ((value % span + span) % span);
 }
 
+function drawPanorama(ctx, image, item, w, h, climb, opacity)
+{
+    let scale;
+    let width;
+    let top;
+
+    top = h * item.y + climb * item.depth.speed;
+    if (top >= h)
+        return;
+    // Cover the lower view at entry, including a little artwork below the cut.
+    scale = Math.max(w / item.width, (1.04 - item.y) * h / item.height);
+    width = item.width * scale;
+    ctx.globalAlpha = opacity;
+    ctx.drawImage(image, (w - width) * item.x, top, width, item.height * scale);
+}
+
 export function drawBackdrop(ctx, scene, w, h, climb, time, opacity)
 {
     let item;
@@ -99,14 +115,16 @@ export function drawBackdrop(ctx, scene, w, h, climb, time, opacity)
         image = scene.backdrop.images[item.name];
         if (!image)
             continue;
+        if (item.motion === 'panorama')
+        {
+            drawPanorama(ctx, image, item, w, h, climb, opacity);
+            continue;
+        }
         x = item.x * w - item.width / 2;
         y = item.y * h + climb * item.depth.speed;
         alpha = opacity;
         phase = item.phase * 2 * Math.PI;
-        if (item.motion === 'panorama')
-            y -= item.height;
-        else
-            y = wrap(y + item.height / 2, h + item.height) - item.height;
+        y = wrap(y + item.height / 2, h + item.height) - item.height;
         if (item.motion === 'drift')
             x = wrap(x + item.width + time * (2 + 3 * item.phase), w + item.width) - item.width;
         else if (item.motion === 'sway')

@@ -14,11 +14,16 @@
       <div class="speed-row">
         <span>Speed</span>
         <div class="speed-track" aria-hidden="true">
-          <div id="speed-fill"></div>
-          <div id="speed-mark"></div>
+          <div class="speed-groove">
+            <div id="speed-fill"></div>
+            <div id="speed-mark"></div>
+          </div>
         </div>
       </div>
-      <span id="coins" role="img" aria-label="Coins 0">0</span>
+      <span id="coins" role="img" aria-label="Coins 0">
+        <canvas id="coin-icon" width="42" height="44" aria-hidden="true"></canvas>
+        <span id="coin-count">0</span>
+      </span>
       <button id="mute-sound" type="button" aria-label="Mute sound" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
              stroke-width="1.6" stroke-linejoin="round" aria-hidden="true" focusable="false">

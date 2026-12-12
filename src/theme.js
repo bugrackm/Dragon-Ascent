@@ -9,39 +9,15 @@ export const PLAYFIELD_EDGE = Object.freeze({ light: '#EDF7E8', dark: '#142C33' 
 export const DANGER = '#F2613E';
 // HUD speed bar above the wing threshold.
 export const SPEED = '#6DE2ED';
-export const ATLAS = Object.freeze({
-    rule: PLAYFIELD_EDGE.light + '59',
-    mono: 'ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace',
+export const HUD = Object.freeze({
+    // Median face and shadow sampled from the central slate of the shipped bar.
+    ink: '#202E37',
+    slate: '#374554',
+    parchment: '#F3EBD3',
+    brass: '#C9962E',
+    enamel: '#841F1C',
+    fast: SPEED,
 });
-
-function linearChannel(color, start)
-{
-    let value;
-
-    value = parseInt(color.slice(start, start + 2), 16) / 255;
-    if (value <= 0.04045)
-        return (value / 12.92);
-    return (((value + 0.055) / 1.055) ** 2.4);
-}
-
-function relativeLuminance(color)
-{
-    return (0.2126 * linearChannel(color, 1) + 0.7152 * linearChannel(color, 3)
-        + 0.0722 * linearChannel(color, 5));
-}
-
-// Both contrast ratios are equal at this luminance.
-const INK_CROSSOVER = Math.sqrt((relativeLuminance(PLAYFIELD_EDGE.dark) + 0.05)
-    * (relativeLuminance(PLAYFIELD_EDGE.light) + 0.05)) - 0.05;
-const DARK_LABEL = Object.freeze({ text: PLAYFIELD_EDGE.dark, halo: PLAYFIELD_EDGE.light });
-const LIGHT_LABEL = Object.freeze({ text: PLAYFIELD_EDGE.light, halo: PLAYFIELD_EDGE.dark });
-
-export function rulerColors(middle_stop)
-{
-    if (relativeLuminance(middle_stop) > INK_CROSSOVER)
-        return (DARK_LABEL);
-    return (LIGHT_LABEL);
-}
 
 // HSL swatches keep the lightness of each material stable across sky laps.
 const ZONES = [

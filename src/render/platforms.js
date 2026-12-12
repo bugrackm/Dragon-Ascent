@@ -1,11 +1,11 @@
-import { ATLAS, PLAYFIELD_EDGE } from '../theme.js';
+import { PLAYFIELD_EDGE } from '../theme.js';
 import { platformPose, slabSlices, springPlacement } from '../world-sprites.js';
 import { platformRange } from '../world/platforms.js';
 import { drawCoin, drawPickup } from './objects.js';
+import { drawHudText } from './lettering.js';
 import { drawFrame } from './sprites.js';
 
 const slab_images = new WeakMap();
-const MILESTONE_FONT = '700 17px ' + ATLAS.mono;
 
 function drawRail(ctx, platform, y, ink)
 {
@@ -63,19 +63,6 @@ function drawSprings(ctx, atlas, pose, width, y)
   drawFrame(ctx, atlas, pose.spring, coils.right, y + coils.top, coils.w, coils.h);
 }
 
-function drawNumber(ctx, platform, x, y)
-{
-  let label;
-
-  label = String(platform.index);
-  ctx.font = MILESTONE_FONT;
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = PLAYFIELD_EDGE.dark;
-  ctx.fillStyle = PLAYFIELD_EDGE.light;
-  ctx.strokeText(label, x + 10, y + 20);
-  ctx.fillText(label, x + 10, y + 20);
-}
-
 export function drawPlatform(ctx, atlas, platform, camera_y, time, ink, p)
 {
   let pose;
@@ -104,7 +91,7 @@ export function drawPlatform(ctx, atlas, platform, camera_y, time, ink, p)
     drawSprings(ctx, atlas, pose, platform.width, y + pose.dip);
   ctx.drawImage(slabImage(atlas, platform, pose), pose.x, y + pose.dip + pose.top, platform.width, pose.height);
   if (platform.milestone)
-    drawNumber(ctx, platform, x, y);
+    drawHudText(ctx, String(platform.index), x + 10, y + 20, 17);
   ctx.restore();
   if (pose.state === 'gone')
     return;
