@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createGame, stepGame } from '../src/game.js';
+import { createInventory } from '../src/inventory.js';
 import { parseParams } from '../src/params.js';
 import { hashString } from '../src/rng.js';
 import { enemyPosition } from '../src/world/enemies.js';
@@ -14,13 +15,14 @@ const y = -40 * p.floorGap;
 const step = (game, input = {}) => stepGame(game, input, dt);
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} ≠ ${expected}`);
 
-function scene({ params = p, player, pickup, offset = 270, enemies = [], ...overrides } = {}) {
+function scene({ params = p, held = null, player, pickup, offset = 270, enemies = [], ...overrides } = {}) {
   const game = step(createGame('obstacles', params), { start: true });
   const platform = { type: 'solid', x: 0, y, width: 540, index: 40, backbone: true };
   const item = { kind: pickup, offset, y: y - 30, size: 28 };
   const tower = ensureFloors(game.tower, 60);
   return {
-    ...game, ...overrides, cameraY: y - 400, takeoff: { floor: 40, speed: p.jumpBase },
+    ...game, inventory: createInventory(params.rules.itemSlots, held), ...overrides,
+    cameraY: y - 400, takeoff: { floor: 40, speed: p.jumpBase },
     player: { ...game.player, x: 270, y: y - 20, vx: 0, vy: 0, ...player },
     tower: { ...tower, platforms: pickup ? [{ ...platform, pickup: item }] : [], enemies },
   };
@@ -42,10 +44,10 @@ test('pickups require overlap; boost applies immediately and usable items fill t
       assert.deepEqual(collected.events, [{ type: 'boost' }]);
       assert.equal(collected.player.vy, -p.boost[0]);
       assert.equal(collected.player.boostLeft, p.boost[1]);
-      assert.equal(collected.item, null);
+      assert.equal(collected.inventory.slots[0], null);
     } else {
       assert.deepEqual(collected.events, [{ type: 'pickup', kind }]);
-      assert.equal(collected.item, kind);
+      assert.equal(collected.inventory.slots[0], kind);
       assert.equal(collected.fireUntil, 0);
       assert.equal(collected.flap, null);
     }
@@ -53,67 +55,89 @@ test('pickups require overlap; boost applies immediately and usable items fill t
   }
 });
 
-test('a full slot keeps the item and converts the new pickup into coins', () => {
-  const collected = step(scene({ item: 'wings', pickup: 'fire' }));
-  assert.equal(collected.item, 'wings');
+test('a pickup follows the current selection and fills the other slot when needed', () =>
+{
+  let game;
+  let collected;
+
+  game = scene({ pickup: 'dash' });
+  collected = step(game, { slot: 1 });
+  assert.deepEqual(collected.inventory, { slots: [null, 'dash'], selected: 1 });
+  game = scene({ pickup: 'fire', inventory: collected.inventory });
+  collected = step(game);
+  assert.deepEqual(collected.inventory, { slots: ['fire', 'dash'], selected: 1 });
+  assert.deepEqual(collected.events, [{ type: 'pickup', kind: 'fire' }]);
+  assert.equal(collected.coins, 0);
+});
+
+test('a full inventory keeps both items and converts the new pickup into coins', () =>
+{
+  let inventory;
+  let collected;
+  let boosted;
+
+  inventory = { slots: ['wings', 'dash'], selected: 1 };
+  collected = step(scene({ inventory, pickup: 'fire' }));
+  assert.deepEqual(collected.inventory, inventory);
   assert.equal(collected.coins, p.rules.itemCoins);
   assert.deepEqual(collected.events, [{ type: 'item_full', kind: 'fire' }]);
   assert.equal(collected.tower.platforms[0].pickup, undefined);
   assert.equal(step(collected).coins, collected.coins);
 
-  const boosted = step(scene({ item: 'fire', pickup: 'boost' }));
-  assert.equal(boosted.item, 'fire');
+  boosted = step(scene({ inventory, pickup: 'boost' }));
+  assert.deepEqual(boosted.inventory, inventory);
   assert.equal(boosted.player.boostLeft, p.boost[1]);
   assert.deepEqual(boosted.events, [{ type: 'boost' }]);
 });
 
 test('wings apply before integration, preserve faster ascent and grant at least 0.6 seconds of immunity', () => {
-  const game = scene({ item: 'wings', player: { vx: 165, vy: 150 }, enemies: [flyer(285, y - 40)] });
+  const game = scene({ held: 'wings', player: { vx: 165, vy: 150 }, enemies: [flyer(285, y - 40)] });
   const launched = step(game, { use: true });
   const vy = -p.wingLaunch + p.gravity * dt;
   close(launched.player.vy, vy);
   close(launched.player.y, game.player.y + vy * dt);
   assert.equal(launched.player.vx, step({ ...game, tower: { ...game.tower, enemies: [] } }).player.vx);
-  assert.equal(launched.item, null);
+  assert.equal(launched.inventory.slots[0], null);
   assert.equal(launched.immuneUntil, launched.tick + Math.ceil(p.rules.wingImmunity / dt));
   assert.deepEqual(launched.flap, { tick: launched.tick });
   assert.deepEqual(launched.events, [{ type: 'wings' }]);
 
-  const rising = scene({ item: 'wings', immuneUntil: 200, player: { vy: -2400 } });
+  const rising = scene({ held: 'wings', immuneUntil: 200, player: { vy: -2400 } });
   const faster = step(rising, { use: true });
   assert.deepEqual(faster.player, step(rising).player);
   assert.equal(faster.immuneUntil, 200);
 
-  const boosting = scene({ item: 'wings', player: { boostLeft: 0.1 } });
+  const boosting = scene({ held: 'wings', player: { boostLeft: 0.1 } });
   assert.equal(step(boosting, { use: true }).player.boostLeft, step(boosting).player.boostLeft);
 });
 
 test('use has no effect with an empty slot or outside an active run', () => {
   const empty = scene();
   assert.deepEqual(step(empty, { use: true }), step(empty));
-  for (const kind of ['wings', 'fire']) {
+  for (const kind of ['wings', 'fire', 'dash']) {
     const params = parseParams(`?esya=${kind}`);
     const ready = createGame('start-item', params);
-    assert.equal(ready.item, kind);
+    assert.deepEqual(ready.inventory, { slots: [kind, null], selected: 0 });
     assert.equal(step(ready, { use: true }), ready);
     const started = step(ready, { use: true, start: true });
-    assert.equal(started.item, kind);
-    const dead = { ...started, item: null, state: 'dead', deadTicks: Math.ceil(p.rules.retryDelay / dt) };
+    assert.deepEqual(started.inventory, { slots: [kind, null], selected: 0 });
+    const dead = { ...started, inventory: { slots: [null, 'dash'], selected: 1 },
+      state: 'dead', deadTicks: Math.ceil(p.rules.retryDelay / dt) };
     assert.deepEqual(step(dead, { use: true }), step(dead));
     const retry = step(dead, { use: true, start: true });
     assert.equal(retry.state, 'running');
-    assert.equal(retry.item, kind);
+    assert.deepEqual(retry.inventory, { slots: [kind, null], selected: 0 });
   }
 });
 
 test('one use press cannot consume a second item collected in the same frame', () => {
-  const initial = scene({ item: 'wings', pickup: 'fire' });
+  const initial = scene({ held: 'wings', pickup: 'fire' });
   const first = advance(initial, 4 * dt, { use: true });
   assert.equal(first.steps, 4);
   assert.deepEqual(first.events, [{ type: 'wings' }, { type: 'pickup', kind: 'fire' }]);
-  assert.equal(first.game.item, 'fire');
+  assert.equal(first.game.inventory.slots[0], 'fire');
   const second = advance(first.game, dt, { use: true });
-  assert.equal(second.game.item, null);
+  assert.equal(second.game.inventory.slots[0], null);
   assert.deepEqual(second.events, [{ type: 'fire_burst', burned: 0 }, { type: 'fire_start' }]);
 });
 
@@ -122,9 +146,9 @@ test('fire burst uses the current screen, position and enemy render margins', ()
   const above = flyer(400, top - p.rules.bobberRadius - 1);
   const below = flyer(400, top + p.rules.minViewHeight + p.rules.bobberRadius + 1);
   const bobbingIntoView = { kind: 'bobber', floor: 40, x: 135, y: above.y, phase: 0.25 };
-  const game = scene({ item: 'fire', enemies: [above, bobbingIntoView, flyer(70, y), flyer(500, y), below] });
+  const game = scene({ held: 'fire', enemies: [above, bobbingIntoView, flyer(70, y), flyer(500, y), below] });
   const heated = step(game, { use: true });
-  assert.equal(heated.item, null);
+  assert.equal(heated.inventory.slots[0], null);
   assert.equal(heated.coins, 3 * p.rules.enemyCoins);
   assert.deepEqual(heated.tower.enemies, [above, below]);
   assert.deepEqual(heated.events, [
@@ -151,7 +175,7 @@ test('active fire burns on contact within the aura without knockback, including 
 
 test('fire ends once after the configured duration', () => {
   const params = parseParams('?ates=1.005');
-  const heated = step(scene({ params, item: 'fire' }), { use: true });
+  const heated = step(scene({ params, held: 'fire' }), { use: true });
   assert.equal(heated.fireUntil - heated.tick, Math.ceil(params.fireTime / dt));
   const before = step(scene({ tick: heated.fireUntil - 2, fireUntil: heated.fireUntil }));
   assert.deepEqual(before.events, []);

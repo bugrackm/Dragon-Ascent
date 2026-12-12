@@ -7,6 +7,7 @@ import { statusText } from '../status.js';
 import { PLAYFIELD_EDGE } from '../theme.js';
 import { nextIntroduction } from '../world/generator.js';
 import { createDragonPainter } from './dragon.js';
+import { createInventoryHud } from './inventory.js';
 import { drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
 import { createSky } from './sky.js';
@@ -121,7 +122,7 @@ export async function createRenderer(canvas, p)
   const title = document.querySelector('#status-title');
   const detail = document.querySelector('#status-detail');
   const stats = document.querySelector('#stats');
-  const itemButton = document.querySelector('#item-button');
+  const render_inventory = createInventoryHud(document.querySelector('#item-slots'), p.rules.itemSlots);
   const effectsHud = Object.fromEntries(['boost', 'magnet', 'fire']
     .map((kind) => [kind, document.querySelector(`#effect-${kind}`)]));
   const threshold = wingThreshold(p);
@@ -147,11 +148,7 @@ export async function createRenderer(canvas, p)
     const fast = speed >= threshold;
     drawWorld(ctx, game, alpha, draw_sky, draw_dragon, atlas);
     const activeEffects = renderEffects(effectsHud, game);
-    itemButton.hidden = paused || game.state !== 'running' || !game.item;
-    if (!itemButton.hidden && itemButton.className !== game.item) {
-      itemButton.className = game.item;
-      itemButton.setAttribute('aria-label', `Use ${game.item}`);
-    }
+    render_inventory(game.inventory, !paused && game.state === 'running');
     if (floor.textContent !== String(game.floor))
       floor.textContent = String(game.floor);
     if (coins.textContent !== String(game.coins))

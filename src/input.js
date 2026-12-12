@@ -6,13 +6,19 @@ const movementKeys = new Map([
 const startKeys = new Set(['Space', 'Enter']);
 const useKeys = new Set(['Space', 'ArrowUp', 'KeyW']);
 
-export function createInput(stage, itemButton) {
+const slot_keys = new Map([
+  ['Digit1', 0], ['Numpad1', 0], ['Digit2', 1], ['Numpad2', 1],
+]);
+
+export function createInput(stage, slot_group)
+{
   const pointers = new Map();
   const keys = new Map();
   let order = 0;
   let start = false;
   let use = false;
   let swipe = 0;
+  let slot;
 
   function pointOf(event) {
     return { x: event.clientX, y: event.clientY, time: event.timeStamp };
@@ -30,6 +36,32 @@ export function createInput(stage, itemButton) {
     const rect = stage.getBoundingClientRect();
     return event.clientX < rect.left + rect.width / 2 ? -1 : 1;
   }
+
+  function selectButton(target)
+  {
+    let button;
+
+    button = target.closest('[data-slot]');
+    if (button)
+      slot = Number(button.dataset.slot);
+  }
+
+  slot_group.addEventListener('pointerdown', (event) =>
+  {
+    event.stopPropagation();
+    if (event.button === 0)
+      selectButton(event.target);
+  });
+  slot_group.addEventListener('click', (event) =>
+  {
+    if (event.detail === 0)
+      selectButton(event.target);
+  });
+  slot_group.addEventListener('keydown', (event) =>
+  {
+    if (event.code === 'Enter')
+      event.stopPropagation();
+  });
 
   stage.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
@@ -60,20 +92,22 @@ export function createInput(stage, itemButton) {
       pointers.delete(event.pointerId);
     });
   }
-  itemButton.addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.button === 0) use = true;
-  });
-  itemButton.addEventListener('click', (event) => {
-    if (event.detail === 0) use = true;
-  });
   for (const type of ['contextmenu', 'touchmove', 'gesturestart', 'gesturechange', 'wheel']) {
     stage.addEventListener(type, (event) => event.preventDefault(), { passive: false });
   }
 
-  window.addEventListener('keydown', (event) => {
-    const direction = movementKeys.get(event.code);
+  window.addEventListener('keydown', (event) =>
+  {
+    let direction;
+
+    if (slot_keys.has(event.code))
+    {
+      event.preventDefault();
+      if (!event.repeat)
+        slot = slot_keys.get(event.code);
+      return;
+    }
+    direction = movementKeys.get(event.code);
     if (!direction && !startKeys.has(event.code) && !useKeys.has(event.code)) return;
     event.preventDefault();
     if (event.repeat) return;
@@ -87,6 +121,7 @@ export function createInput(stage, itemButton) {
     start = false;
     use = false;
     swipe = 0;
+    slot = undefined;
   }
 
   function clear() {
@@ -104,7 +139,7 @@ export function createInput(stage, itemButton) {
           if (pressed.order > last.order) last = pressed;
         }
       }
-      return { left: last.direction === -1, right: last.direction === 1, start, use, swipe };
+      return ({ left: last.direction === -1, right: last.direction === 1, start, use, swipe, slot });
     },
     consumePresses,
     clear,
