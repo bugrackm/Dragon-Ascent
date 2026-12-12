@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contrast, luminance } from './contrast.mjs';
+import { SLABS } from '../src/world-frames.js';
+import { slabContrast } from './contrast.mjs';
 import { parseParams, tuningEntries } from '../src/params.js';
 import { farGeometry, zoneAtCamera, zoneAtFloor, zonePalette } from '../src/theme.js';
 
@@ -61,7 +62,7 @@ test('sky laps repeat Clouds through Nebula and rotate the entire palette', () =
         assert.equal(rotated.name, original.name);
         assert.equal(rotated.rotation, 45);
         assert.notDeepEqual(rotated.sky, original.sky);
-        assert.notEqual(rotated.platform, original.platform);
+        assert.notEqual(rotated.ink, original.ink);
         assert.equal(zonePalette(zone + 14).rotation, 90);
         assert.deepEqual(zonePalette(zone + 56), original);
     }
@@ -99,26 +100,23 @@ test('preview parameters clamp, appear in tuning, and scale zone lengths and fad
     assert.deepEqual(parseParams('?bolge=no&bolgehiz='), parseParams());
 });
 
-test('platform and outline reach 3:1 against every sky stop in every hue lap', () =>
+test('each slab has a visible edge against every sky stop in every hue lap', () =>
 {
     let zone;
     let art;
     let stop;
-    let color;
-    let a;
-    let b;
+    let name;
+    let ratio;
 
     for (zone = 0; zone <= 56; zone++)
     {
         art = zonePalette(zone);
         for (stop of art.sky)
         {
-            a = luminance(stop);
-            for (color of [art.platform, art.ink])
+            for (name of Object.keys(SLABS))
             {
-                b = luminance(color);
-                assert.ok(contrast(a, b) >= 3,
-                    `${art.name} +${art.rotation}: ${color} on ${stop}`);
+                ratio = slabContrast(SLABS[name], stop);
+                assert.ok(ratio >= 3, `${name} on ${art.name} +${art.rotation} ${stop}: ${ratio}:1`);
             }
         }
     }

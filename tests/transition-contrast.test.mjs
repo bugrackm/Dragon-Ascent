@@ -1,38 +1,63 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PLAYFIELD_EDGE, blendForeground, mixColor, rulerColors, zonePalette } from '../src/theme.js';
-import { contrast, luminance } from './contrast.mjs';
+import { SLABS } from '../src/world-frames.js';
+import { PLAYFIELD_EDGE, mixColor, rulerColors, zonePalette } from '../src/theme.js';
+import { contrast, luminance, slabContrast } from './contrast.mjs';
 
-test('platforms reach 3:1 against every sky stop throughout every transition', () =>
+// A rounded RGB stop changes only at half-channel crossings. Include the
+// crossing itself for simultaneous channels moving in opposite directions.
+function transitionColors(from, to)
+{
+    let crossings;
+    let colors;
+    let delta;
+    let i;
+    let j;
+    let previous;
+    let blend;
+
+    crossings = [0, 1];
+    for (i = 1; i < 7; i += 2)
+    {
+        delta = Math.abs(parseInt(from.slice(i, i + 2), 16) - parseInt(to.slice(i, i + 2), 16));
+        for (j = 0; j < delta; j++)
+            crossings.push((j + 0.5) / delta);
+    }
+    crossings.sort((a, b) => a - b);
+    colors = new Set();
+    previous = 0;
+    for (blend of crossings)
+    {
+        colors.add(mixColor(from, to, blend));
+        colors.add(mixColor(from, to, (previous + blend) / 2));
+        previous = blend;
+    }
+    return (colors);
+}
+
+test('each slab reaches 3:1 against every sky stop throughout every transition', () =>
 {
     let zone;
     let from;
     let to;
-    let step;
-    let blend;
-    let fill;
-    let light;
-    let dark;
     let stop;
     let sky;
-    let best;
+    let name;
+    let ratio;
 
-    light = luminance(PLAYFIELD_EDGE.light);
-    dark = luminance(PLAYFIELD_EDGE.dark);
     for (zone = 0; zone <= 56; zone++)
     {
         from = zonePalette(zone);
         to = zonePalette(zone + 1);
-        for (step = 0; step <= 20; step++)
+        for (stop = 0; stop < from.sky.length; stop++)
         {
-            blend = step / 20;
-            fill = luminance(blendForeground(from, to, blend).platform);
-            for (stop = 0; stop < from.sky.length; stop++)
+            for (sky of transitionColors(from.sky[stop], to.sky[stop]))
             {
-                sky = luminance(mixColor(from.sky[stop], to.sky[stop], blend));
-                best = Math.max(contrast(sky, fill), contrast(sky, light), contrast(sky, dark));
-                assert.ok(best >= 3,
-                    `${from.name} → ${to.name} (zone ${zone}), blend ${blend}, sky stop ${stop + 1}: ${best.toFixed(2)}:1`);
+                for (name of Object.keys(SLABS))
+                {
+                    ratio = slabContrast(SLABS[name], sky);
+                    assert.ok(ratio >= 3, `${name}, ${from.name} → ${to.name}, zone ${zone}, stop ${stop}, ${sky}: ${ratio}:1`);
+                }
             }
         }
     }

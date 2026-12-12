@@ -1,122 +1,121 @@
-import {
-  CRUMBLE_DELAY, SPRING_ANIMATION, platformRange, platformState, platformX,
-} from '../world/platforms.js';
 import { ATLAS, PLAYFIELD_EDGE } from '../theme.js';
+import { platformPose, slabSlices, springPlacement } from '../world-sprites.js';
+import { platformRange } from '../world/platforms.js';
 import { drawCoin, drawPickup } from './objects.js';
+import { drawFrame } from './sprites.js';
 
-const HEIGHT = 12;
+const slab_images = new WeakMap();
 const MILESTONE_FONT = '700 17px ' + ATLAS.mono;
 
 function drawRail(ctx, platform, y, ink)
 {
-  const { left, right } = platformRange(platform);
+  let range;
+
+  range = platformRange(platform);
   ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(left, y + 1);
-  ctx.lineTo(left, y + 11);
-  ctx.moveTo(left, y + 6);
-  ctx.lineTo(right, y + 6);
-  ctx.moveTo(right, y + 1);
-  ctx.lineTo(right, y + 11);
+  ctx.moveTo(range.left, y + 6);
+  ctx.lineTo(range.right, y + 6);
   ctx.stroke();
+  ctx.fillStyle = '#c59348';
+  ctx.fillRect(range.left, y + 3, 3, 6);
+  ctx.fillRect(range.right - 3, y + 3, 3, 6);
 }
 
-function drawCracks(ctx, x, y, width, detail)
+function slabImage(atlas, platform, pose)
 {
-  ctx.strokeStyle = detail;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (const seam of [x + width * 0.3, x + width * 0.7]) {
-    ctx.moveTo(seam - 3, y);
-    ctx.lineTo(seam + 4, y + 4);
-    ctx.lineTo(seam - 3, y + 8);
-    ctx.lineTo(seam + 2, y + HEIGHT);
-  }
-  ctx.stroke();
-}
+  let image;
+  let ctx;
+  let density;
+  let slices;
+  let slice;
+  let start;
+  let end;
 
-function drawCoil(ctx, platform, x, y, time, ink)
-{
-  const elapsed = time - (platform.landedAt ?? -1);
-  const flex = elapsed >= 0 && elapsed < SPRING_ANIMATION
-    ? Math.sin(2 * Math.PI * elapsed / SPRING_ANIMATION) * 5 : 0;
-  const height = 15 - flex;
-  const center = x + platform.width / 2;
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = ink;
-  ctx.beginPath();
-  ctx.moveTo(center, y);
-  for (let i = 1; i <= 5; i++) {
-    ctx.lineTo(center + (i % 2 ? -8 : 8), y - height * i / 5);
-  }
-  ctx.moveTo(center - 12, y - height);
-  ctx.lineTo(center + 12, y - height);
-  ctx.stroke();
-}
-
-export function drawPlatform(ctx, platform, cameraY, time, art)
-{
-  let slab_height;
-  let dash_top;
-  const state = platformState(platform, time);
-  if (state === 'gone') return;
-
-  let x = platformX(platform, time);
-  let y = platform.y - cameraY;
-  const { width, type } = platform;
-  if (type === 'moving') drawRail(ctx, platform, y, art.ink);
-  if (state === 'shaking') x += Math.sin((time - platform.landedAt) * 130) * 2.5;
-  if (state === 'falling') {
-    const elapsed = time - platform.landedAt - CRUMBLE_DELAY;
-    y += 420 * elapsed ** 2;
-    ctx.globalAlpha = Math.max(0, 1 - elapsed * 3.5);
-  }
-
-  if (type !== 'vanishing' || state === 'solid')
+  image = slab_images.get(platform);
+  if (image)
+    return (image);
+  // Join on integer atlas pixels once, before the whole slab is scaled, faded or tilted.
+  image = document.createElement('canvas');
+  image.height = pose.slab.block.h;
+  image.width = Math.round(platform.width * image.height / pose.height);
+  ctx = image.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  density = image.width / platform.width;
+  slices = slabSlices(pose.slab, 0, platform.width, pose.height);
+  for (slice of slices)
   {
-    slab_height = HEIGHT;
-    if (platform.milestone)
-      slab_height = 28;
-    ctx.fillStyle = art.platform;
-    ctx.fillRect(x, y, width, slab_height);
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = PLAYFIELD_EDGE.dark;
-    ctx.strokeRect(x, y, width, slab_height);
+    start = Math.round(slice.start * density);
+    end = Math.round(slice.end * density);
+    drawFrame(ctx, atlas, slice.frame, start, 0, end - start, image.height);
+  }
+  slab_images.set(platform, image);
+  return (image);
+}
+
+function drawSprings(ctx, atlas, pose, width, y)
+{
+  let coils;
+
+  coils = springPlacement(pose, width);
+  drawFrame(ctx, atlas, pose.spring, coils.left, y + coils.top, coils.w, coils.h);
+  drawFrame(ctx, atlas, pose.spring, coils.right, y + coils.top, coils.w, coils.h);
+}
+
+function drawNumber(ctx, platform, x, y)
+{
+  let label;
+
+  label = String(platform.index);
+  ctx.font = MILESTONE_FONT;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = PLAYFIELD_EDGE.dark;
+  ctx.fillStyle = PLAYFIELD_EDGE.light;
+  ctx.strokeText(label, x + 10, y + 20);
+  ctx.fillText(label, x + 10, y + 20);
+}
+
+export function drawPlatform(ctx, atlas, platform, camera_y, time, ink, p)
+{
+  let pose;
+  let x;
+  let y;
+  let pivot;
+  let coin;
+
+  pose = platformPose(platform, time);
+  if (!pose)
+    return;
+  x = pose.landing_x;
+  y = platform.y - camera_y;
+  ctx.save();
+  if (platform.type === 'moving')
+    drawRail(ctx, platform, y, pose.slab.ink);
+  ctx.globalAlpha = pose.alpha;
+  if (pose.tilt)
+  {
+    pivot = x + platform.width / 2;
+    ctx.translate(pivot, y + pose.dip);
+    ctx.rotate(pose.tilt);
+    ctx.translate(-pivot, -y - pose.dip);
+  }
+  if (pose.spring)
+    drawSprings(ctx, atlas, pose, platform.width, y + pose.dip);
+  ctx.drawImage(slabImage(atlas, platform, pose), pose.x, y + pose.dip + pose.top, platform.width, pose.height);
+  if (platform.milestone)
+    drawNumber(ctx, platform, x, y);
+  ctx.restore();
+  if (pose.state === 'gone')
+    return;
+  if (p.debug && pose.state !== 'falling')
+  {
     ctx.fillStyle = PLAYFIELD_EDGE.light;
-    ctx.fillRect(x, y, width, 2);
+    ctx.fillRect(x, y - 0.5, platform.width, 1);
   }
-  if (type === 'vanishing')
-  {
-    dash_top = 1;
-    if (state !== 'solid')
-      ctx.globalAlpha = Math.floor(time * 12) % 2 ? 0.3 : 1;
-    ctx.setLineDash([7, 4]);
-    ctx.strokeStyle = art.platform;
-    if (state === 'solid')
-    {
-      ctx.strokeStyle = art.detail;
-      dash_top = 3;
-    }
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 1, y + dash_top, width - 2, HEIGHT - dash_top - 1);
-    ctx.setLineDash([]);
-  }
-  if (platform.milestone) {
-    ctx.fillStyle = art.detail;
-    ctx.font = MILESTONE_FONT;
-    ctx.fillText(String(platform.index), x + 10, y + 20);
-  }
-  if (type === 'moving') {
-    ctx.fillStyle = art.detail;
-    ctx.fillRect(x, y, 6, HEIGHT);
-    ctx.fillRect(x + width - 6, y, 6, HEIGHT);
-  }
-  if (type === 'crumbling') drawCracks(ctx, x, y, width, art.detail);
-  if (type === 'spring') drawCoil(ctx, platform, x, y, time, art.ink);
-
-  ctx.globalAlpha = 1;
-  if (state !== 'falling' && platform.coin)
-    drawCoin(ctx, x + platform.coin.offset, platform.coin.y - cameraY, platform.coin.size, art.ink);
-  if (platform.pickup) drawPickup(ctx, platform.pickup, x, cameraY, art.ink);
+  coin = platform.coin;
+  if (pose.state !== 'falling' && coin)
+    drawCoin(ctx, atlas, coin, x + coin.offset, camera_y, time, platform.x + coin.offset, p);
+  if (platform.pickup)
+    drawPickup(ctx, platform.pickup, pose.x, camera_y, ink);
 }

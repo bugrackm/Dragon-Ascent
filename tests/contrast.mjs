@@ -23,3 +23,11 @@ export function contrast(a, b)
 {
     return ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
 }
+
+export function slabContrast(slab, sky)
+{
+    let background;
+
+    background = luminance(sky);
+    return (Math.max(contrast(background, luminance(slab.ink)), contrast(background, luminance(slab.light))));
+}

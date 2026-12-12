@@ -1,5 +1,7 @@
-import { DANGER } from '../theme.js';
-import { enemyOnScreen, enemyPosition } from '../world/enemies.js';
+import { DANGER, PLAYFIELD_EDGE } from '../theme.js';
+import { WORLD_FRAMES } from '../world-frames.js';
+import { COIN_HEIGHT, coinPose, enemyPose } from '../world-sprites.js';
+import { drawAnchored, drawFrame } from './sprites.js';
 
 const OUTLINE = 1.6;
 const DANGER_FADE = DANGER + '76';
@@ -11,7 +13,7 @@ function strokeShape(ctx, ink)
   ctx.stroke();
 }
 
-export function drawBlock(ctx, x, y, w, h, ink)
+function drawBlock(ctx, x, y, w, h, ink)
 {
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = ink;
@@ -29,27 +31,46 @@ function polygon(ctx, points, ink)
   strokeShape(ctx, ink);
 }
 
-export function drawCoin(ctx, x, y, size, ink)
+export function drawCoin(ctx, atlas, coin, x, camera_y, time, phase_x, p)
 {
-  ctx.fillStyle = '#ffd362';
-  drawBlock(ctx, x - size / 2, y - size / 2, size, size, ink);
+  let pose;
+  let frame;
+  let y;
+  let height;
+  let glint;
+
+  pose = coinPose(time, phase_x, coin.y, p.rules.width);
+  frame = pose.frame;
+  y = coin.y - camera_y;
+  height = COIN_HEIGHT * coin.size / p.rules.coinSize;
+  drawAnchored(ctx, atlas, frame, x, y, frame.w / 2, frame.h / 2, height / frame.h, pose.flip);
+  if (pose.glint > 0)
+  {
+    glint = height * 0.35 * pose.glint;
+    drawFrame(ctx, atlas, WORLD_FRAMES.sparkle, x - glint / 2 - frame.w / frame.h * height * 0.28,
+      y - height * 0.32 - glint / 2, glint * WORLD_FRAMES.sparkle.w / WORLD_FRAMES.sparkle.h, glint);
+  }
+  if (p.debug)
+  {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = PLAYFIELD_EDGE.light;
+    ctx.strokeRect(x - coin.size / 2, y - coin.size / 2, coin.size, coin.size);
+  }
 }
 
-export function drawFlyingCoins(ctx, coins, camera_y, p, ink)
+export function drawFlyingCoins(ctx, atlas, coins, camera_y, time, p)
 {
   let coin;
-  let half_size;
-  let y;
+  let reach;
 
   for (coin of coins)
   {
-    half_size = coin.size / 2;
-    y = coin.y - camera_y;
-    drawCoin(ctx, coin.x, y, coin.size, ink);
-    if (!p.walls && coin.x < half_size)
-      drawCoin(ctx, coin.x + p.rules.width, y, coin.size, ink);
-    else if (!p.walls && coin.x > p.rules.width - half_size)
-      drawCoin(ctx, coin.x - p.rules.width, y, coin.size, ink);
+    reach = COIN_HEIGHT * coin.size / p.rules.coinSize / 2;
+    drawCoin(ctx, atlas, coin, coin.x, camera_y, time, coin.x, p);
+    if (!p.walls && coin.x < reach)
+      drawCoin(ctx, atlas, coin, coin.x + p.rules.width, camera_y, time, coin.x, p);
+    else if (!p.walls && coin.x > p.rules.width - reach)
+      drawCoin(ctx, atlas, coin, coin.x - p.rules.width, camera_y, time, coin.x, p);
   }
 }
 
@@ -127,24 +148,34 @@ export function drawPickup(ctx, item, x, cameraY, ink)
   }
 }
 
-export function drawEnemies(ctx, enemies, cameraY, viewHeight, time, p, ink)
+export function drawEnemies(ctx, atlas, enemies, camera_y, view_height, time, p)
 {
-  for (const enemy of enemies) {
-    const pos = enemyPosition(enemy, time, p);
-    const y = pos.y - cameraY;
-    const x = pos.x;
-    if (!enemyOnScreen(pos.y, cameraY, viewHeight, p)) continue;
-    if (enemy.kind === 'flyer') {
-      const halfWidth = p.rules.flyerWidth / 2;
-      const halfHeight = p.rules.flyerHeight / 2;
-      ctx.fillStyle = '#ee686f';
-      polygon(ctx, [[x, y - halfHeight], [x + halfWidth, y + halfHeight], [x - halfWidth, y + halfHeight]], ink);
-    } else {
-      ctx.fillStyle = '#b38bed';
-      ctx.beginPath();
-      ctx.arc(x, y, p.rules.bobberRadius, 0, 2 * Math.PI);
-      ctx.fill();
-      strokeShape(ctx, ink);
+  let enemy;
+  let pose;
+  let frame;
+  let y;
+
+  for (enemy of enemies)
+  {
+    pose = enemyPose(enemy, time, p);
+    frame = pose.frame;
+    y = pose.y - camera_y;
+    if (y + (frame.h - frame.anchor_y) * pose.scale < 0 || y - frame.anchor_y * pose.scale > view_height)
+      continue;
+    drawAnchored(ctx, atlas, frame, pose.x, y, frame.anchor_x, frame.anchor_y, pose.scale, pose.flip);
+    if (p.debug)
+    {
+      ctx.strokeStyle = PLAYFIELD_EDGE.light;
+      ctx.lineWidth = 1;
+      if (enemy.kind === 'flyer')
+        ctx.strokeRect(pose.x - p.rules.flyerWidth / 2, y - p.rules.flyerHeight / 2,
+          p.rules.flyerWidth, p.rules.flyerHeight);
+      else
+      {
+        ctx.beginPath();
+        ctx.arc(pose.x, y, p.rules.bobberRadius, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
     }
   }
 }
