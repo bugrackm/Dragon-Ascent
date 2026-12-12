@@ -86,6 +86,7 @@ export function createDragonPainter(p, skin, atlas)
         speed = Math.abs(game.player.vx);
         ctx.save();
         frame = skin.frames[pose.frame];
+        ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         if (speed >= threshold && !pose.frame.startsWith('flap_'))
             drawTrail(ctx, game, frame, pose, camera_y, speed);

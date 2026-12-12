@@ -20,6 +20,7 @@ from atlas import ROOT, frameLine, loadSheet, packAtlas, scaleFrame, trimFrame, 
 STEP = 4            # mask downsampling for component search
 SCALE = 0.45        # atlas pixels per first-sheet pixel (about 1.3x oversampled at 3x DPR in play)
 FOOT_BAND = 0.12    # bottom share of the standing pose used to find the feet
+OUTLINE = 2        # atlas pixels added on each side of the body
 FLIGHT_PREFIXES = ("flap", "soar")
 
 
@@ -157,7 +158,7 @@ def main():
     # Flight frames have wings below the feet, so their feet line comes from the snout like the rising pose.
     rise = named["rise_open"]
     snout_to_feet = rise.height - snout(rise)[1]
-    atlas, boxes = packAtlas(named, [order], ROOT / "assets" / "dragon" / (skin + ".png"))
+    atlas, boxes = packAtlas(named, [order], ROOT / "assets" / "dragon" / (skin + ".png"), outline=OUTLINE)
     lines = []
     for name in order:
         frame = named[name]
@@ -165,7 +166,7 @@ def main():
         foot_y = frame.height
         if name.startswith(FLIGHT_PREFIXES):
             foot_y = nose_y + snout_to_feet
-        fields = ", anchor_x: %.1f, foot_y: %.1f" % (nose_x - snout_to_centre, foot_y)
+        fields = ", anchor_x: %.1f, foot_y: %.1f" % (nose_x - snout_to_centre + OUTLINE, foot_y + OUTLINE)
         lines.append(frameLine(name, boxes[name], fields))
     header = [
         "// Frame boxes in atlas pixels. anchor_x maps to the hitbox centre, foot_y (from the frame top)",

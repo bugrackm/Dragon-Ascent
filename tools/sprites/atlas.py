@@ -1,7 +1,7 @@
 """Shared atlas operations for the sprite slicers."""
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 PAD = 2
@@ -27,7 +27,20 @@ def scaleFrame(frame, scale):
     return cleanFrame(frame.resize(size, Image.Resampling.LANCZOS))
 
 
-def packAtlas(frames, rows, path):
+def crispFrame(frame, outline):
+    sharpened = frame.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.2, percent=90, threshold=2))
+    sharpened.putalpha(frame.getchannel("A"))
+    padded = ImageOps.expand(sharpened, border=outline)
+    mask = padded.getchannel("A").point(lambda a: 255 if a > 90 else 0)
+    mask = mask.filter(ImageFilter.MaxFilter(2 * outline + 1))
+    ink = Image.new("RGB", padded.size, "#141C12")
+    ink.putalpha(mask)
+    return Image.alpha_composite(ink, padded)
+
+
+def packAtlas(frames, rows, path, *, outline=0):
+    if outline:
+        frames = {name: crispFrame(frame, outline) for name, frame in frames.items()}
     width = max(sum(frames[name].width + 2 * PAD for name in row) for row in rows)
     height = sum(max(frames[name].height for name in row) + 2 * PAD for row in rows)
     atlas = Image.new("RGBA", (width, height))
