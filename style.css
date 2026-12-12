@@ -195,17 +195,9 @@ body {
 .fire { --effect-color: #f3d279; }
 .magnet { --effect-color: #c1a9e8; }
 .effect-icon {
-  width: 11px;
-  height: 11px;
-  background: var(--effect-color);
+  flex: none;
+  background: url("./assets/items/items.png") no-repeat;
 }
-
-.magnet .effect-icon {
-  background: transparent;
-  border: 3px solid var(--effect-color);
-  border-top: 0;
-}
-.fire .effect-icon { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 
 #item-slots {
   position: absolute;
@@ -227,7 +219,7 @@ body {
   background-image: url("./assets/hud/socket-selected.webp");
 }
 
-.item-slot canvas { width: 26px; height: 26px; }
+.item-slot canvas { width: 24px; height: 24px; }
 
 .slot-number {
   position: absolute;

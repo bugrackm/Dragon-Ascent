@@ -10,14 +10,14 @@ import { PLAYFIELD_EDGE, zoneAtCamera } from '../theme.js';
 import { nextIntroduction } from '../world/generator.js';
 import { createDragonPainter } from './dragon.js';
 import { createInventoryHud } from './inventory.js';
+import { PICKUP_DRAW_SIZE, setEffectIcon } from './items.js';
 import { drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
 import { createSky } from './sky.js';
 import { createBackdropCache } from './backdrop-cache.js';
 
-function drawWorld(ctx, game, alpha, draw_sky, draw_dragon, atlas)
+function drawWorld(ctx, game, alpha, draw_sky, draw_dragon, atlas, item_atlas)
 {
-  let art;
   const p = game.params;
   const { width, fireHeight, playerHeight } = p.rules;
   const { player, previous, viewHeight } = game;
@@ -28,11 +28,11 @@ function drawWorld(ctx, game, alpha, draw_sky, draw_dragon, atlas)
   const feet = previous.y + (player.y - previous.y) * alpha - cameraY;
 
   const time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;
-  art = draw_sky(game, cameraY, time);
+  draw_sky(game, cameraY, time);
   for (const platform of game.tower.platforms) {
     const y = platform.y - cameraY;
-    if (y < -48 || y > viewHeight + p.rules.pickupHeight + p.rules.boostSize) continue;
-    drawPlatform(ctx, atlas, platform, cameraY, time, art.ink, p);
+    if (y < -48 || y > viewHeight + p.rules.pickupHeight + PICKUP_DRAW_SIZE) continue;
+    drawPlatform(ctx, atlas, item_atlas, platform, cameraY, time, p);
   }
 
   drawFlyingCoins(ctx, atlas, game.flyingCoins, cameraY, time, p);
@@ -69,6 +69,22 @@ function drawWorld(ctx, game, alpha, draw_sky, draw_dragon, atlas)
   ctx.fillRect(0, viewHeight - fireHeight - 2, width, 2);
 }
 
+function createEffectsHud(atlas)
+{
+  let hud;
+  let kind;
+  let effect;
+
+  hud = {};
+  for (kind of ['boost', 'magnet', 'fire'])
+  {
+    effect = document.querySelector(`#effect-${kind}`);
+    setEffectIcon(effect.firstElementChild, atlas, kind);
+    hud[kind] = effect;
+  }
+  return (hud);
+}
+
 function renderEffects(hud, game) {
   const { fireUntil, tick, params: p } = game;
   const active = game.state === 'running';
@@ -93,9 +109,9 @@ export async function createRenderer(canvas, p, opening_y)
   const skin = DRAGON_SKINS[p.skin] ?? DRAGON_SKINS[DEFAULT_DRAGON_SKIN];
   const cache = createBackdropCache();
   const opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
-  const [atlas, dragon_atlas] = await Promise.all([
-    loadAtlas('assets/world/world.png'), loadAtlas(skin.atlas), cache.get(opening_zone, false).ready,
-    document.fonts.load(hudFont(20)),
+  const [atlas, dragon_atlas, item_atlas] = await Promise.all([
+    loadAtlas('assets/world/world.png'), loadAtlas(skin.atlas), loadAtlas('assets/items/items.png'),
+    cache.get(opening_zone, false).ready, document.fonts.load(hudFont(20)),
   ]);
   const ctx = canvas.getContext('2d', { alpha: false });
   const draw_sky = createSky(ctx, p, cache);
@@ -111,9 +127,8 @@ export async function createRenderer(canvas, p, opening_y)
   const title = document.querySelector('#status-title');
   const detail = document.querySelector('#status-detail');
   const stats = document.querySelector('#stats');
-  const render_inventory = createInventoryHud(document.querySelector('#item-slots'), p.rules.itemSlots);
-  const effectsHud = Object.fromEntries(['boost', 'magnet', 'fire']
-    .map((kind) => [kind, document.querySelector(`#effect-${kind}`)]));
+  const render_inventory = createInventoryHud(document.querySelector('#item-slots'), item_atlas, p.rules.itemSlots);
+  const effectsHud = createEffectsHud(item_atlas);
   const threshold = wingThreshold(p);
   drawFrame(coin_icon.getContext('2d'), atlas, WORLD_FRAMES.coin_front, 0, 0, coin_icon.width, coin_icon.height);
   mark.style.left = `${clamp(threshold / p.maxSpeed, 0, 1) * 100}%`;
@@ -136,7 +151,7 @@ export async function createRenderer(canvas, p, opening_y)
     ctx.setTransform(canvas.width / p.rules.width, 0, 0, canvas.height / game.viewHeight, 0, 0);
     const speed = Math.abs(game.player.vx);
     const fast = speed >= threshold;
-    drawWorld(ctx, game, alpha, draw_sky, draw_dragon, atlas);
+    drawWorld(ctx, game, alpha, draw_sky, draw_dragon, atlas, item_atlas);
     const activeEffects = renderEffects(effectsHud, game);
     render_inventory(game.inventory, !paused && game.state === 'running');
     if (floor.textContent !== String(game.floor))

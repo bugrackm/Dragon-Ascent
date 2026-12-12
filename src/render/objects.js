@@ -3,33 +3,7 @@ import { WORLD_FRAMES } from '../world-frames.js';
 import { COIN_HEIGHT, coinPose, enemyPose } from '../world-sprites.js';
 import { drawAnchored, drawFrame } from './sprites.js';
 
-const OUTLINE = 1.6;
 const DANGER_FADE = DANGER + '76';
-
-function strokeShape(ctx, ink)
-{
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = OUTLINE;
-  ctx.stroke();
-}
-
-function drawBlock(ctx, x, y, w, h, ink)
-{
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = OUTLINE;
-  ctx.strokeRect(x, y, w, h);
-}
-
-function polygon(ctx, points, ink)
-{
-  ctx.beginPath();
-  ctx.moveTo(...points[0]);
-  for (let i = 1; i < points.length; i++) ctx.lineTo(...points[i]);
-  ctx.closePath();
-  ctx.fill();
-  strokeShape(ctx, ink);
-}
 
 export function drawCoin(ctx, atlas, coin, x, camera_y, time, phase_x, p)
 {
@@ -74,48 +48,6 @@ export function drawFlyingCoins(ctx, atlas, coins, camera_y, time, p)
   }
 }
 
-function drawMagnet(ctx, x, y, r, ink)
-{
-  let arm;
-  let tip;
-  let top;
-
-  arm = r * 0.65;
-  tip = r * 0.42;
-  top = y - r * 0.8;
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = r * 0.45 + 2 * OUTLINE;
-  ctx.beginPath();
-  ctx.moveTo(x - arm, top);
-  ctx.lineTo(x - arm, y);
-  ctx.arc(x, y, arm, Math.PI, 0, true);
-  ctx.lineTo(x + arm, top);
-  ctx.stroke();
-  ctx.strokeStyle = '#f35760';
-  ctx.lineWidth = r * 0.45;
-  ctx.stroke();
-  ctx.strokeStyle = '#f5fbff';
-  ctx.beginPath();
-  ctx.moveTo(x - arm, top);
-  ctx.lineTo(x - arm, top + tip);
-  ctx.moveTo(x + arm, top);
-  ctx.lineTo(x + arm, top + tip);
-  ctx.stroke();
-}
-
-function drawChevron(ctx, x, y, r, ink)
-{
-  polygon(ctx, [[x - r / 2, y - r], [x, y - r], [x + r / 2, y],
-    [x, y + r], [x - r / 2, y + r], [x, y]], ink);
-}
-
-function drawDashPickup(ctx, x, y, r, ink)
-{
-  ctx.fillStyle = '#c6f76b';
-  drawChevron(ctx, x - r / 2, y, r, ink);
-  drawChevron(ctx, x + r / 2, y, r, ink);
-}
-
 function drawMagnetRing(ctx, x, y, radius)
 {
   ctx.globalAlpha = 0.22;
@@ -123,29 +55,6 @@ function drawMagnetRing(ctx, x, y, radius)
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, 2 * Math.PI);
   ctx.stroke();
-}
-
-export function drawPickup(ctx, item, x, cameraY, ink)
-{
-  x += item.offset;
-  const y = item.y - cameraY;
-  const r = item.size / 2;
-  if (item.kind === 'wings') {
-    ctx.fillStyle = '#f5fbff';
-    polygon(ctx, [[x - r, y - r], [x, y + r * 0.32], [x + r, y - r],
-      [x + r, y - r * 0.32], [x, y + r], [x - r, y - r * 0.32]], ink);
-  } else if (item.kind === 'fire') {
-    ctx.fillStyle = '#ffad54';
-    polygon(ctx, [[x, y - r], [x + r, y + r], [x - r, y + r]], ink);
-  }
-  else if (item.kind === 'magnet')
-    drawMagnet(ctx, x, y, r, ink);
-  else if (item.kind === 'dash')
-    drawDashPickup(ctx, x, y, r, ink);
-  else {
-    ctx.fillStyle = '#55e7ec';
-    drawBlock(ctx, x - r, y - r, item.size, item.size, ink);
-  }
 }
 
 export function drawEnemies(ctx, atlas, enemies, camera_y, view_height, time, p)

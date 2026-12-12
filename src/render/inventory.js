@@ -1,5 +1,6 @@
-import { HUD } from '../theme.js';
-import { drawPickup } from './objects.js';
+import { drawItemIcon } from './items.js';
+
+const ICON_SIZE = 48;
 
 function createSlot(index)
 {
@@ -12,8 +13,8 @@ function createSlot(index)
     button.className = 'item-slot';
     button.dataset.slot = String(index);
     icon = document.createElement('canvas');
-    icon.width = 44;
-    icon.height = 44;
+    icon.width = ICON_SIZE;
+    icon.height = ICON_SIZE;
     icon.setAttribute('aria-hidden', 'true');
     badge = document.createElement('span');
     badge.className = 'slot-number';
@@ -22,17 +23,17 @@ function createSlot(index)
     return (button);
 }
 
-function drawSlot(button, kind)
+function drawSlot(button, atlas, kind)
 {
     let ctx;
 
     ctx = button.firstElementChild.getContext('2d');
-    ctx.clearRect(0, 0, 44, 44);
+    ctx.clearRect(0, 0, ICON_SIZE, ICON_SIZE);
     if (kind)
-        drawPickup(ctx, { kind, y: 22, offset: 0, size: 36 }, 22, 0, HUD.ink);
+        drawItemIcon(ctx, atlas, kind, ICON_SIZE / 2, ICON_SIZE / 2, ICON_SIZE);
 }
 
-export function createInventoryHud(group, slot_count)
+export function createInventoryHud(group, atlas, slot_count)
 {
     let previous;
     let i;
@@ -56,7 +57,7 @@ export function createInventoryHud(group, slot_count)
             button.setAttribute('aria-pressed', String(slot === inventory.selected));
             if (kind !== previous?.slots[slot])
             {
-                drawSlot(button, kind);
+                drawSlot(button, atlas, kind);
                 button.setAttribute('aria-label', `Slot ${slot + 1}, ${kind ?? 'empty'}`);
             }
         }

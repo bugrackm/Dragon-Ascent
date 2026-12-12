@@ -1,7 +1,8 @@
 import { PLAYFIELD_EDGE } from '../theme.js';
 import { platformPose, slabSlices, springPlacement } from '../world-sprites.js';
 import { platformRange } from '../world/platforms.js';
-import { drawCoin, drawPickup } from './objects.js';
+import { drawPickup } from './items.js';
+import { drawCoin } from './objects.js';
 import { drawHudText } from './lettering.js';
 import { drawFrame } from './sprites.js';
 
@@ -63,13 +64,14 @@ function drawSprings(ctx, atlas, pose, width, y)
   drawFrame(ctx, atlas, pose.spring, coils.right, y + coils.top, coils.w, coils.h);
 }
 
-export function drawPlatform(ctx, atlas, platform, camera_y, time, ink, p)
+export function drawPlatform(ctx, atlas, item_atlas, platform, camera_y, time, p)
 {
   let pose;
   let x;
   let y;
   let pivot;
   let coin;
+  let pickup;
 
   pose = platformPose(platform, time);
   if (!pose)
@@ -103,6 +105,16 @@ export function drawPlatform(ctx, atlas, platform, camera_y, time, ink, p)
   coin = platform.coin;
   if (pose.state !== 'falling' && coin)
     drawCoin(ctx, atlas, coin, x + coin.offset, camera_y, time, platform.x + coin.offset, p);
-  if (platform.pickup)
-    drawPickup(ctx, platform.pickup, pose.x, camera_y, ink);
+  pickup = platform.pickup;
+  if (pickup)
+  {
+    drawPickup(ctx, item_atlas, pickup, pose.x + pickup.offset, camera_y, time, platform.x + pickup.offset);
+    if (p.debug && pose.state !== 'falling')
+    {
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = PLAYFIELD_EDGE.light;
+      ctx.strokeRect(x + pickup.offset - pickup.size / 2, pickup.y - camera_y - pickup.size / 2,
+        pickup.size, pickup.size);
+    }
+  }
 }
