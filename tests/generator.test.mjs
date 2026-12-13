@@ -244,15 +244,35 @@ test('wide URL tuning keeps the introductory rail and risk platforms inside the 
   }
 });
 
-test('normal width follows its height anchors at both floor gaps', () =>
+test('normal width stays full through floor 24 and then never increases', () =>
 {
   let params;
+  let floor;
+  let width;
+  let previous_width;
 
-  for (const gap of [120, 150])
+  params = parseParams();
+  assert.equal(params.floorGap, 150);
+  for ([floor, width] of [[20, 240], [24, 240], [160, 140], [280, 100], [440, 90], [800, 90]])
+    assert.equal(backboneWidth(floor, params), width);
+  assert.ok(backboneWidth(25, params) < 240);
+  previous_width = backboneWidth(0, params);
+  for (floor = 1; floor <= 800; floor++)
   {
-    params = parseParams(`?kat=${gap}`);
-    for (const [height, width] of [[120, 240], [18000, 140], [27000, 120], [36000, 100],
-      [48000, 95], [60000, 90], [120000, 90]])
-      assert.equal(backboneWidth(height / gap, params), width);
+    width = backboneWidth(floor, params);
+    assert.ok(width <= previous_width, `width increased at floor ${floor}`);
+    previous_width = width;
   }
+});
+
+test('normal width follows the same world heights with a different floor gap', () =>
+{
+  let params;
+  let height;
+  let width;
+
+  params = parseParams('?kat=120');
+  for ([height, width] of [[120, 240], [3600, 240], [24000, 140], [33000, 120],
+    [42000, 100], [54000, 95], [66000, 90], [120000, 90]])
+    assert.equal(backboneWidth(height / params.floorGap, params), width);
 });
