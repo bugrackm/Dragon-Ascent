@@ -4,9 +4,9 @@ import { backdropLayout } from '../src/render/backdrop-layout.js';
 import { SLABS } from '../src/world-frames.js';
 import { slabContrast } from './contrast.mjs';
 import { parseParams, tuningEntries } from '../src/params.js';
-import { farGeometry, zoneAtCamera, zoneAtFloor, zonePalette } from '../src/theme.js';
+import { farGeometry, zoneAtCamera, zoneAtFloor, zoneEntryCamera, zonePalette } from '../src/theme.js';
 
-test('zone boundaries grow by fifty floors and blend over the final twelve', () =>
+test('zones start at the new boundaries and blend over the final twelve floors', () =>
 {
     let p;
     let zone;
@@ -14,7 +14,7 @@ test('zone boundaries grow by fifty floors and blend over the final twelve', () 
     let ends;
 
     p = parseParams();
-    ends = [150, 350, 600, 900, 1250, 1650, 2100, 2600, 3150, 3750];
+    ends = [100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700, 3250];
     assert.deepEqual(zoneAtFloor(0, p), { zone: 0, blend: 0 });
     for (zone = 0; zone < ends.length; zone++)
     {
@@ -24,6 +24,7 @@ test('zone boundaries grow by fifty floors and blend over the final twelve', () 
         assert.equal(zoneAtFloor(end - 0.1, p).zone, zone);
         assert.ok(Math.abs(zoneAtFloor(end - 0.1, p).blend - (1 - 0.1 / 12)) < 1e-12);
         assert.deepEqual(zoneAtFloor(end, p), { zone: zone + 1, blend: 0 });
+        assert.equal(zoneEntryCamera(zone + 1, 0, p), -end * p.floorGap);
     }
 });
 
@@ -32,17 +33,19 @@ test('camera height uses the configured floor gap and reverses through the same 
     let gap;
     let p;
     let opening_y;
+    let entry_y;
 
     opening_y = -800;
     for (gap of [120, 150])
     {
         p = parseParams(`?kat=${gap}`);
-        assert.deepEqual(zoneAtCamera(-144 * gap, opening_y, p), { zone: 0, blend: 0.5 });
-        assert.deepEqual(zoneAtCamera(-150 * gap, opening_y, p), { zone: 1, blend: 0 });
-        assert.deepEqual(zoneAtCamera(-141 * gap, opening_y, p), { zone: 0, blend: 0.25 });
+        entry_y = zoneEntryCamera(1, opening_y, p);
+        assert.deepEqual(zoneAtCamera(entry_y + 6 * gap, opening_y, p), { zone: 0, blend: 0.5 });
+        assert.deepEqual(zoneAtCamera(entry_y, opening_y, p), { zone: 1, blend: 0 });
+        assert.deepEqual(zoneAtCamera(entry_y + 9 * gap, opening_y, p), { zone: 0, blend: 0.25 });
         p = parseParams(`?kat=${gap}&bolgehiz=50`);
         assert.deepEqual(zoneAtCamera(opening_y, opening_y, p), { zone: 0, blend: 0 });
-        assert.deepEqual(zoneAtCamera(opening_y - 3 * gap, opening_y, p), { zone: 1, blend: 0 });
+        assert.deepEqual(zoneAtCamera(zoneEntryCamera(1, opening_y, p), opening_y, p), { zone: 1, blend: 0 });
     }
 });
 
@@ -79,22 +82,22 @@ test('preview parameters clamp, appear in tuning, and scale zone lengths and fad
     assert.equal(p.zoneOffset, 3);
     assert.equal(p.zoneSpeed, 10);
     assert.deepEqual(zoneAtFloor(0, p), { zone: 3, blend: 0 });
-    assert.deepEqual(zoneAtFloor(29.4, p), { zone: 3, blend: 0.5 });
-    assert.deepEqual(zoneAtFloor(30, p), { zone: 4, blend: 0 });
+    assert.deepEqual(zoneAtFloor(24.4, p), { zone: 3, blend: 0.5 });
+    assert.deepEqual(zoneAtFloor(25, p), { zone: 4, blend: 0 });
     entries = {};
     for (entry of tuningEntries(p))
         entries[entry.key] = entry;
     assert.deepEqual(entries.bolge, { key: 'bolge', value: '3', changed: true });
     assert.deepEqual(entries.bolgehiz, { key: 'bolgehiz', value: '10', changed: true });
     p = parseParams('?bolgehiz=10');
-    assert.deepEqual(zoneAtFloor(14.4, p), { zone: 0, blend: 0.5 });
-    assert.deepEqual(zoneAtFloor(15, p), { zone: 1, blend: 0 });
-    assert.deepEqual(zoneAtFloor(35, p), { zone: 2, blend: 0 });
-    assert.deepEqual(zoneAtFloor(60, p), { zone: 3, blend: 0 });
+    assert.deepEqual(zoneAtFloor(9.4, p), { zone: 0, blend: 0.5 });
+    assert.deepEqual(zoneAtFloor(10, p), { zone: 1, blend: 0 });
+    assert.deepEqual(zoneAtFloor(25, p), { zone: 2, blend: 0 });
+    assert.deepEqual(zoneAtFloor(45, p), { zone: 3, blend: 0 });
     p = parseParams('?bolge=19&bolgehiz=100');
     assert.equal(p.zoneOffset, 15);
     assert.equal(p.zoneSpeed, 50);
-    assert.equal(zoneAtFloor(18, p).zone, 16);
+    assert.equal(zoneAtFloor(17, p).zone, 16);
     p = parseParams('?bolge=-2&bolgehiz=-4');
     assert.equal(p.zoneOffset, 0);
     assert.equal(p.zoneSpeed, 1);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseParams } from '../src/params.js';
 import { rulerMarks } from '../src/ruler.js';
+import { zoneEntryCamera } from '../src/theme.js';
 
 test('the visible world range contains one mark per floor and only tens carry numbers', () =>
 {
@@ -48,21 +49,32 @@ function checkZones(query, last_floor, expected, opening_floors = 0)
 
 test('zone labels replace the regular marks exactly at each zone start', () =>
 {
-    checkZones('', 2600, [[0, 'Valley 0'], [150, 'Clouds 150'], [350, 'Sunset 350'],
-        [600, 'Storm 600'], [900, 'Night 900'], [1250, 'Aurora 1250'],
-        [1650, 'Edge of Space 1650'], [2100, 'Nebula 2100'], [2600, 'Clouds 2600']]);
+    let p;
+    let names;
+    let expected;
+    let zone;
+    let floor;
+
+    p = parseParams();
+    names = ['Valley', 'Clouds', 'Sunset', 'Storm', 'Night', 'Aurora', 'Edge of Space', 'Nebula', 'Clouds'];
+    expected = [[0, 'Valley 0']];
+    for (zone = 1; zone < names.length; zone++)
+    {
+        floor = -zoneEntryCamera(zone, 0, p) / p.floorGap;
+        expected.push([floor, `${names[zone]} ${floor}`]);
+    }
+    checkZones('', floor, expected, 5.5);
 });
 
 test('compressed zones and preview offsets label the first floor in the new zone', () =>
 {
-    checkZones('?bolgehiz=10', 60, [[0, 'Valley 0'], [15, 'Clouds 15'], [35, 'Sunset 35'], [60, 'Storm 60']]);
-    checkZones('?bolge=2&bolgehiz=10', 55, [[0, 'Sunset 0'], [25, 'Storm 25'], [55, 'Night 55']]);
-    checkZones('?bolgehiz=4', 38, [[0, 'Valley 0'], [38, 'Clouds 38']]);
+    checkZones('?bolgehiz=10', 45, [[0, 'Valley 0'], [10, 'Clouds 10'], [25, 'Sunset 25'], [45, 'Storm 45']]);
+    checkZones('?bolge=2&bolgehiz=10', 45, [[0, 'Sunset 0'], [20, 'Storm 20'], [45, 'Night 45']]);
+    checkZones('?bolgehiz=8', 13, [[0, 'Valley 0'], [13, 'Clouds 13']]);
 });
 
 test('the opening camera height shifts compressed boundaries to the first floor under the new sky', () =>
 {
-    checkZones('?bolgehiz=50', 18, [[0, 'Valley 0'], [9, 'Clouds 9'], [13, 'Sunset 13'], [18, 'Storm 18']], 5.5);
-    checkZones('?bolge=2&bolgehiz=50', 11, [[0, 'Sunset 0'], [11, 'Storm 11']], 5.5);
-    checkZones('', 150, [[0, 'Valley 0'], [150, 'Clouds 150']], 5.5);
+    checkZones('?bolgehiz=50', 15, [[0, 'Valley 0'], [8, 'Clouds 8'], [11, 'Sunset 11'], [15, 'Storm 15']], 5.5);
+    checkZones('?bolge=2&bolgehiz=50', 10, [[0, 'Sunset 0'], [10, 'Storm 10']], 5.5);
 });

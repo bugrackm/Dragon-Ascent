@@ -1,7 +1,7 @@
 import { clamp } from './params.js';
 import { hashString, nextRandom } from './rng.js';
 
-const FIRST_LENGTH = 150;
+const FIRST_LENGTH = 100;
 const GROWTH = 50;
 const FADE = 12;
 
