@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readOptions } from '../tools/audio-levels-render.js';
+
+test('audio level debug URLs select catalogue sounds, zero-based layers and the raw chain', () =>
+{
+    assert.deepEqual(readOptions(''), { sound: null, layer: null, chain: true });
+    assert.deepEqual(readOptions('?sound=pickup'), { sound: 'pickup', layer: null, chain: true });
+    assert.deepEqual(readOptions('?sound=pickup&layer=0'), { sound: 'pickup', layer: 0, chain: true });
+    assert.deepEqual(readOptions('?sound=pickup&layer=3&chain=0'), { sound: 'pickup', layer: 3, chain: false });
+    assert.deepEqual(readOptions('?sound=pickup&chain=0'), { sound: 'pickup', layer: null, chain: false });
+    assert.deepEqual(readOptions('?sound=pickup&chain=1'), { sound: 'pickup', layer: null, chain: true });
+});
+
+test('audio level debug URLs reject unknown sounds and invalid layer or chain selections', () =>
+{
+    for (const search of [
+        '?sound=unknown', '?sound=__proto__', '?layer=0', '?sound=pickup&layer=',
+        '?sound=pickup&layer=-1', '?sound=pickup&layer=4', '?sound=pickup&layer=0.5',
+        '?sound=pickup&layer=9007199254740992', '?sound=pickup&chain=2',
+    ])
+        assert.throws(() => readOptions(search), RangeError, search);
+});

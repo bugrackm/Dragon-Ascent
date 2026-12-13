@@ -132,6 +132,8 @@ export function createSynthVoice(context, output, onEnd) {
       amp.gain.value = spec.rhythm ? 0 : spec.gain;
     } else {
       const peakAt = start + (spec.attack ?? (isTone ? 0.005 : 0.004));
+      // A source can start a sample before a fractional-frame automation event.
+      amp.gain.value = SILENT;
       amp.gain.setValueAtTime(SILENT, start);
       amp.gain.exponentialRampToValueAtTime(spec.gain, peakAt);
       if (spec.hold) amp.gain.setValueAtTime(spec.gain, peakAt + spec.hold);
@@ -149,8 +151,9 @@ export function createSynthVoice(context, output, onEnd) {
     };
   }
 
-  function start(layers, now, loop, getBuffer, rng) {
-    gain.gain.value = loop ? 0 : 1;
+  function start(layers, now, loop, getBuffer, rng, level = 1)
+  {
+    gain.gain.value = loop ? 0 : level;
     gain.connect(output);
     for (const spec of layers) add(spec, now, loop, getBuffer, rng);
     for (const layer of live) layer.start();

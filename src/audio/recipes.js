@@ -86,11 +86,12 @@ const recipes = {
   crumble: () => rumble(0.31, 0.14),
   vanish_warn: () => [tone('triangle', 1568, 1330, 0.048, 0.026)],
 
-  pickup() {
-    return [
+  pickup()
+  {
+    return ([
       ...arpeggio([pentatonic(0), pentatonic(2), pentatonic(4)], 0.17, 0.13),
-      noise(highpass(6000), 0.13, 0.085, { start: 0.11 }),
-    ];
+      noise(highpass(6000), 0.13, 0.04, { start: 0.11, attack: 0.02 }),
+    ]);
   },
 
   // The dragon takes off: wing beats that speed up, under a climbing pentatonic run
@@ -131,8 +132,9 @@ const recipes = {
     ]);
   },
 
-  enemy_bump() {
-    return [tone('sine', 120, 40, 0.25, 0.52), ...rumble(0.45, 0.22)];
+  enemy_bump()
+  {
+    return ([tone('sine', 520, 270, 0.25, 0.52), ...rumble(0.45, 0.22)]);
   },
 
   milestone({ floor }) {
@@ -183,8 +185,8 @@ const recipes = {
     return [
       noise(lowpass(230 + 90 * level, 330 + 70 * level, 0.65), 2, 0.035 + 0.045 * level,
         { lfo: { target: 'gain', rate: 0.14 + 0.08 * level, depth: 0.012 }, role: 'fire_bed' }),
-      tone('sine', 62, 48, 2, 0.13 + 0.055 * level, {
-        filter: lowpass(190),
+      tone('sine', 372, 288, 2, 0.13 + 0.055 * level, {
+        filter: lowpass(1100),
         rhythm: { type: 'heartbeat', bpm: 70 + 80 * level, secondBeat: 0.16 },
         role: 'heartbeat',
       }),

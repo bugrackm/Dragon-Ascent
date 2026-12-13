@@ -241,3 +241,36 @@ test('dash is about as loud as the wings item sound', () =>
   assert.ok(dash_peak >= 0.75 * wings_peak, `dash ${dash_peak} vs wings ${wings_peak}`);
   assert.ok(dash_peak <= wings_peak);
 });
+
+test('the heartbeat and falling impact have a body above 250 Hz', () =>
+{
+  let heart, impact;
+
+  heart = recipe('danger', { danger: 1 })[1];
+  impact = recipe('enemy_bump')[0];
+  assert.equal(heart.role, 'heartbeat');
+  assert.ok(heart.filter.f0 > heart.f0);
+  for (const body of [heart, impact])
+  {
+    assert.equal(body.wave, 'sine');
+    assert.ok(body.f0 > body.f1);
+    assert.ok(body.f1 > 250);
+  }
+});
+
+test('pickup keeps its arpeggio with a softer, slower noise attack', () =>
+{
+  let layers, transient;
+
+  layers = recipe('pickup');
+  transient = layers[3];
+  for (const note of layers.slice(0, 3))
+  {
+    assert.equal(note.wave, 'triangle');
+    assert.equal(note.gain, 0.13);
+  }
+  assert.equal(transient.kind, 'noise');
+  assert.equal(transient.filter.type, 'highpass');
+  assert.ok(transient.gain <= 0.04);
+  assert.ok(transient.attack >= 0.02);
+});

@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { recipe } from '../src/audio/recipes.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
-import { CATALOG } from '../src/audio/catalog.js';
-import { createAudioEngine } from '../src/audio/engine.js';
+import { CATALOG, LEVEL_CLASSES } from '../src/audio/catalog.js';
+import { createAudioEngine, startSound } from '../src/audio/engine.js';
+import { createGraph } from '../src/audio/graph.js';
 import { pentatonic } from '../src/audio/scale.js';
 
 function param(value = 1) {
@@ -62,6 +63,10 @@ function mockBrowser(t, audioName = 'AudioContext') {
       constructor() { calls.push('construct'); contexts.push(this); }
       resume() { calls.push('resume'); this.state = 'running'; return Promise.resolve(); }
       suspend() { calls.push('suspend'); this.state = 'suspended'; return Promise.resolve(); }
+      createWaveShaper()
+      {
+        return (node('shaper'));
+      }
       createGain() { return node('gain', { gain: param() }); }
       createBiquadFilter() { return node('filter', { frequency: param(), Q: param() }); }
       createDynamicsCompressor() {
@@ -120,6 +125,7 @@ test('renders a layered jump with sweeps, shared device-rate noise, and per-laye
   const [flap] = recipe('jump', { speed: 1 });
   assert.deepEqual(mock.nodes.slice(firstNode, firstNode + 6).map((node) => node.kind),
     ['gain', 'gain', 'buffer', 'filter', 'gain', 'oscillator']);
+  assert.equal(voice.gain.value, 10 ** (CATALOG.jump.gainDb / 20));
   assert.deepEqual(noise.started, [2, 0.5]);
   assert.equal(noise.buffer.length, 96000);
   assert.equal(noise.buffer.getChannelData(0)[0], -0.5);
@@ -151,16 +157,22 @@ test('builds the requested buses and schedules fast ducking with a slow recovery
   const engine = createAudioEngine();
   mock.gesture();
   await engine.unlock();
-  const [master, sfx, music, duck, lowpass, limiter] = mock.nodes;
+  const [master, sfx, music, duck, lowpass, limiter, ceiling] = mock.nodes;
   assert.deepEqual([master.gain.value, sfx.gain.value, music.gain.value], [0.8, 0.9, 0.38]);
   assert.equal(engine.musicBus, music);
   assert.deepEqual(sfx.outputs, [master]);
   assert.deepEqual(music.outputs, [duck]);
   assert.deepEqual(duck.outputs, [lowpass]);
   assert.deepEqual(lowpass.outputs, [master]);
-  assert.deepEqual([lowpass.type, lowpass.frequency.value, lowpass.Q.value], ['lowpass', 900, 0.8]);
+  assert.deepEqual([lowpass.type, lowpass.frequency.value, lowpass.Q.value], ['lowpass', 20000, 0.8]);
   assert.deepEqual(master.outputs, [limiter]);
-  assert.deepEqual(limiter.outputs, [engine.context.destination]);
+  assert.deepEqual(limiter.outputs, [ceiling]);
+  assert.deepEqual(ceiling.outputs, [engine.context.destination]);
+  assert.equal(ceiling.oversample, '4x');
+  assert.equal(ceiling.curve[ceiling.curve.length >> 1], 0);
+  assert.equal(ceiling.curve[3 * (ceiling.curve.length - 1) / 4], 0.5);
+  assert.ok(20 * Math.log10(ceiling.curve.at(-1)) < -1.5);
+  assert.equal(ceiling.curve[0], -ceiling.curve.at(-1));
   assert.deepEqual([limiter.threshold.value, limiter.knee.value, limiter.ratio.value,
     limiter.attack.value, limiter.release.value], [-8, 4, 20, 0.002, 0.2]);
   assert.equal(engine.play('death'), true);
@@ -173,13 +185,79 @@ test('builds the requested buses and schedules fast ducking with a slow recovery
   assert.equal(duck.gain.events.length, 3);
 });
 
+test('pickup noise has a silent baseline before its future envelope event', async (t) =>
+{
+  let mock, engine, first_node, noise, amp;
+  let frame, start;
+
+  mock = mockBrowser(t);
+  engine = createAudioEngine({ rng: () => 0.25 });
+  mock.gesture();
+  await engine.unlock();
+  engine.context.currentTime = 1;
+  first_node = mock.nodes.length;
+  assert.equal(engine.play('pickup'), true);
+  for (const node of mock.nodes.slice(first_node))
+  {
+    if (node.kind === 'buffer')
+      noise = node;
+  }
+  amp = noise.outputs[0].outputs[0];
+  start = noise.started[0];
+  frame = Math.round(start * engine.context.sampleRate);
+  assert.ok(frame < start * engine.context.sampleRate);
+  assert.equal(amp.gain.events[0][0], 'set');
+  assert.equal(amp.gain.events[0][2], start);
+  assert.equal(amp.gain.value, 0.0001);
+});
+
+test('debug chain bypass preserves bus volumes and omits both limiting stages', (t) =>
+{
+  let mock, context, graph;
+
+  mock = mockBrowser(t);
+  context = new globalThis.AudioContext();
+  graph = createGraph(context, undefined, false, false);
+  assert.equal(mock.nodes.length, 5);
+  assert.deepEqual(graph.sfx.outputs, [graph.master]);
+  assert.deepEqual(graph.master.outputs, [context.destination]);
+  assert.equal(graph.sfx.gain.value, 0.9);
+  assert.equal(graph.master.gain.value, 0.8);
+  assert.equal(graph.music.gain.value, 0.38);
+});
+
+test('debug layers use the same pickup recipe, timing and catalogue gain', () =>
+{
+  let synth, call, layers, i;
+
+  synth = {
+    start(...args)
+    {
+      call = args;
+    },
+  };
+  layers = recipe('pickup');
+  for (i = 0; i < layers.length; i++)
+  {
+    startSound(synth, 'pickup', undefined, 1, undefined, undefined, i);
+    assert.deepEqual(call[0], [layers[i]]);
+    assert.equal(call[1], 1);
+    assert.equal(call[2], false);
+    assert.equal(call[5], 10 ** (CATALOG.pickup.gainDb / 20));
+  }
+  startSound(synth, 'pickup', undefined, 1);
+  assert.deepEqual(call[0], layers);
+  assert.throws(() => startSound(synth, 'pickup', undefined, 1, undefined, undefined, 4), RangeError);
+});
+
 test('stealing fades every source in the old voice over 30 ms', async (t) => {
   const mock = mockBrowser(t);
   const engine = createAudioEngine({ maxVoices: 1, rng: () => 0.5 });
   mock.gesture();
   await engine.unlock();
+  const first_node = mock.nodes.length;
   assert.equal(engine.play('spring'), true);
-  const [voice, , sine, vibrato] = mock.nodes.slice(7);
+  const [voice, , sine, vibrato] = mock.nodes.slice(first_node);
   assert.equal(vibrato.type, 'triangle');
   engine.context.currentTime = 2.05;
   assert.equal(engine.play('death'), true);
@@ -224,13 +302,13 @@ test('all sounds render while running, with sustained loops and live danger gain
     let activeGain = gain;
     let activeSources = sources;
     if (name === 'danger') {
-      assert.equal(gain.gain.events.at(-1)[1], 0.45);
+      assert.equal(gain.gain.events.at(-1)[1], 0.45 * 10 ** (sound.gainDb / 20));
       const replacementStart = mock.nodes.length;
       engine.setLoopGain(name, 0.8);
       const [replacementGain, ...replacementChain] = mock.nodes.slice(replacementStart);
       activeGain = replacementGain;
       activeSources = replacementChain.filter((node) => node.started);
-      assert.equal(replacementGain.gain.events.at(-1)[1], 0.8);
+      assert.equal(replacementGain.gain.events.at(-1)[1], 0.8 * 10 ** (sound.gainDb / 20));
       assert.ok(sources.every((node) => node.stopped > engine.context.currentTime));
       for (const source of sources) source.end();
     }
@@ -284,4 +362,23 @@ test('all controls are safe when Web Audio is unavailable', async (t) => {
     engine.mute(true);
     engine.duck(0.4, 100);
   });
+});
+
+test('each catalogue sound has a calibrated gain and a defined class target', () =>
+{
+  let used;
+
+  used = new Set();
+  for (const sound of Object.values(CATALOG))
+  {
+    assert.ok(Object.hasOwn(LEVEL_CLASSES, sound.class));
+    assert.ok(Number.isFinite(sound.gainDb));
+    used.add(sound.class);
+  }
+  assert.deepEqual(used, new Set(Object.keys(LEVEL_CLASSES)));
+  for (const target of Object.values(LEVEL_CLASSES))
+  {
+    assert.ok(Number.isFinite(target.offset));
+    assert.ok(target.tolerance > 0);
+  }
 });
