@@ -60,6 +60,7 @@ const tuning = {
   dragonStage: DEFAULT_DRAGON_STAGE,
   lang: null,         // dil: tr or en
   tutorial: false,    // egitim: 1
+  intro: false,       // giris: 1
   resetSave: false,   // sifirla: 1
   debug: false,       // debug: 0 or 1
   rules: Object.freeze({
@@ -265,6 +266,7 @@ export function parseParams(search_string = '', save)
   params.boost = readList(query, 'sicrama', [[300, DEFAULTS.rules.maxVerticalSpeed], [0.1, 3]], DEFAULTS.boost);
   params.seed = query.get('seed');
   params.tutorial = query.get('egitim') === '1';
+  params.intro = query.get('giris') === '1';
   params.resetSave = query.get('sifirla') === '1';
 
   return (resolveParams(params, save?.upgrades));

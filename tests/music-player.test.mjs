@@ -304,3 +304,29 @@ test('danger hysteresis holds the live layer then releases it for one bar', (t) 
     assert.equal(countSweeps(mock, 180, 2.4, 4.8), 4);
     assert.equal(countSweeps(mock, 180, 4.8, 7.2), 0);
 });
+
+test('intro softens the valley score, adds danger for the Ember and restores saved volume', async (t) =>
+{
+    let mock;
+    let engine;
+    let bridge;
+    let loops;
+    let frame;
+
+    ({ mock, engine, bridge, loops } = bridgeSetup(t, 0.8, false));
+    bridge.intro(false);
+    mock.gesture();
+    await engine.unlock();
+    assert.equal(engine.musicBus.gain.value, 0.8 * 0.55);
+    for (frame = 1; frame <= 26 * 60; frame++)
+    {
+        engine.context.currentTime = 2 + frame / 60;
+        bridge.intro(frame >= 6 * 60 && frame < 18 * 60);
+    }
+    assert.equal(countSweeps(mock, 180, 2, 8), 0);
+    assert.ok(countSweeps(mock, 180, 10, 20) > 0);
+    assert.equal(countSweeps(mock, 180, 25, 28), 0);
+    assert.deepEqual(loops, []);
+    bridge.update({ state: 'ready' }, [], false);
+    assert.equal(engine.musicBus.gain.events.at(-1)[1], 0.8);
+});

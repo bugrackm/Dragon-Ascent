@@ -37,18 +37,14 @@ function nextLine(dialogue)
     return (next);
 }
 
-function reveal(dialogue, elapsed, blips)
+export function revealText(text, elapsed, blips, start = 0, letters = 0)
 {
-    let text;
     let visible;
-    let letters;
     let i;
     let pitch;
 
-    text = dialogue.current.text;
     visible = Math.min(text.length, Math.floor(elapsed * RATE + EPSILON));
-    letters = dialogue.letters;
-    for (i = dialogue.visible; i < visible; i++)
+    for (i = start; i < visible; i++)
     {
         if (!/\p{L}/u.test(text[i]))
             continue;
@@ -59,7 +55,7 @@ function reveal(dialogue, elapsed, blips)
             blips.push({ pitch });
         }
     }
-    return ({ ...dialogue, elapsed, visible, letters });
+    return ({ elapsed, visible, letters });
 }
 
 export function stepDialogue(dialogue, dt)
@@ -75,7 +71,7 @@ export function stepDialogue(dialogue, dt)
         length = dialogue.current.text.length;
         end = length / RATE + 1.4 + 0.045 * length;
         elapsed = dialogue.elapsed + dt;
-        dialogue = reveal(dialogue, elapsed, blips);
+        dialogue = { ...dialogue, ...revealText(dialogue.current.text, elapsed, blips, dialogue.visible, dialogue.letters) };
         if (elapsed + EPSILON < end)
             break;
         dt = elapsed - end;

@@ -33,8 +33,8 @@ async function boot(t, search, storage)
         if (!elements.has(selector))
         {
             elements.set(selector, Object.assign(new EventTarget(), {
-                dataset: {}, append() {}, focus() {}, setAttribute() {},
-                querySelector: () => ({}), querySelectorAll: () => [],
+                dataset: {}, style: {}, append() {}, focus() {}, setAttribute() {},
+                querySelector: (child) => root.querySelector(selector + ' ' + child), querySelectorAll: () => [],
             }));
         }
         return (elements.get(selector));
@@ -77,7 +77,9 @@ test('hiding a tutorial pauses it and Enter resumes without leaking Skip', async
     let events;
     let view;
 
-    ({ root, skip, events, view } = await boot(t, '?egitim=1&seed=pause'));
+    ({ root, skip, events, view } = await boot(t, '?egitim=1&seed=pause', {
+        getItem: () => '{"version":1,"progress":{"introSeen":true}}',
+    }));
     view.frame(0);
     events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Enter' }));
     view.frame(10);
@@ -108,7 +110,7 @@ test('a normal run banks once and shares the latest save with speech and mute', 
     let game;
 
     saved = {
-        version: 1, progress: { tutorialDone: true }, dragon: { stage: 2 },
+        version: 1, progress: { introSeen: true, tutorialDone: true }, dragon: { stage: 2 },
         upgrades: { magnetTime: 3, magnetRadius: 4 }, wallet: { scales: 44 },
         stats: { bestFloor: 88, runs: 1, scalesEarned: 65 },
     };
@@ -181,7 +183,7 @@ test('menu controls save immediately, isolate steering, and resume or retry with
     storage = new Map();
     storage.getItem = storage.get.bind(storage);
     storage.setItem = storage.set.bind(storage);
-    storage.set('dragon-ascent.save', '{"version":1,"progress":{"tutorialDone":true}}');
+    storage.set('dragon-ascent.save', '{"version":1,"progress":{"introSeen":true,"tutorialDone":true}}');
     ui = await boot(t, '?seed=keys&kayma0=500', storage);
     ui.view.frame(0);
     menus = ui.root.querySelector('#menus');
@@ -223,4 +225,118 @@ test('menu controls save immediately, isolate steering, and resume or retry with
     assert.equal(menus.dataset.screen, 'play');
     assert.equal(ui.view.game.state, 'running');
     assert.equal(JSON.parse(storage.get('dragon-ascent.save')).stats.runs, 1);
+});
+
+function mockIntro(t, ui)
+{
+    let canvas;
+    let loaded;
+    let drawn;
+
+    loaded = [];
+    drawn = [];
+    globalThis.Image = class
+    {
+        async decode()
+        {
+            loaded.push(this.src);
+        }
+    };
+    t.after(() =>
+    {
+        delete globalThis.Image;
+    });
+    ui.events.matchMedia = () => ({ matches: false });
+    canvas = ui.root.querySelector('#cutscene canvas');
+    canvas.getContext = () => ({
+        canvas, save() {}, restore() {}, clearRect() {}, beginPath() {}, arc() {}, fill() {},
+        scale() {}, translate() {}, fillRect() {},
+        createRadialGradient: () => ({ addColorStop() {} }),
+        drawImage(image)
+        {
+            drawn.push(image.src);
+        },
+    });
+    Object.assign(ui.root.querySelector('#world'), { width: 390, height: 844 });
+    return ({ loaded, drawn });
+}
+
+test('first launch keeps welcome and gameplay waiting until the last frame, then saves', async (t) =>
+{
+    let ui;
+    let storage;
+    let loaded;
+    let drawn;
+    let caption;
+    let menus;
+
+    storage = new Map();
+    storage.getItem = storage.get.bind(storage);
+    storage.setItem = storage.set.bind(storage);
+    ui = await boot(t, '?dil=en&seed=intro', storage);
+    ({ loaded, drawn } = mockIntro(t, ui));
+    menus = ui.root.querySelector('#menus');
+    caption = ui.root.querySelector('#caption .spoken');
+    ui.view.frame(0);
+    assert.equal(loaded.length, 5);
+    assert.equal(menus.dataset.screen, 'intro');
+    assert.equal(menus.hidden, true);
+    await new Promise(setImmediate);
+    ui.view.frame(100);
+    ui.view.frame(2000);
+    assert.match(caption.textContent, /Deep beneath/);
+    assert.equal(ui.root.querySelector('#caption .remaining').textContent, '');
+    ui.view.frame(6400);
+    assert.deepEqual(drawn.slice(-2), loaded.slice(0, 2));
+    ui.view.frame(15100);
+    ui.view.frame(19300);
+    assert.equal(caption.textContent, '...It\'');
+    ui.view.frame(28500);
+    assert.equal(ui.root.querySelector('#cutscene h2').style.opacity, 1);
+    assert.match(ui.root.querySelector('#speech-text').textContent, /spark fallen/);
+    assert.equal(ui.view.game, undefined);
+    assert.equal(storage.has('dragon-ascent.save'), false);
+    ui.view.frame(30110);
+    assert.equal(menus.dataset.screen, 'play');
+    assert.equal(ui.view.game.mode, 'tutorial');
+    assert.equal(ui.view.game.state, 'ready');
+    assert.match(ui.root.querySelector('#speech-text').textContent, /Welcome/);
+    assert.equal(JSON.parse(storage.get('dragon-ascent.save')).progress.introSeen, true);
+});
+
+test('replay loads on demand, accepts tap and keys, and can be skipped even during loading', async (t) =>
+{
+    let ui;
+    let loaded;
+    let overlay;
+    let caption;
+    let menus;
+
+    ui = await boot(t, '?dil=tr&seed=replay', {
+        getItem: () => '{"version":1,"progress":{"introSeen":true,"tutorialDone":true}}',
+    });
+    ({ loaded } = mockIntro(t, ui));
+    menus = ui.root.querySelector('#menus');
+    caption = ui.root.querySelector('#caption .spoken');
+    overlay = ui.root.querySelector('#cutscene');
+    ui.view.frame(0);
+    assert.equal(loaded.length, 0);
+    menuClick(ui.root, 'intro');
+    ui.root.querySelector('#skip-intro').dispatchEvent(new Event('click'));
+    assert.equal(menus.dataset.screen, 'main');
+    menuClick(ui.root, 'intro');
+    await new Promise(setImmediate);
+    ui.view.frame(1000);
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Space' }));
+    assert.match(caption.textContent, /Dünyanın/);
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Enter' }));
+    ui.view.frame(2500);
+    assert.match(caption.textContent, /Bir gece/);
+    overlay.dispatchEvent(new Event('click'));
+    ui.view.frame(4000);
+    assert.match(caption.textContent, /Geriye/);
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape' }));
+    assert.equal(overlay.hidden, true);
+    assert.equal(menus.dataset.screen, 'main');
+    assert.equal(ui.view.game.state, 'ready');
 });

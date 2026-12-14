@@ -1,6 +1,7 @@
 import { createAudioBridge } from '../audio-bridge.js';
 import { createInput } from '../input.js';
 import { HUD } from '../theme.js';
+import { createIntro } from './intro.js';
 import { createMenus } from './menus.js';
 import { createSpeech } from './speech.js';
 
@@ -26,6 +27,7 @@ export function createStage(store, flow, dispatch, playing)
     let speech;
     let input;
     let menus;
+    let intro;
 
     for ([name, color] of Object.entries(HUD))
         document.documentElement.style.setProperty('--' + name, color);
@@ -35,6 +37,25 @@ export function createStage(store, flow, dispatch, playing)
     speech = createSpeech(document, audio, store, flow.lang, flow.game.tutorial?.normalSeed ?? flow.game.seed);
     input = createInput(stage, document.querySelector('#item-slots'), document.querySelector('#skip-tutorial'), playing);
     menus = createMenus(document, dispatch);
+    intro = createIntro(document, canvas, audio, dispatch);
+
+    function updateUi(current, dt, events)
+    {
+        let game;
+        let paused;
+
+        if (current.screen === 'intro')
+            menus(current);
+        if (intro(current, dt))
+            return (false);
+        game = current.game;
+        paused = current.screen === 'pause' || (game.state === 'running' && current.screen !== 'play');
+        audio.update(game, events, paused);
+        speech(game, events, dt, paused, input.device(), store.current.dragon.stage);
+        current.save = store.current;
+        menus(current);
+        return (true);
+    }
 
     function fit(rules)
     {
@@ -56,5 +77,5 @@ export function createStage(store, flow, dispatch, playing)
         return (Math.max(rules.minViewHeight, rules.width * height / css_width));
     }
 
-    return ({ canvas, audio, speech, input, menus, fit });
+    return ({ canvas, audio, speech, input, updateUi, fit });
 }
