@@ -129,12 +129,14 @@ test('unlocks synchronously in the first trusted gesture and retains cues throug
   gesture(gestures, 'keydown', { code: 'Space' });
   assert.deepEqual(calls, [['mute', false], ['unlock']]);
   bridge.update(running(), [{ type: 'jump', speed: 0, floorsGained: 1 }], false);
+  bridge.blip(1.07);
   assert.equal(calls.length, 2);
   finish(true);
   await Promise.resolve();
   gesture(gestures, 'pointerdown', { pointerType: 'mouse' });
   assert.deepEqual(calls.slice(2), [
     ['play', 'ui_start', {}], ['play', 'jump', { speed: 0, floorsGained: 1 }],
+    ['play', 'talk_blip', { pitch: 1.07 }],
   ]);
 });
 

@@ -5,15 +5,33 @@ import { createInput } from './input.js';
 import { parseParams } from './params.js';
 import { createRenderer } from './render/index.js';
 import { applyStaticText } from './render/text.js';
+import { clearSave, loadSave } from './save.js';
 import { advance } from './sim.js';
 import { canRetry } from './status.js';
 import { HUD } from './theme.js';
+import { createSpeech } from './ui/speech.js';
+
+function browserStorage()
+{
+  try
+  {
+    return (window.localStorage);
+  }
+  catch
+  {
+    return (null);
+  }
+}
 
 for (const [name, color] of Object.entries(HUD))
   document.documentElement.style.setProperty('--' + name, color);
 
 const p = parseParams(window.location.search);
-const lang = resolveLanguage(p.lang, null, navigator.languages || [navigator.language]);
+const storage = browserStorage();
+if (p.resetSave)
+  clearSave(storage);
+const save = loadSave(storage);
+const lang = resolveLanguage(p.lang, save.settings.lang, navigator.languages || [navigator.language]);
 document.documentElement.lang = lang;
 applyStaticText(document, lang);
 const stage = document.querySelector('#stage');
@@ -27,6 +45,7 @@ function randomSeed() {
 }
 
 let game = createGame(p.seed ?? randomSeed(), p);
+const speech = createSpeech(document, audio, storage, save, lang, game.seed);
 let alpha = 0;
 let lastTime = null;
 let paused = document.hidden;
@@ -74,6 +93,7 @@ function frame(now) {
       if (next.steps) input.consumePresses();
     }
     audio.update(game, events, paused);
+    speech(game, events, frameDt, paused);
     render(game, alpha, frameDt, paused);
   }
   requestAnimationFrame(frame);

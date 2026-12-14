@@ -224,6 +224,14 @@ const recipes = {
 
   ui_start: () => arpeggio([minor(0), minor(2), minor(4)], 0.11, 0.12),
 
+  talk_blip({ pitch })
+  {
+    let hz;
+
+    hz = 560 * limit(pitch, 0.9, 1.12, 1);
+    return ([tone('triangle', hz, hz, 0.05, 0.108, { attack: 0.005, hold: 0.021 })]);
+  },
+
   fire_breath() {
     return [
       noise(lowpass(260, 420, 0.65), 2, 0.105, {

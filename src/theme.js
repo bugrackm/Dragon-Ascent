@@ -139,9 +139,14 @@ function zoneIndex(zone)
     return (1 + (zone - 1) % (ZONES.length - 1));
 }
 
+export function zoneId(zone)
+{
+    return (ZONES[zoneIndex(zone)].id);
+}
+
 export function zoneName(zone, lang)
 {
-    return (translate(lang, 'zone.' + ZONES[zoneIndex(zone)].id));
+    return (translate(lang, 'zone.' + zoneId(zone)));
 }
 
 export function zonePalette(zone)
