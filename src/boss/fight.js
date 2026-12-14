@@ -2,11 +2,12 @@ import { WARDEN_FRAMES } from '../boss-frames.js';
 import { clamp } from '../params.js';
 import { hashString } from '../rng.js';
 import { stepMeander, threatsAt } from './meander.js';
+import { patternThreats, stepPatterns } from './patterns.js';
+import { windSpeed } from './sailwing.js';
 import { wardenById } from './wardens.js';
 
 const DAMAGE = [1, 1.15, 1.3, 1.5];
-const HP = 246;
-const SPEED = 440;
+export const SPEED = 440;
 export const DASH_COOLDOWN = 144;
 export const MARGIN = 24;
 export const RADIUS = 9;
@@ -27,11 +28,11 @@ export function createFight(seed, params, height = params.rules.minViewHeight, i
     return ({
         mode: 'boss', id, zone: warden.zone, params, seed, rng: hashString(seed + ':' + id),
         state: 'running', tick: 0, viewHeight: height, accumulator: 0, danger: 1,
-        boss: { x, y: height * 0.22, drift: 0, phase: 1, hp: HP, maxHp: HP,
+        boss: { x, y: height * 0.22, drift: 0, phase: 1, hp: warden.hp, maxHp: warden.hp,
             scale, rx: box.w * scale / 2, ry: box.h * scale / 2, hitTick: -100, phaseTick: -100 },
         player: { x, y: height * 0.74, facing: 1, rising: false, hearts: 3,
             immuneUntil: 0, dashUntil: 0, dashReady: 0, dx: 0, dy: 0 },
-        shots: [], fired: 0, hits: 0, attack: null, nextAttack: 150, nextKind: 'rock',
+        shots: [], fired: 0, hits: 0, attack: null, nextAttack: 150, nextKind: warden.first,
         threats: [], events: [],
     });
 }
@@ -49,7 +50,7 @@ export function resizeFight(game, height)
     next = { ...game, viewHeight: height, player, boss: { ...game.boss, y: height * 0.22 }, shots: [] };
     for (shot of game.shots)
         next.shots.push({ ...shot, y: shot.y * ratio });
-    next.threats = threatsAt(next);
+    next.threats = game.id === 'meander' ? threatsAt(next) : patternThreats(next);
     return (next);
 }
 
@@ -107,6 +108,7 @@ function move(game, input)
     }
     if (Math.abs(dx) > 0.01)
         player.facing = Math.sign(dx);
+    dx += windSpeed(game) * game.params.rules.step;
     old_y = player.y;
     player.x = clamp(player.x + dx, MARGIN, game.params.rules.width - MARGIN);
     player.y = clamp(player.y + dy, game.viewHeight * 0.4, game.viewHeight - 100);
@@ -142,8 +144,13 @@ function fire(game, shots)
     let boss;
     let shot;
     let y;
+    let travel;
 
     boss = game.boss;
+    travel = 1020 * game.params.rules.step;
+    // Keep shot travel time consistent with the new patterns on tall screens.
+    if (game.id !== 'meander')
+        travel *= game.viewHeight / game.params.rules.minViewHeight;
     // Schedule against total elapsed time so 26.4 ticks per shot never rounds cumulatively.
     if (game.tick * game.params.rules.step >= game.fired * 0.22)
     {
@@ -152,7 +159,7 @@ function fire(game, shots)
     }
     for (shot of shots)
     {
-        y = shot.y - 1020 * game.params.rules.step;
+        y = shot.y - travel;
         if (Math.abs(shot.x - boss.x) <= boss.rx + 7 && Math.abs(y - boss.y) <= boss.ry + 7)
             damageBoss(game);
         else if (y > -20)
@@ -176,7 +183,12 @@ function checkHits(game)
     {
         dx = (player.x - hazard.x) / (hazard.rx + RADIUS);
         dy = (player.y - hazard.y) / (hazard.ry + RADIUS);
-        if (dx * dx + dy * dy > 1)
+        if (hazard.rect)
+        {
+            if (Math.abs(dx) > 1 || Math.abs(dy) > 1)
+                continue;
+        }
+        else if (dx * dx + dy * dy > 1)
             continue;
         player.hearts--;
         player.immuneUntil = game.tick + 144;
@@ -199,7 +211,10 @@ export function stepFight(game, input = {})
     next = { ...game, tick: game.tick + 1, player: { ...game.player }, boss: { ...game.boss },
         events: [], shots: [] };
     move(next, input);
-    stepMeander(next);
+    if (game.id === 'meander')
+        stepMeander(next);
+    else
+        stepPatterns(next);
     fire(next, game.shots);
     if (next.state === 'running')
         checkHits(next);

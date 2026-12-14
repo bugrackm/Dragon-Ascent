@@ -1,3 +1,4 @@
+import { drawPatterns } from './patterns.js';
 import { PROJECTILE_FRAMES } from '../../boss-frames.js';
 import { drawFrame } from '../sprites.js';
 
@@ -136,6 +137,11 @@ export function drawProjectiles(ctx, atlas, game)
     }
     if (!game.attack)
         return;
+    if (game.id !== 'meander')
+    {
+        drawPatterns(ctx, atlas, game);
+        return;
+    }
     if (game.tick < game.attack.launch)
         warning(ctx, game);
     else

@@ -1,9 +1,8 @@
 import { hold, ramp } from '../graph.js';
 import { SENDS } from './instruments.js';
-import { BAR_BEATS, BEAT_SECONDS } from './score.js';
+import { BAR_BEATS } from './score.js';
 
 const LAYERS = ['pad', 'bass', 'arp', 'melody', 'counter', 'kick', 'hat', 'danger', 'fill'];
-const BAR_SECONDS = BEAT_SECONDS * BAR_BEATS;
 const TRIM = 0.89;
 
 function level(name, parts)
@@ -117,7 +116,9 @@ export function createMixer(context, graph)
 
     function change(parts, at, previous)
     {
-        let target, duration, from;
+        let target, duration, from, bar_seconds;
+
+        bar_seconds = 60 / parts.bpm * BAR_BEATS;
 
         if (!oscillator)
         {
@@ -132,14 +133,14 @@ export function createMixer(context, graph)
             target = level(name, parts);
             duration = name === 'pad' ? 1.1 : 0.4;
             if (name === 'danger')
-                duration = BAR_SECONDS;
+                duration = bar_seconds;
             from = previous ? level(name, previous) : target;
             if (name === 'danger' && (!previous || previous.releasing))
                 from = 0;
             transition(inputs[name].gain, from, target, at, duration);
         }
         from = previous?.danger && !previous.releasing ? 0.32 : 0;
-        transition(depth.gain, from, parts.danger ? 0.32 : 0, at, BAR_SECONDS);
+        transition(depth.gain, from, parts.danger ? 0.32 : 0, at, bar_seconds);
     }
 
     function setDead(value, now)

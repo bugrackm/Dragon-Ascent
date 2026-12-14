@@ -1,6 +1,5 @@
 import { hold } from '../graph.js';
 import { frequency } from './theory.js';
-import { BEAT_SECONDS } from './score.js';
 import { patchFor } from './instruments.js';
 
 function envelope(gain, patch, level, start, length, end)
@@ -179,16 +178,15 @@ export function stopVoice(voice, now)
     voice.end = end;
 }
 
-export function startVoice(context, output, get_buffer, zone, start, layer, instrument, midi, beats, velocity, pan)
+export function startVoice(context, output, get_buffer, zone, start, layer, instrument, midi, length, velocity, pan)
 {
-    let patch, length, end, amp, voice, panner;
+    let patch, end, amp, voice, panner;
 
     patch = patchFor(instrument, zone);
-    length = beats * BEAT_SECONDS;
     end = start + (patch.duration ?? length + patch.release);
     // The centre voice rings across the downbeat. Release the outer pair
     // inside the bar so the following triad never needs a fifth pad voice.
-    if (layer === 'pad' && pan !== 0)
+    if (patch.bounded || (layer === 'pad' && pan !== 0))
         end = start + length;
     amp = context.createGain();
     voice = { context, start, end, amp, layer, sources: [], nodes: [amp] };

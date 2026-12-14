@@ -1,3 +1,6 @@
+import { bossArrangement } from './boss.js';
+import { TOWER_BPM } from './score.js';
+
 export const ZONES = {
     valley: { pad: 'strings', bass: 'whole', arp: null, melody: 'flute', drums: null, warm: true },
     clouds: { pad: 'pad', bass: 'fifths', arp: 'celesta', melody: 'celesta', drums: null },
@@ -23,6 +26,8 @@ export function arrangement(state)
 {
     let zone, parts, counter, calm, running;
 
+    if (state.mode === 'boss')
+        return (bossArrangement(state));
     calm = quiet(state.state) || quiet(state.mode);
     zone = state.zone;
     if (calm || !Object.hasOwn(ZONES, zone))
@@ -33,7 +38,7 @@ export function arrangement(state)
         counter = parts.warm ? 'horn' : 'choir';
     running = inRun(state);
     return ({
-        ...parts, zone, counter,
+        ...parts, zone, counter, bpm: TOWER_BPM, step: 0.5,
         danger: running && state.danger >= 0.72,
         fill: running && Boolean(state.fill),
     });

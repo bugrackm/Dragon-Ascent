@@ -1,4 +1,5 @@
 import { arrangement } from './arrangement.js';
+import { playBossStep } from './boss.js';
 import { ARPEGGIO, BAR_BEATS, CHORDS, SCORE } from './score.js';
 
 function bass(chord, style, step, emit)
@@ -32,12 +33,16 @@ function drums(parts, step, emit)
         emit('fill', 'tom', 41, 0.5, 0.45 + 0.07 * step, 0.18);
 }
 
-// Both scheduling paths visit the same integer eighths. The live path streams
-// directly to the patch builder without constructing a list on every frame.
+// Stream directly to the patch builder during playback.
 export function playStep(beat, parts, emit)
 {
     let index, bar, chord, step, sparse, shift, i, note;
 
+    if (parts.zone === 'boss')
+    {
+        playBossStep(beat, parts, emit);
+        return;
+    }
     index = Math.floor(beat / BAR_BEATS) % SCORE.length;
     bar = SCORE[index];
     chord = CHORDS[bar.chord];
@@ -76,7 +81,7 @@ export function notesBetween(beat_from, beat_to, state)
     {
         events.push({ beat, layer, instrument, midi, beats, velocity, pan });
     }
-    for (beat = Math.ceil(beat_from * 2) / 2; beat < beat_to; beat += 0.5)
+    for (beat = Math.ceil(beat_from / parts.step) * parts.step; beat < beat_to; beat += parts.step)
         playStep(beat, parts, emit);
     return (events);
 }

@@ -234,12 +234,16 @@ document.addEventListener('visibilitychange', () => {
 function setupMusic()
 {
   let play, fill, zone, lap, mode, score, player, frame, option;
+  let warden, phase, danger;
 
   play = document.querySelector('#music-play');
   fill = document.querySelector('#music-fill');
   zone = document.querySelector('#music-zone');
   lap = document.querySelector('#music-lap');
   mode = document.querySelector('#music-state');
+  warden = document.querySelector('#music-warden');
+  phase = document.querySelector('#music-phase');
+  danger = document.querySelector('#music-danger');
   score = { danger: 0, fill: false };
   for (const name of Object.keys(ZONES))
   {
@@ -253,11 +257,27 @@ function setupMusic()
     score.danger = value;
   });
 
+  function controls()
+  {
+    let boss;
+
+    boss = Boolean(warden.value);
+    phase.disabled = !boss;
+    zone.disabled = boss;
+    lap.disabled = boss;
+    mode.disabled = boss;
+    danger.disabled = boss;
+    fill.disabled = !frame || boss;
+  }
+
   function update()
   {
+    score.mode = warden.value ? 'boss' : 'tower';
+    score.warden = warden.value;
+    score.audition = phase.value;
     score.zone = zone.value;
     score.lap = Number(lap.value);
-    score.state = mode.value;
+    score.state = warden.value ? 'running' : mode.value;
     player.update(score);
     score.fill = false;
     frame = requestAnimationFrame(update);
@@ -277,11 +297,13 @@ function setupMusic()
       player.resume();
       update();
     }
-    fill.disabled = !frame;
+    controls();
     play.textContent = frame ? 'Stop music' : 'Play music';
     play.setAttribute('aria-pressed', String(Boolean(frame)));
   }
 
+  controls();
+  warden.addEventListener('change', controls);
   play.addEventListener('click', () => withAudio(toggle));
   fill.addEventListener('click', () =>
   {

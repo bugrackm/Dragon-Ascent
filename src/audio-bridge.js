@@ -168,6 +168,8 @@ export function createAudioBridge(button, {
     music_paused = paused;
     if (game.mode === 'boss')
     {
+      score.warden = game.id;
+      score.phase = game.boss?.phase ?? 1;
       score.zone = zoneId(game.zone);
       score.lap = 1;
     }
@@ -180,8 +182,6 @@ export function createAudioBridge(button, {
       score.lap = Math.max(1, Math.ceil(zone / 7));
     }
     score.state = game.state;
-    if (game.mode === 'boss' && game.state !== 'running')
-      score.state = 'ready';
     score.mode = game.mode ?? game.params?.mode;
     score.danger = game.danger;
     if (game.state !== 'running')

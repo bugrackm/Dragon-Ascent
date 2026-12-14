@@ -39,11 +39,13 @@ test('normal run banking unlocks at 200, including old best floors but excluding
     assert.equal(menuOptions(save).locked, false);
 });
 
-test('only enabled Wardens can launch, even after their predecessor is beaten', () =>
+test('each win opens the next fight and replays pay one fifth', () =>
 {
     let flow;
-    let records;
+    let id;
+    let reward;
     let card;
+    let total;
 
     flow = transition(menu(200), 'wardens');
     assert.equal(flow.screen, 'selection');
@@ -53,15 +55,22 @@ test('only enabled Wardens can launch, even after their predecessor is beaten', 
     assert.equal(wardenCard(flow.save.progress, 'sailwing').unlocked, false);
     flow = transition(finish(transition(flow, 'fight', 'meander'), 59), 'back');
     assert.equal(flow.screen, 'selection');
-    card = wardenCard(flow.save.progress, 'sailwing');
-    assert.equal(card.unlocked, true);
-    assert.equal(card.enabled, false);
-    assert.equal(transition(flow, 'fight', 'sailwing'), flow);
-    assert.equal(wardenCard(flow.save.progress, 'thunderanvil').unlocked, false);
-    records = flow.save.progress.wardens;
-    records.sailwing = { beaten: true, bestTime: 62 };
-    assert.equal(wardenCard(flow.save.progress, 'thunderanvil').unlocked, true);
     assert.equal(transition(flow, 'fight', 'thunderanvil'), flow);
+    total = 150;
+    for ([id, reward] of [['sailwing', 250], ['thunderanvil', 400]])
+    {
+        card = wardenCard(flow.save.progress, id);
+        assert.ok(card.enabled && card.unlocked);
+        flow = transition(flow, 'fight', id);
+        assert.equal(flow.game.id, id);
+        flow = finish(flow, 73);
+        assert.equal(flow.reward, reward);
+        flow = finish(transition(flow, 'again'), 68);
+        assert.equal(flow.reward, reward / 5);
+        total += reward + reward / 5;
+        assert.equal(flow.save.wallet.scales, total);
+        flow = transition(flow, 'back');
+    }
 });
 
 test('victory banks exactly once, retains the fastest clear across reloads and pays 20 percent on replay', () =>
@@ -120,6 +129,7 @@ test('bekci skips the lock and tutorial only for live patterns, hide pauses and 
     back = transition(paused, 'menu', 'next');
     assert.equal(back.save, save);
     assert.equal(back.game.mode, 'normal');
-    for (id of ['sailwing', 'thunderanvil', 'unknown'])
-        assert.equal(createFlow('?bekci=' + id, save, 'tr', 'demo').game.mode, 'tutorial');
+    for (id of ['sailwing', 'thunderanvil'])
+        assert.equal(createFlow('?bekci=' + id, save, 'tr', 'demo').game.id, id);
+    assert.equal(createFlow('?bekci=unknown', save, 'tr', 'demo').game.mode, 'tutorial');
 });

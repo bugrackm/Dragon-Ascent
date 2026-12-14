@@ -1,6 +1,7 @@
 import { midiOf } from './theory.js';
 
-export const BEAT_SECONDS = 60 / 100;
+export const TOWER_BPM = 100;
+export const BEAT_SECONDS = 60 / TOWER_BPM;
 export const BAR_BEATS = 4;
 export const ARPEGGIO = [0, 1, 2, 3, 2, 1, 0, 1];
 
@@ -20,6 +21,7 @@ function chord(root, fifth, third, voicing)
 }
 
 export const CHORDS = {
+    A: chord('A', 'E2', 4, 'A3 C#4 E4'),
     Am: chord('A', 'E2', 3, 'A3 C4 E4'),
     F: chord('F', 'C3', 4, 'A3 C4 F4'),
     C: chord('C', 'G2', 4, 'G3 C4 E4'),
