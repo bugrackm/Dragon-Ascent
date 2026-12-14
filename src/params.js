@@ -1,4 +1,5 @@
 import { DEFAULT_DRAGON_SKIN, DEFAULT_DRAGON_STAGE, DRAGON_SKINS } from './dragon-skins.js';
+import { stageAbilities, UPGRADES } from './evolution.js';
 import { floorAtHeight } from './height.js';
 import { LANGUAGES } from './i18n.js';
 
@@ -47,7 +48,7 @@ const tuning = {
   boost: Object.freeze([1500, 1.1]), // sicrama: speed 300–3000, duration 0.1–3
   pickupEvery: 4800 / default_gap, // pickup: 1–400 default-gap floors, rounded
   pickupKind: null,   // pk: boost, magnet, wings, dash or fire
-  magnetTime: 6,     // miknatis: 1–30 s
+  magnetTime: UPGRADES.magnetTime.values[0], // miknatis: 1–30 s
   dashSpeed: 1250,   // atilma: 600–2500
   wingLaunch: 2100,   // kanat: 800–3000
   fireTime: 4,       // ates: 1–15 s
@@ -100,7 +101,7 @@ const tuning = {
     pickupJitter: 0.3,
     itemSlots: 2,
     itemCoins: 3,
-    magnetRadius: 260,
+    magnetRadius: UPGRADES.magnetRadius.values[0],
     magnetSpeed: 1100,
     dashTime: 0.2,
     wingImmunity: 0.6,
@@ -143,17 +144,28 @@ const tuning = {
   }),
 };
 
-function resolveParams(params)
+function resolveParams(params, upgrades)
 {
   let clearance;
   let min_base;
+  let abilities;
+  let radius;
 
   // One extra gravity step covers semi-implicit Euler's loss of height.
   clearance = params.floorGap + params.rules.baseClearance;
   min_base = Math.ceil(Math.sqrt(2 * params.gravity * clearance) + params.gravity * params.rules.step);
   params.jumpBase = Math.max(params.jumpBase, min_base);
   params.jumpMax = Math.max(params.jumpMax, params.jumpBase);
-  params.rules = Object.freeze({ ...params.rules, ...introductionRules(params.floorGap, params.rules) });
+  abilities = stageAbilities(params.dragonStage);
+  params.wingLaunch *= abilities.wingLaunch;
+  params.dashSpeed *= abilities.dashSpeed;
+  radius = UPGRADES.magnetRadius.values[upgrades?.magnetRadius] ?? params.rules.magnetRadius;
+  params.rules = Object.freeze({
+    ...params.rules,
+    ...introductionRules(params.floorGap, params.rules),
+    fireAura: params.rules.fireAura * abilities.fireAura,
+    magnetRadius: radius,
+  });
   return (params);
 }
 
@@ -208,12 +220,15 @@ function readList(query, key, limits, defaults) {
   });
 }
 
-export function parseParams(searchString = '') {
+export function parseParams(search_string = '', save)
+{
   let lang;
   let stage;
-  const query = new URLSearchParams(searchString);
+  const query = new URLSearchParams(search_string);
   const params = { ...tuning };
 
+  params.magnetTime = UPGRADES.magnetTime.values[save?.upgrades?.magnetTime] ?? tuning.magnetTime;
+  params.dragonStage = save?.dragon?.stage ?? DEFAULT_DRAGON_STAGE;
   for (const [key, [name, min, max]] of Object.entries(numbers)) {
     const value = readNumber(query.get(key));
     if (Number.isFinite(value)) params[name] = clamp(value, min, max);
@@ -252,7 +267,7 @@ export function parseParams(searchString = '') {
   params.tutorial = query.get('egitim') === '1';
   params.resetSave = query.get('sifirla') === '1';
 
-  return (resolveParams(params));
+  return (resolveParams(params, save?.upgrades));
 }
 
 export function tuningEntries(params) {

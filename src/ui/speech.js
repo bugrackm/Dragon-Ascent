@@ -1,6 +1,5 @@
 import { createDialogue, queueLine, skipDialogue, stepDialogue } from '../dialogue.js';
 import { translate } from '../i18n.js';
-import { writeSave } from '../save.js';
 import { createZeryn, stepZeryn, variantChooser } from '../zeryn.js';
 
 function hintText(line, lang, device)
@@ -91,7 +90,7 @@ function createBalloon(root, lang, skip)
     });
 }
 
-export function createSpeech(root, audio, storage, save, lang, seed)
+export function createSpeech(root, audio, store, lang, seed)
 {
     let session;
     let dialogue;
@@ -110,7 +109,7 @@ export function createSpeech(root, audio, storage, save, lang, seed)
         let reaction;
         let line;
 
-        reaction = stepZeryn(session, game, events, save, lang, choose);
+        reaction = stepZeryn(session, game, events, store.current, lang, choose);
         if (game.state !== previous_state && (game.state === 'dead' || previous_state === 'dead'))
             dialogue = createDialogue();
         if (game.state !== previous_state && dialogue.current?.key === 'tut.done')
@@ -131,11 +130,7 @@ export function createSpeech(root, audio, storage, save, lang, seed)
             dialogue = queueLine(dialogue, reaction.line);
         }
         session = reaction.session;
-        if (save !== reaction.save)
-        {
-            save = reaction.save;
-            writeSave(storage, save);
-        }
+        store.update(reaction.save);
     }
 
     session = createZeryn();

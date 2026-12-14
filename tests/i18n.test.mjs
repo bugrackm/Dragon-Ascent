@@ -29,7 +29,7 @@ test('both frozen dictionaries have the same nonempty keys and matching placehol
     assert.deepEqual(Object.keys(STRINGS.tr).sort(), keys);
     for (key of keys)
     {
-        assert.match(key, /^[a-z]+\.[a-z_]+(?:\.[a-z_]+)*(?:\.\d+)?$/);
+        assert.match(key, /^(?:stage\.[0-3]|upgrade\.magnet(?:Time|Radius)|[a-z]+\.[a-z_]+(?:\.[a-z_]+)*(?:\.\d+)?)$/);
         assert.ok(STRINGS.en[key].trim(), key);
         assert.ok(STRINGS.tr[key].trim(), key);
         assert.deepEqual(placeholders(STRINGS.tr[key]), placeholders(STRINGS.en[key]), key);

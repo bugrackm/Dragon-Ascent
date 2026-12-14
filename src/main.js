@@ -5,7 +5,7 @@ import { createInput } from './input.js';
 import { parseParams } from './params.js';
 import { createRenderer } from './render/index.js';
 import { applyStaticText } from './render/text.js';
-import { clearSave, loadSave } from './save.js';
+import { bankRun, clearSave, createSaveStore } from './save.js';
 import { advance } from './sim.js';
 import { canRetry } from './status.js';
 import { HUD } from './theme.js';
@@ -26,17 +26,18 @@ function browserStorage()
 for (const [name, color] of Object.entries(HUD))
   document.documentElement.style.setProperty('--' + name, color);
 
-const p = parseParams(window.location.search);
+const query = new URLSearchParams(window.location.search);
 const storage = browserStorage();
-if (p.resetSave)
+if (query.get('sifirla') === '1')
   clearSave(storage);
-const save = loadSave(storage);
-const lang = resolveLanguage(p.lang, save.settings.lang, navigator.languages || [navigator.language]);
+const store = createSaveStore(storage);
+const p = parseParams(query, store.current);
+const lang = resolveLanguage(p.lang, store.current.settings.lang, navigator.languages || [navigator.language]);
 document.documentElement.lang = lang;
 applyStaticText(document, lang);
 const stage = document.querySelector('#stage');
 const canvas = document.querySelector('#world');
-const audio = createAudioBridge(document.querySelector('#mute-sound'), { settings: save.settings });
+const audio = createAudioBridge(document.querySelector('#mute-sound'), { storage, store });
 const skip_button = document.querySelector('#skip-tutorial');
 const input = createInput(stage, document.querySelector('#item-slots'), skip_button);
 
@@ -45,11 +46,10 @@ function randomSeed() {
   return Array.from(words, (word) => word.toString(16).padStart(8, '0')).join('');
 }
 
-const mode = p.tutorial || !save.progress.tutorialDone ? 'tutorial' : 'normal';
+const mode = p.tutorial || !store.current.progress.tutorialDone ? 'tutorial' : 'normal';
 const normal_seed = p.seed ?? randomSeed();
 let game = createGame(normal_seed, p, p.rules.minViewHeight, mode);
-const speech = createSpeech(document, audio, storage, save, lang, normal_seed);
-const query = new URLSearchParams(window.location.search);
+const speech = createSpeech(document, audio, store, lang, normal_seed);
 let death_log = null;
 if (query.get('debug') === '1')
 {
@@ -102,6 +102,8 @@ function frame(now) {
       if (controls.start && p.seed === null && canRetry(game))
         controls.seed = randomSeed();
       const next = advance(game, frameDt, controls, p, death_log?.record);
+      if (game.state !== 'dead' && next.game.state === 'dead')
+        store.update(bankRun(store.current, next.game));
       ({ game, alpha } = next);
       events = next.events;
       if (next.steps) input.consumePresses();
