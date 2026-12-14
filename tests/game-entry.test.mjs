@@ -1,74 +1,6 @@
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-
-async function boot(t, search, storage)
-{
-    let entry;
-    let view;
-    let events;
-    let root;
-    let elements;
-    let hooks;
-    let skip;
-    let mute;
-
-    entry = new URL('../src/main.js', import.meta.url);
-    entry.search = search;
-    view = {};
-    events = new EventTarget();
-    elements = new Map();
-    root = Object.assign(new EventTarget(), {
-        documentElement: { style: { setProperty() {} } },
-        querySelectorAll: () => [],
-    });
-    skip = new EventTarget();
-    mute = Object.assign(new EventTarget(), { setAttribute() {} });
-    root.querySelector = (selector) =>
-    {
-        if (selector === '#skip-tutorial')
-            return (skip);
-        if (selector === '#mute-sound')
-            return (mute);
-        if (!elements.has(selector))
-        {
-            elements.set(selector, Object.assign(new EventTarget(), {
-                dataset: {}, style: {}, append() {}, focus() {}, setAttribute() {},
-                querySelector: (child) => root.querySelector(selector + ' ' + child), querySelectorAll: () => [],
-            }));
-        }
-        return (elements.get(selector));
-    };
-    globalThis.document = root;
-    globalThis.window = Object.assign(events, { location: { search }, localStorage: storage });
-    globalThis.requestAnimationFrame = (callback) =>
-    {
-        view.frame = callback;
-    };
-    globalThis.testRender = (game, alpha, dt, is_paused) =>
-    {
-        view.paused = is_paused;
-        view.game = game;
-    };
-    hooks = registerHooks({
-        resolve(specifier, context, next_resolve)
-        {
-            if (context.parentURL === entry.href && specifier === './render/index.js')
-                return ({ url: 'data:text/javascript,export const createRenderer = () => globalThis.testRender', shortCircuit: true });
-            return (next_resolve(specifier, context));
-        },
-    });
-    t.after(() =>
-    {
-        hooks.deregister();
-        delete globalThis.document;
-        delete globalThis.window;
-        delete globalThis.requestAnimationFrame;
-        delete globalThis.testRender;
-    });
-    await import(entry.href);
-    return ({ root, skip, mute, events, view });
-}
+import { boot, menuClick, mockIntro } from './game-entry-fixture.mjs';
 
 test('hiding a tutorial pauses it and Enter resumes without leaking Skip', async (t) =>
 {
@@ -155,23 +87,7 @@ test('a normal run banks once and shares the latest save with speech and mute', 
     assert.equal(saved.stats.runs, 2);
 });
 
-function menuClick(root, action, value)
-{
-    let menus;
-    let event;
-
-    menus = root.querySelector('#menus');
-    menus.closest = () =>
-    {
-        if (!action)
-            return (null);
-        return ({ dataset: { action, value } });
-    };
-    event = new Event('click');
-    menus.dispatchEvent(event);
-}
-
-test('menu controls save immediately, isolate steering, and resume or retry with a single input', async (t) =>
+test('menu controls save when changed, isolate steering, and resume or retry with a single input', async (t) =>
 {
     let ui;
     let storage;
@@ -193,7 +109,7 @@ test('menu controls save immediately, isolate steering, and resume or retry with
     menuClick(ui.root, 'sound');
     menus.id = 'sfx';
     menus.valueAsNumber = 31;
-    menus.dispatchEvent(new Event('input'));
+    menus.dispatchEvent(new Event('change'));
     saved = JSON.parse(storage.get('dragon-ascent.save'));
     assert.equal(ui.root.documentElement.lang, 'tr');
     assert.deepEqual(saved.settings, { lang: 'tr', sfx: 0.31, muted: true, music: 0.7 });
@@ -285,38 +201,13 @@ test('boss input handles relative drags, swipes and keys, and clears them on pau
     assert.equal(ui.view.game.player.dashReady, 145);
 });
 
-function mockIntro(t, ui)
+function introFrames(view, from, to)
 {
-    let canvas;
-    let loaded;
-    let drawn;
+    let now;
 
-    loaded = [];
-    drawn = [];
-    globalThis.Image = class
-    {
-        async decode()
-        {
-            loaded.push(this.src);
-        }
-    };
-    t.after(() =>
-    {
-        delete globalThis.Image;
-    });
-    ui.events.matchMedia = () => ({ matches: false });
-    canvas = ui.root.querySelector('#cutscene canvas');
-    canvas.getContext = () => ({
-        canvas, save() {}, restore() {}, clearRect() {}, beginPath() {}, arc() {}, fill() {},
-        scale() {}, translate() {}, fillRect() {},
-        createRadialGradient: () => ({ addColorStop() {} }),
-        drawImage(image)
-        {
-            drawn.push(image.src);
-        },
-    });
-    Object.assign(ui.root.querySelector('#world'), { width: 390, height: 844 });
-    return ({ loaded, drawn });
+    for (now = from + 50; now < to; now += 50)
+        view.frame(now);
+    view.frame(to);
 }
 
 test('first launch keeps welcome and gameplay waiting until the last frame, then saves', async (t) =>
@@ -331,8 +222,10 @@ test('first launch keeps welcome and gameplay waiting until the last frame, then
     storage = new Map();
     storage.getItem = storage.get.bind(storage);
     storage.setItem = storage.set.bind(storage);
-    ui = await boot(t, '?dil=en&seed=intro', storage);
-    ({ loaded, drawn } = mockIntro(t, ui));
+    ui = await boot(t, '?dil=en&seed=intro', storage, (fixture) =>
+    {
+        ({ loaded, drawn } = mockIntro(t, fixture));
+    });
     menus = ui.root.querySelector('#menus');
     caption = ui.root.querySelector('#caption .spoken');
     ui.view.frame(0);
@@ -341,20 +234,20 @@ test('first launch keeps welcome and gameplay waiting until the last frame, then
     assert.equal(menus.hidden, true);
     await new Promise(setImmediate);
     ui.view.frame(100);
-    ui.view.frame(2000);
+    introFrames(ui.view, 100, 2000);
     assert.match(caption.textContent, /Deep beneath/);
     assert.equal(ui.root.querySelector('#caption .remaining').textContent, '');
-    ui.view.frame(6400);
+    introFrames(ui.view, 2000, 6400);
     assert.deepEqual(drawn.slice(-2), loaded.slice(0, 2));
-    ui.view.frame(15100);
-    ui.view.frame(19300);
+    introFrames(ui.view, 6400, 15100);
+    introFrames(ui.view, 15100, 19300);
     assert.equal(caption.textContent, '...It\'');
-    ui.view.frame(28500);
+    introFrames(ui.view, 19300, 28500);
     assert.equal(ui.root.querySelector('#cutscene h2').style.opacity, 1);
     assert.match(ui.root.querySelector('#speech-text').textContent, /spark fallen/);
     assert.equal(ui.view.game, undefined);
     assert.equal(storage.has('dragon-ascent.save'), false);
-    ui.view.frame(30110);
+    introFrames(ui.view, 28500, 30110);
     assert.equal(menus.dataset.screen, 'play');
     assert.equal(ui.view.game.mode, 'tutorial');
     assert.equal(ui.view.game.state, 'ready');
@@ -388,10 +281,10 @@ test('replay loads on demand, accepts tap and keys, and can be skipped even duri
     ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Space' }));
     assert.match(caption.textContent, /Dünyanın/);
     ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Enter' }));
-    ui.view.frame(2500);
+    introFrames(ui.view, 1000, 2500);
     assert.match(caption.textContent, /Bir gece/);
     overlay.dispatchEvent(new Event('click'));
-    ui.view.frame(4000);
+    introFrames(ui.view, 2500, 4000);
     assert.match(caption.textContent, /Geriye/);
     ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape' }));
     assert.equal(overlay.hidden, true);

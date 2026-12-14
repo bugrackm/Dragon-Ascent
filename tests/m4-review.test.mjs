@@ -1,0 +1,301 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { boot, menuClick, mockIntro } from './game-entry-fixture.mjs';
+import { createMenus } from '../src/ui/menus.js';
+import { showShop } from '../src/ui/shop.js';
+import { loadSave } from '../src/save.js';
+
+const KEY = 'dragon-ascent.save';
+
+function returningStorage()
+{
+    let storage;
+
+    storage = new Map([[KEY, '{"version":1,"progress":{"introSeen":true,"tutorialDone":true}}']]);
+    storage.getItem = storage.get.bind(storage);
+    storage.setItem = storage.set.bind(storage);
+    storage.removeItem = storage.delete.bind(storage);
+    return (storage);
+}
+
+for (const type of ['visibilitychange', 'pagehide'])
+{
+    test(type + ' checkpoints the run and resume clears the snapshot before death', async (t) =>
+    {
+        let storage;
+        let ui;
+        let target;
+        let game;
+        let now;
+        let saved;
+
+        storage = returningStorage();
+        storage.set(KEY, '{"version":1,"dragon":{"stage":2},"progress":{"introSeen":true,"tutorialDone":true}}');
+        ui = await boot(t, '?seed=m-0&coin=1&kayma0=500&event=' + type, storage);
+        ui.view.frame(0);
+        menuClick(ui.root, 'climb');
+        ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowRight' }));
+        for (now = 16; now <= 5000 && !ui.view.game.coins && ui.view.game.state === 'running'; now += 16)
+            ui.view.frame(now);
+        game = ui.view.game;
+        assert.ok(game.coins > 0);
+        target = ui.events;
+        if (type === 'visibilitychange')
+        {
+            target = ui.root;
+            target.hidden = true;
+        }
+        target.dispatchEvent(new Event(type));
+        assert.equal(ui.root.querySelector('#menus').dataset.screen, 'pause');
+        saved = JSON.parse(storage.get(KEY));
+        assert.deepEqual(saved.progress.pendingRun, { coins: game.coins, floor: game.floor });
+        assert.equal(saved.stats.runs, 0);
+        ui.root.hidden = false;
+        ui.root.dispatchEvent(new Event('visibilitychange'));
+        menuClick(ui.root, 'resume');
+        assert.equal(JSON.parse(storage.get(KEY)).progress.pendingRun, undefined);
+        for (; now <= 10000 && ui.view.game.state === 'running'; now += 100)
+            ui.view.frame(now);
+        game = ui.view.game;
+        assert.equal(game.state, 'dead');
+        saved = JSON.parse(storage.get(KEY));
+        assert.equal(saved.stats.runs, 1);
+        assert.equal(saved.wallet.scales, game.coins);
+    });
+}
+
+test('a blur while unfocused pauses the run', async (t) =>
+{
+    let ui;
+    let menus;
+
+    ui = await boot(t, '?seed=blur', returningStorage());
+    ui.view.frame(0);
+    menuClick(ui.root, 'climb');
+    menus = ui.root.querySelector('#menus');
+    ui.events.dispatchEvent(new Event('blur'));
+    assert.equal(menus.dataset.screen, 'play');
+    ui.root.hasFocus = () => false;
+    ui.events.dispatchEvent(new Event('blur'));
+    assert.equal(menus.dataset.screen, 'pause');
+});
+
+test('reset URL is one-shot and retains other parameters, the hash and history state', async (t) =>
+{
+    let storage;
+    let state;
+    let replacement;
+
+    storage = returningStorage();
+    state = { entry: 5 };
+    await boot(t, '?seed=reset&sifirla=1&dil=en#anchor', storage, ({ events }) =>
+    {
+        events.history = {
+            state,
+            replaceState(value, title, url)
+            {
+                assert.equal(value, state);
+                replacement = new URL(url, events.location);
+            },
+        };
+    });
+    assert.equal(storage.has(KEY), false);
+    assert.ok(replacement);
+    assert.equal(replacement.href, 'https://example.test/index.html?seed=reset&dil=en#anchor');
+});
+
+test('intro fetches at boot and waits for the opening frame', async (t) =>
+{
+    let intro;
+    let ui;
+
+    ui = await boot(t, '?seed=preload&dil=en', null, (fixture) =>
+    {
+        intro = mockIntro(t, fixture);
+    });
+    assert.equal(intro.loaded.length, 5);
+    ui.view.frame(0);
+    assert.equal(intro.drawn.length, 0);
+    await new Promise(setImmediate);
+    ui.view.frame(16);
+    assert.equal(intro.drawn.length, 1);
+});
+
+test('intro keeps its opening scene after a long frame stall', async (t) =>
+{
+    let intro;
+    let ui;
+
+    ui = await boot(t, '?seed=stall&dil=en', null, (fixture) =>
+    {
+        intro = mockIntro(t, fixture);
+    });
+    ui.view.frame(0);
+    await new Promise(setImmediate);
+    ui.view.frame(16);
+    ui.view.frame(10000);
+    assert.equal(intro.drawn.at(-1), intro.loaded[0]);
+});
+
+test('result labels advertise the available purchase in both languages', async (t) =>
+{
+    let ui;
+    let render;
+    let save;
+    let game;
+    let button;
+    let lang;
+
+    ui = await boot(t, '?seed=result', returningStorage());
+    render = createMenus(ui.root, () => {});
+    save = loadSave();
+    game = { state: 'dead', mode: 'normal', coins: 0, floor: 3, params: { rules: { step: 1 / 120 } } };
+    button = ui.root.querySelector('#over [data-action="dragon"]');
+    save.wallet.scales = 14;
+    for (lang of ['en', 'tr'])
+    {
+        render({ screen: 'over', lang, save, game });
+        assert.equal(button.hidden, false);
+        if (lang === 'en')
+            assert.equal(button.textContent, 'You can buy an upgrade!');
+        else
+            assert.equal(button.textContent, 'Yükseltme alabilirsin!');
+    }
+    render({ screen: 'over', lang: 'en', save: { ...save, wallet: { scales: 100 } }, game });
+    assert.equal(button.textContent, 'You can evolve!');
+    render({ screen: 'over', lang: 'en', save: { ...save, wallet: { scales: 0 } }, game });
+    assert.equal(button.hidden, true);
+});
+
+test('settings uses a named switch and keeps the HUD mute state inverse', async (t) =>
+{
+    let ui;
+    let sound;
+    let html;
+
+    ui = await boot(t, '?seed=switch&dil=en', returningStorage());
+    ui.view.frame(0);
+    ui.mute.dispatchEvent(new Event('click'));
+    menuClick(ui.root, 'settings');
+    sound = ui.root.querySelector('[data-action="sound"]');
+    assert.equal(sound['aria-checked'], 'false');
+    assert.equal(sound['aria-pressed'], undefined);
+    assert.equal(ui.mute['aria-pressed'], 'true');
+    menuClick(ui.root, 'sound');
+    assert.equal(sound['aria-checked'], 'true');
+    assert.equal(ui.mute['aria-pressed'], 'false');
+    html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    assert.match(html, /<button [^>]*data-action="sound"[^>]*role="switch"[^>]*data-i18n-label="settings.sound"/);
+});
+
+test('final evolution moves focus from the hidden button to the Dragon panel', async (t) =>
+{
+    let ui;
+    let save;
+    let evolve;
+
+    ui = await boot(t, '?seed=focus', returningStorage());
+    save = loadSave();
+    save.dragon.stage = 3;
+    ui.root.querySelector('#abilities').children = Array(3).fill(ui.root.querySelector('#test-ability'));
+    ui.root.querySelector('#upgrades').children = Array(2).fill(ui.root.querySelector('#test-upgrade'));
+    evolve = ui.root.querySelector('[data-action="evolve"]');
+    evolve.focus();
+    showShop(ui.root, save, 'en', false);
+    assert.equal(evolve.hidden, true);
+    assert.equal(ui.root.activeElement, ui.root.querySelector('#dragon'));
+});
+
+test('slider input previews value and saves only on change', async (t) =>
+{
+    let ui;
+    let storage;
+    let menus;
+
+    storage = returningStorage();
+    ui = await boot(t, '?seed=slider', storage);
+    ui.view.frame(0);
+    menuClick(ui.root, 'settings');
+    menus = ui.root.querySelector('#menus');
+    menus.id = 'sfx';
+    menus.valueAsNumber = 26;
+    menus.dispatchEvent(new Event('input'));
+    assert.equal(JSON.parse(storage.get(KEY)).settings, undefined);
+    assert.equal(ui.root.querySelector('#sfx-value').textContent, '26%');
+    menus.valueAsNumber = 31;
+    menus.dispatchEvent(new Event('change'));
+    assert.equal(JSON.parse(storage.get(KEY)).settings.sfx, 0.31);
+});
+
+test('pause settings keeps the score audible and previews effects once on release', async (t) =>
+{
+    let ui;
+    let menus;
+    let audio;
+    let gesture;
+
+    audio = { volumes: {}, effects: [] };
+    ui = await boot(t, '?seed=audio-preview', returningStorage(), ({ events }) =>
+    {
+        events.testAudio = {
+            engine: {
+                context: {}, musicGraph: {}, unlock: async () => true, mute() {},
+                setVolumes(values) { Object.assign(audio.volumes, values); },
+                play(name) { audio.effects.push(name); },
+            },
+            player: {
+                resume() { audio.playing = true; },
+                pause() { audio.playing = false; },
+                update() {},
+            },
+        };
+    });
+    ui.view.frame(0);
+    gesture = new Event('pointerdown');
+    Object.defineProperty(gesture, 'isTrusted', { value: true });
+    ui.root.dispatchEvent(gesture);
+    await Promise.resolve();
+    menuClick(ui.root, 'climb');
+    menuClick(ui.root, 'pause');
+    assert.equal(audio.playing, false);
+    menuClick(ui.root, 'settings');
+    assert.equal(audio.playing, true);
+    menus = ui.root.querySelector('#menus');
+    menus.id = 'music';
+    menus.valueAsNumber = 35;
+    menus.dispatchEvent(new Event('input'));
+    assert.equal(audio.volumes.music, 0.35);
+    ui.view.frame(16);
+    assert.equal(audio.playing, true);
+    menus.id = 'sfx';
+    menus.valueAsNumber = 46;
+    menus.dispatchEvent(new Event('input'));
+    assert.equal(audio.volumes.sfx, 0.46);
+    assert.equal(audio.effects.includes('ui_tap'), false);
+    menus.dispatchEvent(new Event('change'));
+    assert.equal(audio.effects.at(-1), 'ui_tap');
+    menuClick(ui.root, 'back');
+    assert.equal(audio.playing, false);
+});
+
+test('main menu groups four icon buttons between full-width Climb and Wardens', () =>
+{
+    let html;
+    let css;
+    let panel;
+    let actions;
+    let match;
+
+    html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    css = readFileSync(new URL('../menus.css', import.meta.url), 'utf8');
+    panel = html.match(/id="main"[\s\S]*?<\/section>/)[0];
+    assert.match(panel, /data-action="climb"[^>]*><\/button>\s*<div class="menu-grid">([\s\S]*?)<\/div>\s*<button id="wardens"/);
+    actions = [];
+    for (match of panel.matchAll(/data-action="([^"]+)"/g))
+        actions.push(match[1]);
+    assert.deepEqual(actions, ['climb', 'dragon', 'settings', 'tutorial', 'intro', 'wardens']);
+    assert.equal([...panel.matchAll(/<svg /g)].length, 4);
+    assert.match(css, /\.menu-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+    assert.match(css, /\.menu-grid button\s*\{[^}]*min-height:\s*44px/);
+});

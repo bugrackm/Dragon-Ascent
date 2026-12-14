@@ -1,8 +1,9 @@
 import { afterStep, createFlow, transition } from './app-flow.js';
 import { resolveLanguage } from './i18n.js';
 import { createRenderer } from './render/index.js';
-import { clearSave, createSaveStore } from './save.js';
+import { createSaveStore } from './save.js';
 import { advance, resize } from './sim.js';
+import { bindPageLifecycle, pageQuery } from './ui/page.js';
 import { browserStorage, createStage } from './ui/stage.js';
 
 function randomSeed()
@@ -16,10 +17,8 @@ function randomSeed()
   return (seed);
 }
 
-const query = new URLSearchParams(window.location.search);
 const storage = browserStorage();
-if (query.get('sifirla') === '1')
-  clearSave(storage);
+const query = pageQuery(storage);
 const store = createSaveStore(storage);
 const lang = resolveLanguage(query.get('dil'), store.current.settings.lang, navigator.languages || [navigator.language]);
 let flow = createFlow(query, store.current, lang, query.get('seed') ?? randomSeed());
@@ -70,7 +69,7 @@ function dispatch(action, value)
       death_log?.record(flow.game);
   }
   store.update(flow.save);
-  if (previous.save.settings !== flow.save.settings)
+  if (previous.save.settings !== flow.save.settings || previous.screen === 'settings' && flow.screen !== 'settings')
     audio.applySettings();
   if (previous.lang !== flow.lang)
     speech.language(flow.lang);
@@ -126,14 +125,13 @@ if (query.get('debug') === '1')
 }
 window.addEventListener('resize', resizeStage);
 window.visualViewport?.addEventListener('resize', resizeStage);
-document.addEventListener('visibilitychange', () =>
+bindPageLifecycle(() => flow, () =>
+{
+  audio.pause();
+  input.clear();
+  dispatch('hidden');
+}, () =>
 {
   last_time = null;
-  if (document.hidden)
-  {
-    audio.pause();
-    input.clear();
-    dispatch('hidden');
-  }
 });
 requestAnimationFrame(frame);
