@@ -1,10 +1,10 @@
 import { createFight } from './boss/fight.js';
 import { wardenById, wardenCard } from './boss/wardens.js';
-import { buyUpgrade, canEvolve, evolve } from './evolution.js';
+import { buyUpgrade, evolve, resultShopLabel } from './evolution.js';
 import { createGame, stepGame } from './game.js';
 import { LANGUAGES } from './i18n.js';
 import { clamp, parseParams } from './params.js';
-import { bankRun, bankVictory, resetProgress } from './save.js';
+import { bankRun, bankVictory, checkpointRun, clearPendingRun, resetProgress } from './save.js';
 import { canRetry } from './status.js';
 
 const features = Object.freeze({ intro: true, boss: true });
@@ -85,7 +85,7 @@ export function afterStep(flow, game)
         return (fightResult(flow, game));
     if (flow.game.state !== 'dead' && game.state === 'dead')
     {
-        save = bankRun(flow.save, game);
+        save = bankRun(clearPendingRun(flow.save), game);
         new_best = save.stats.bestFloor > flow.save.stats.bestFloor;
         return ({ ...flow, game, save, newBest: new_best, screen: 'over' });
     }
@@ -118,7 +118,11 @@ function changeSetting(flow, action, value)
         settings.lang = value;
     }
     else if ((action === 'music' || action === 'sfx') && Number.isFinite(value))
+    {
         settings[action] = clamp(value, 0, 100) / 100;
+        if (settings[action] === flow.save.settings[action])
+            return (flow);
+    }
     else if (action === 'sound')
         settings.muted = !settings.muted;
     else
@@ -149,6 +153,15 @@ export function transition(flow, action, value)
     let card;
 
     ({ screen, game, save } = flow);
+    if (action === 'hidden' && game.state === 'running')
+    {
+        save = checkpointRun(save, game);
+        if (screen === 'play')
+            return ({ ...flow, save, screen: 'pause' });
+        if (save !== flow.save)
+            return ({ ...flow, save });
+        return (flow);
+    }
     if (screen === 'main' && action === 'wardens' && features.boss && save.progress.bossUnlocked)
         return ({ ...flow, screen: 'selection' });
     if (screen === 'selection' && (action === 'back' || action === 'escape'))
@@ -185,7 +198,7 @@ export function transition(flow, action, value)
     }
     if (screen === 'play')
     {
-        if (game.state === 'running' && (action === 'pause' || action === 'hidden' || action === 'escape'))
+        if (game.state === 'running' && (action === 'pause' || action === 'escape'))
             return ({ ...flow, screen: 'pause' });
         if (game.state === 'ready' && action === 'start')
             return (start(flow, action));
@@ -193,18 +206,18 @@ export function transition(flow, action, value)
     if (screen === 'main' && (action === 'climb' || action === 'tutorial'))
         return (start(flow, action));
     if (screen === 'pause' && (action === 'escape' || action === 'resume'))
-        return ({ ...flow, screen: 'play' });
+        return ({ ...flow, save: clearPendingRun(save), screen: 'play' });
     if (screen === 'over' && (action === 'again' || action === 'tap') && canRetry(game))
         return (start(flow, action, value));
     if ((screen === 'pause' || screen === 'over') && action === 'menu')
     {
         if (screen === 'pause')
-            save = bankRun(save, { ...game, state: 'dead' });
+            save = bankRun(clearPendingRun(save), { ...game, state: 'dead' });
         return (mainMenu({ ...flow, save }, value));
     }
     if (action === 'settings' && (screen === 'main' || screen === 'pause'))
         return ({ ...flow, screen: action, from: screen });
-    if (action === 'dragon' && (screen === 'main' || (screen === 'over' && canEvolve(save))))
+    if (action === 'dragon' && (screen === 'main' || (screen === 'over' && resultShopLabel(save))))
         return ({ ...flow, screen: action, from: screen });
     if (screen === 'confirm')
     {

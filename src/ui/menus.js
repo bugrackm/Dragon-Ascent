@@ -1,6 +1,6 @@
 import { showFightResult, showWardens } from './wardens.js';
 import { menuOptions } from '../app-flow.js';
-import { canEvolve } from '../evolution.js';
+import { resultShopLabel } from '../evolution.js';
 import { translate } from '../i18n.js';
 import { applyStaticText } from '../render/text.js';
 import { canRetry, deathCause } from '../status.js';
@@ -26,6 +26,8 @@ function showResult(root, flow)
     let game;
     let lang;
     let save;
+    let button;
+    let label;
 
     ({ game, lang, save } = flow);
     root.querySelector('#record').hidden = !flow.newBest;
@@ -34,7 +36,16 @@ function showResult(root, flow)
     root.querySelector('#reward').hidden = !!game.tutorial;
     root.querySelector('#earned').textContent = translate(lang, 'over.earned', { n: game.coins });
     root.querySelector('#total').textContent = translate(lang, 'over.total', { n: save.wallet.scales });
-    root.querySelector('#over [data-action="dragon"]').hidden = !canEvolve(save);
+    button = root.querySelector('#over [data-action="dragon"]');
+    label = resultShopLabel(save);
+    button.hidden = !label;
+    if (label)
+        button.textContent = translate(lang, label);
+}
+
+function showVolume(root, key, volume)
+{
+    root.querySelector('#' + key + '-value').textContent = volume + '%';
 }
 
 function showSettings(root, settings, lang)
@@ -49,10 +60,10 @@ function showSettings(root, settings, lang)
     {
         volume = Math.round(settings[key] * 100);
         root.querySelector('#' + key).value = volume;
-        root.querySelector('#' + key + '-value').textContent = volume + '%';
+        showVolume(root, key, volume);
     }
     button = root.querySelector('[data-action="sound"]');
-    button.setAttribute('aria-pressed', String(!settings.muted));
+    button.setAttribute('aria-checked', String(!settings.muted));
     button.textContent = translate(lang, settings.muted ? 'settings.off' : 'settings.on');
 }
 
@@ -85,9 +96,32 @@ function bindButtons(menus, pause, dispatch)
         else if (button?.dataset.action)
             dispatch(button.dataset.action, button.dataset.value);
     });
+}
+
+function bindSliders(root, menus, dispatch, audio)
+{
     menus.addEventListener('input', (event) =>
     {
-        dispatch(event.target.id, event.target.valueAsNumber);
+        let id;
+        let volume;
+
+        ({ id, valueAsNumber: volume } = event.target);
+        if (menus.dataset.screen !== 'settings' || (id !== 'music' && id !== 'sfx'))
+            return;
+        audio.previewVolume(id, volume / 100);
+        showVolume(root, id, volume);
+    });
+    menus.addEventListener('change', (event) =>
+    {
+        let id;
+        let volume;
+
+        ({ id, valueAsNumber: volume } = event.target);
+        if (menus.dataset.screen !== 'settings' || (id !== 'music' && id !== 'sfx'))
+            return;
+        dispatch(id, volume);
+        if (id === 'sfx')
+            audio.play('ui_tap');
     });
 }
 
@@ -121,7 +155,7 @@ function menuKey(event, screen, dispatch)
         dispatch(action);
 }
 
-export function createMenus(root, dispatch)
+export function createMenus(root, dispatch, audio)
 {
     let menus;
     let pause;
@@ -140,6 +174,7 @@ export function createMenus(root, dispatch)
     skip = root.querySelector('#skip-tutorial');
     again = root.querySelector('#over [data-action="again"]');
     bindButtons(menus, pause, dispatch);
+    bindSliders(root, menus, dispatch, audio);
     window.addEventListener('keydown', (event) =>
     {
         menuKey(event, screen, dispatch);

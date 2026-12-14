@@ -86,6 +86,7 @@ test('pause, hide and Escape freeze the run, settings go back to pause, resume k
     let action;
     let resumed;
     let settings;
+    let hidden;
 
     run = transition(returning(), 'climb');
     for (action of ['pause', 'hidden', 'escape'])
@@ -93,7 +94,10 @@ test('pause, hide and Escape freeze the run, settings go back to pause, resume k
         paused = transition(run, action);
         assert.equal(paused.screen, 'pause');
         assert.equal(transition(paused, 'tap'), paused);
-        assert.equal(transition(paused, 'hidden'), paused);
+        hidden = transition(paused, 'hidden');
+        assert.equal(hidden.screen, 'pause');
+        assert.equal(hidden.game, run.game);
+        assert.equal(transition(hidden, 'hidden'), hidden);
         settings = transition(paused, 'settings');
         assert.equal(settings.screen, 'settings');
         assert.equal(transition(settings, 'back').screen, 'pause');
@@ -302,4 +306,40 @@ test('settings persist the resolved language and clamp both sliders, reset requi
     assert.equal(flow.screen, 'intro');
     assert.equal(flow.game.mode, 'tutorial');
     assert.deepEqual(flow.save, { ...loadSave(), settings: restored.settings });
+});
+
+test('the result opens Dragon when only an upgrade is affordable', () =>
+{
+    let flow;
+
+    flow = die(upgradeCost('magnetTime', 0), 0);
+    assert.equal(transition(flow, 'dragon').screen, 'dragon');
+});
+
+test('a pending snapshot of the current run is replaced by its final death totals', () =>
+{
+    let flow;
+
+    flow = transition(returning(), 'climb');
+    flow.save.progress.pendingRun = { coins: 3, floor: 17 };
+    flow = afterStep(flow, { ...flow.game, state: 'dead', coins: 6, floor: 24 });
+    assert.equal(flow.save.wallet.scales, 6);
+    assert.deepEqual(flow.save.stats, { bestFloor: 24, runs: 1, scalesEarned: 6 });
+    assert.equal(flow.save.progress.pendingRun, undefined);
+});
+
+test('leaving a backgrounded run banks it once and clears the checkpoint', () =>
+{
+    let flow;
+
+    flow = transition(returning(), 'climb');
+    flow.game = { ...flow.game, coins: 9, floor: 24 };
+    flow = transition(flow, 'hidden');
+    assert.deepEqual(flow.save.progress.pendingRun, { coins: 9, floor: 24 });
+    assert.equal(transition(flow, 'hidden'), flow);
+    flow = transition(flow, 'menu', 'next');
+    assert.equal(flow.screen, 'main');
+    assert.equal(flow.save.wallet.scales, 9);
+    assert.deepEqual(flow.save.stats, { bestFloor: 24, runs: 1, scalesEarned: 9 });
+    assert.equal(flow.save.progress.pendingRun, undefined);
 });

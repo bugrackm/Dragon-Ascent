@@ -93,6 +93,8 @@ function restore(save, data)
         save.progress.bossUnlocked = true;
     save.progress.seenItems = seenIds(progress?.seenItems);
     save.progress.seenZones = seenIds(progress?.seenZones);
+    if (Number.isFinite(progress?.pendingRun?.coins) && Number.isFinite(progress.pendingRun.floor))
+        save.progress.pendingRun = { coins: count(progress.pendingRun.coins), floor: count(progress.pendingRun.floor) };
 }
 
 function migrateMute(storage, save, settings)
@@ -148,6 +150,11 @@ export function loadSave(storage)
         migrateMute(storage, save, data?.settings);
     }
     catch {}
+    if (save.progress.pendingRun)
+    {
+        save = settlePendingRun(save);
+        writeSave(storage, save);
+    }
     return (save);
 }
 
@@ -184,14 +191,55 @@ export function createSaveStore(storage)
     });
 }
 
+export function checkpointRun(save, game)
+{
+    let pending;
+    let coins;
+    let floor;
+
+    if (game.mode !== 'normal' || game.state !== 'running')
+        return (save);
+    pending = save.progress.pendingRun;
+    ({ coins, floor } = game);
+    if (pending?.coins === coins && pending.floor === floor)
+        return (save);
+    return ({ ...save, progress: { ...save.progress, pendingRun: { coins, floor } } });
+}
+
+export function clearPendingRun(save)
+{
+    let progress;
+
+    if (!save.progress.pendingRun)
+        return (save);
+    progress = { ...save.progress };
+    delete progress.pendingRun;
+    return ({ ...save, progress });
+}
+
+function settlePendingRun(save)
+{
+    let pending;
+
+    pending = save.progress.pendingRun;
+    if (!pending)
+        return (save);
+    return (addRun(clearPendingRun(save), pending));
+}
+
 export function bankRun(save, game)
+{
+    if (game.mode !== 'normal' || game.state !== 'dead')
+        return (save);
+    return (addRun(settlePendingRun(save), game));
+}
+
+function addRun(save, game)
 {
     let stats;
     let scales;
     let progress;
 
-    if (game.mode !== 'normal' || game.state !== 'dead')
-        return (save);
     progress = save.progress;
     if (game.floor >= 200 && !progress.bossUnlocked)
         progress = { ...progress, bossUnlocked: true };

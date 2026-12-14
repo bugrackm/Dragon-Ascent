@@ -66,6 +66,7 @@ export function showShop(root, save, lang, evolved)
     let portrait;
     let model;
     let evolve;
+    let had_focus;
     let max;
     let i;
     let element;
@@ -90,7 +91,10 @@ export function showShop(root, save, lang, evolved)
         showAbility(element, model.bars[i], lang);
     }
     evolve = root.querySelector('[data-action="evolve"]');
+    had_focus = root.activeElement === evolve;
     evolve.hidden = max;
+    if (max && had_focus)
+        root.querySelector('#dragon').focus({ preventScroll: true });
     evolve.disabled = model.disabled;
     root.querySelector('#cost').textContent = model.price;
     root.querySelector('#poor').hidden = max || !model.disabled;

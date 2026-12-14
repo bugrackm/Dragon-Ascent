@@ -147,6 +147,26 @@
     fill: none;
 }
 
+.menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(5px, 1.2vh, 10px);
+}
+
+.menu-grid button {
+    min-height: 44px;
+    padding: 5px 6px;
+    gap: 5px;
+    font-size: 16px;
+}
+
+.menu-grid button svg {
+    position: static;
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
 .panel .primary, .choices [aria-pressed="true"] {
     border-color: #ffe69a;
     background: linear-gradient(#ffe49b, #edb949 58%, #cb8829);
@@ -174,7 +194,7 @@
 
 .primary::after { right: 19px; left: auto; }
 .panel .danger { background: linear-gradient(#973a30, #641f1b); }
-.panel .highlight, [data-action="sound"][aria-pressed="true"] {
+.panel .highlight, [data-action="sound"][aria-checked="true"] {
     color: var(--gold);
     border-color: var(--gold);
     background: linear-gradient(#306053, #143536);
@@ -371,65 +391,3 @@
 #boss-hp::-webkit-progress-bar { background: var(--ink); }
 #boss-hp::-webkit-progress-value { background: linear-gradient(#ffbd56, #f34b28); }
 #boss-hp::-moz-progress-bar { background: linear-gradient(#ffbd56, #f34b28); }
-
-#cutscene {
-    position: absolute;
-    inset: 0;
-    outline: none;
-    background: black;
-    container-type: inline-size;
-    text-align: center;
-    cursor: pointer;
-}
-
-#cutscene canvas, #cutscene::after {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-}
-
-#cutscene::after {
-    content: "";
-    background: linear-gradient(transparent 61%, #06091799 80%, #030612ed);
-    pointer-events: none;
-}
-
-#skip-intro {
-    position: absolute;
-    z-index: 1;
-    bottom: max(8px, env(safe-area-inset-bottom));
-    right: max(10px, env(safe-area-inset-right));
-    min-width: 64px;
-}
-
-#cutscene h2 {
-    position: absolute;
-    width: 100%;
-    top: max(9%, env(safe-area-inset-top));
-    margin: 0;
-    font-size: 11cqw;
-    font-weight: 400;
-    letter-spacing: -0.03em;
-    opacity: 0;
-}
-
-#caption {
-    position: absolute;
-    z-index: 1;
-    bottom: max(10%, calc(60px + env(safe-area-inset-bottom)));
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(88%, 460px);
-    color: #fff2d5;
-    font-size: clamp(14px, 5cqw, 25px);
-    line-height: 1.45;
-    text-wrap: balance;
-    text-shadow: 0 2px 4px #02040a;
-}
-
-#caption.zeryn {
-    width: min(90%, 400px);
-    font-size: clamp(13px, 4.2cqw, 18px);
-    text-shadow: none;
-}
