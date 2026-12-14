@@ -1,6 +1,8 @@
 import { LANGUAGES } from './i18n.js';
 
 const SAVE_KEY = 'dragon-ascent.save';
+const BACKUP_KEY = SAVE_KEY + '.bak';
+const read_only_storage = new WeakSet();
 
 function defaults()
 {
@@ -42,6 +44,8 @@ export function loadSave(storage)
         if (raw == null)
             return (save);
         data = JSON.parse(raw);
+        if (typeof data?.version === 'number' && data.version > save.version)
+            read_only_storage.add(storage);
         if (data?.version === save.version)
         {
             progress = data.progress;
@@ -59,7 +63,8 @@ export function loadSave(storage)
     {
         try
         {
-            storage.setItem(SAVE_KEY + '.bak', raw);
+            if (storage.getItem(BACKUP_KEY) == null)
+                storage.setItem(BACKUP_KEY, raw);
         }
         catch {}
     }
@@ -68,6 +73,8 @@ export function loadSave(storage)
 
 export function writeSave(storage, save)
 {
+    if (read_only_storage.has(storage))
+        return;
     try
     {
         storage?.setItem(SAVE_KEY, JSON.stringify(save));

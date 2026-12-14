@@ -56,18 +56,37 @@ test('each missing or malformed field falls back independently', () =>
     assert.equal(storage.getItem(KEY + '.bak'), undefined);
 });
 
-test('broken JSON and unsupported versions preserve the exact raw value', () =>
+test('the first bad save is backed up verbatim and later bad loads keep that copy', () =>
 {
     let storage;
     let raw;
 
-    storage = fakeStorage();
-    for (raw of ['{oops', '', 'null', '{}', '  {"version":2} '])
+    for (raw of ['{oops', '', 'null', '{}', '  {"version":0} '])
     {
+        storage = fakeStorage();
         storage.setItem(KEY, raw);
         assert.deepEqual(loadSave(storage), EMPTY);
         assert.equal(storage.getItem(KEY + '.bak'), raw);
+        storage.setItem(KEY, '{other bad save');
+        assert.deepEqual(loadSave(storage), EMPTY);
+        assert.equal(storage.getItem(KEY + '.bak'), raw);
     }
+});
+
+test('a newer save loads defaults and ignores writes for the session', () =>
+{
+    let storage;
+    let raw;
+    let save;
+
+    storage = fakeStorage();
+    raw = '  {"version":2,"settings":{"lang":"tr"},"future":"keep me"} ';
+    storage.setItem(KEY, raw);
+    save = loadSave(storage);
+    assert.deepEqual(save, EMPTY);
+    writeSave(storage, markItemSeen(save, 'fire'));
+    writeSave(storage, { ...save, progress: { ...save.progress, tutorialDone: true } });
+    assert.equal(storage.getItem(KEY), raw);
 });
 
 test('blocked reads, writes and backup failures are safe', () =>
