@@ -12,8 +12,9 @@ const LOOK_AHEAD = 0.25;
 export function createMusicPlayer(context, graph)
 {
     let mixer, get_buffer, gate, voices, origin, position, paused, next, parts;
-    let when, elapsed, previous, queued, fill_bar, request, peak;
+    let when, elapsed, previous, queued, fill_bar, request, peak, seconds;
 
+    seconds = BEAT_SECONDS;
     mixer = createMixer(context, graph);
     get_buffer = createBufferBank(context, randomSource(1234));
     gate = createDangerGate();
@@ -44,7 +45,7 @@ export function createMusicPlayer(context, graph)
         if (count >= VOICE_LIMIT || (layer === 'pad' && pads >= 4))
             return;
         voice = startVoice(context, mixer.inputs[layer], get_buffer, parts.zone,
-            when, layer, instrument, midi, beats - elapsed, velocity, pan);
+            when, layer, instrument, midi, (beats - elapsed) * seconds, velocity, pan);
         voices.push(voice);
         peak = Math.max(peak, count + 1);
     }
@@ -74,7 +75,7 @@ export function createMusicPlayer(context, graph)
         if (paused)
             return;
         now = context.currentTime;
-        position = Math.max(0, (now - origin) / BEAT_SECONDS);
+        position = Math.max(0, (now - origin) / seconds);
         paused = true;
         prune(now, -Infinity);
         mixer.pause(now);
@@ -84,8 +85,10 @@ export function createMusicPlayer(context, graph)
     {
         if (!paused)
             return;
-        origin = at - position * BEAT_SECONDS;
+        origin = at - position * seconds;
         next = Math.floor(position / BAR_BEATS) * BAR_BEATS;
+        if (position >= parts?.endAt)
+            next = parts.endAt;
         paused = false;
         queued = null;
     }
@@ -106,17 +109,11 @@ export function createMusicPlayer(context, graph)
             queued = next;
     }
 
-    function update(state, until_beat)
+    function towerRequest(state, now, beat, bar)
     {
-        let now, beat, danger, changed, limit, bar;
+        let danger, changed;
 
-        if (paused)
-            return;
-        now = context.currentTime;
-        beat = Math.max(0, (now - origin) / BEAT_SECONDS);
-        bar = Math.floor(beat / BAR_BEATS) * BAR_BEATS;
-        mixer.setDead(state.state === 'dead', now);
-        danger = gate(inRun(state) ? state.danger ?? 0 : null, beat * BEAT_SECONDS);
+        danger = gate(inRun(state) ? state.danger ?? 0 : null, beat * seconds);
         changed = request.zone !== state.zone || request.lap !== state.lap || request.mode !== state.mode
             || request.state !== state.state || request.danger !== danger || state.fill;
         request.zone = state.zone;
@@ -133,23 +130,101 @@ export function createMusicPlayer(context, graph)
         {
             next = queued;
             parts = previous;
-            prune(now, origin + next * BEAT_SECONDS);
+            prune(now, origin + next * seconds);
             queued = null;
         }
+    }
+
+    function switchScore(state, now)
+    {
+        let boss;
+        let restart;
+
+        boss = state.mode === 'boss';
+        restart = boss !== (request.mode === 'boss');
+        if (boss && (state.warden !== request.warden || state.audition !== request.audition
+            || (parts?.result && state.state === 'running')))
+            restart = true;
+        if (!restart)
+            return;
+        prune(now, -Infinity);
+        origin = Math.max(origin, now);
+        position = 0;
+        next = 0;
+        queued = null;
+        fill_bar = -1;
+        gate = createDangerGate();
+        request = { mode: state.mode, warden: state.warden, audition: state.audition };
+        parts = arrangement(state);
+        seconds = 60 / parts.bpm;
+        if (boss)
+            mixer.change(parts, origin);
+        else
+            parts = null;
+    }
+
+    function bossRequest(state, beat, bar, now)
+    {
+        let boundary;
+
+        if (parts.result || parts.audition)
+            return;
+        if (state.state === 'victory' || state.state === 'defeat')
+        {
+            boundary = Math.floor(beat) + 1;
+            parts.result = state.state;
+            parts.endAt = boundary;
+        }
+        else if (state.phase === 2 && parts.fillAt === Infinity)
+        {
+            boundary = bar + BAR_BEATS;
+            parts.fillAt = boundary;
+        }
+        else
+            return;
+        if (next > boundary)
+        {
+            next = boundary;
+            prune(now, origin + next * seconds);
+        }
+    }
+
+    function update(state, until_beat)
+    {
+        let now, beat, limit, bar, boss;
+
+        if (paused)
+            return;
+        now = context.currentTime;
+        switchScore(state, now);
+        beat = Math.max(0, (now - origin) / seconds);
+        bar = Math.floor(beat / BAR_BEATS) * BAR_BEATS;
+        mixer.setDead(state.state === 'dead', now);
+        boss = state.mode === 'boss';
+        if (boss)
+        {
+            bossRequest(state, beat, bar, now);
+            if (beat >= parts.endAt)
+                bar = parts.endAt;
+        }
+        else
+            towerRequest(state, now, beat, bar);
         if (next < bar)
             next = bar;
-        limit = until_beat ?? beat + LOOK_AHEAD / BEAT_SECONDS;
+        limit = until_beat ?? beat + LOOK_AHEAD / seconds;
         while (next < limit)
         {
-            when = Math.max(now, origin + next * BEAT_SECONDS);
+            when = Math.max(now, origin + next * seconds);
             elapsed = Math.max(0, beat - next);
             if (elapsed < 0.04)
                 elapsed = 0;
             prune(when - LOOK_AHEAD);
-            if (next % BAR_BEATS === 0)
+            if (boss && next === parts.endAt)
+                prune(when, -Infinity);
+            if (!boss && next % BAR_BEATS === 0)
                 beginBar(now);
             playStep(next, parts, emit);
-            next += 0.5;
+            next += parts.step;
         }
     }
 
@@ -158,6 +233,8 @@ export function createMusicPlayer(context, graph)
         pause();
         mixer.setDead(false, context.currentTime);
         parts = null;
+        request = {};
+        seconds = BEAT_SECONDS;
         position = 0;
         gate = createDangerGate();
         fill_bar = -1;
@@ -169,7 +246,7 @@ export function createMusicPlayer(context, graph)
         {
             if (paused)
                 return (position);
-            return (Math.max(0, (context.currentTime - origin) / BEAT_SECONDS));
+            return (Math.max(0, (context.currentTime - origin) / seconds));
         },
         get peakVoices()
         {

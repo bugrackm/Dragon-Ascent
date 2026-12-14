@@ -32,15 +32,22 @@ export const PATCHES = {
     piano: { ...fm(1, 1.45, 0.13, 0.34, 0.135), second: 'sine', detune: 4, blend: 0.35 },
     kick: { sweep: [120, 45], attack: 0.004, duration: 0.29, gain: 0.235 },
     hat: { noise: 'highpass', cutoff: 7100, attack: 0.002, duration: 0.082, gain: 0.067 },
+    openHat: { noise: 'highpass', cutoff: 6200, attack: 0.002, duration: 0.34, gain: 0.076 },
     clap: { noise: 'bandpass', cutoff: 1550, attack: 0.002, duration: 0.145, gain: 0.19 },
     tom: { sweep: [180, 90], attack: 0.006, duration: 0.28, gain: 0.19 },
 };
 
+const SWELL = { ...PATCHES.strings, attack: 1.55, release: 1.25, bounded: true };
+const DRONE = { ...PATCHES.bass, attack: 0.12, release: 3.2, bounded: true };
 const DARK = { ...PATCHES.pad, cutoff: 1200 };
 const AIR = { ...PATCHES.pad, wave: 'sine', second: 'triangle', blend: 0.18 };
 
 export function patchFor(instrument, zone)
 {
+    if (instrument === 'swell')
+        return (SWELL);
+    if (instrument === 'drone')
+        return (DRONE);
     if (instrument === 'pad' && zone === 'storm')
         return (DARK);
     if (instrument === 'pad' && zone === 'space')

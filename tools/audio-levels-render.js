@@ -7,7 +7,9 @@ import { createBufferBank } from '../src/audio/buffers.js';
 import { randomSource, variantFor } from '../src/audio/variants.js';
 import { createSynthVoice } from '../src/audio/synth.js';
 import { createMusicPlayer } from '../src/audio/music/player.js';
-import { BAR_BEATS, BEAT_SECONDS, SCORE } from '../src/audio/music/score.js';
+import { arrangement } from '../src/audio/music/arrangement.js';
+import { BOSS_SCORE } from '../src/audio/music/boss.js';
+import { BAR_BEATS, SCORE } from '../src/audio/music/score.js';
 
 const RATE = 48000;
 const START = 1;
@@ -122,20 +124,37 @@ function measure(result)
     });
 }
 
-export async function renderMusic(zone, danger, chain = true, offline_context = globalThis.OfflineAudioContext)
+async function renderScore(state, bars, chain, offline_context)
 {
-    let beats, context, graph, player, result;
+    let beats, context, graph, player, result, seconds;
 
-    beats = SCORE.length * BAR_BEATS;
-    context = new offline_context(2, Math.round(RATE * (START + beats * BEAT_SECONDS)), RATE);
+    beats = bars * BAR_BEATS;
+    seconds = beats * 60 / arrangement(state).bpm;
+    context = new offline_context(2, Math.round(RATE * (START + seconds)), RATE);
     graph = createGraph(context, undefined, false, chain);
     settle(context, graph);
     player = createMusicPlayer(context, graph);
     player.resume(START);
-    player.update({ zone, lap: 1, state: 'running', danger }, beats);
+    player.update(state, beats);
     result = await context.startRendering();
     player.stop();
-    return ({ zone, danger, peakVoices: player.peakVoices, ...measure(result) });
+    return ({ peakVoices: player.peakVoices, ...measure(result) });
+}
+
+export async function renderMusic(zone, danger, chain = true, offline_context = globalThis.OfflineAudioContext)
+{
+    let state;
+
+    state = { zone, lap: 1, state: 'running', danger };
+    return ({ zone, danger, ...await renderScore(state, SCORE.length, chain, offline_context) });
+}
+
+export async function renderBoss(warden, phase, chain = true, offline_context = globalThis.OfflineAudioContext)
+{
+    let state;
+
+    state = { mode: 'boss', warden, audition: phase, state: 'running' };
+    return ({ warden, phase, ...await renderScore(state, BOSS_SCORE.length, chain, offline_context) });
 }
 
 export function variantsFor(name, options)

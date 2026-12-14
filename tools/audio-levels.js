@@ -1,6 +1,7 @@
 import { CATALOG, LEVEL_CLASSES } from '../src/audio/catalog.js';
 import { ZONES } from '../src/audio/music/arrangement.js';
-import { readOptions, renderMusic, renderSound, variantsFor } from './audio-levels-render.js';
+import { COLOURS } from '../src/audio/music/boss.js';
+import { readOptions, renderBoss, renderMusic, renderSound, variantsFor } from './audio-levels-render.js';
 
 function addCell(row, value, outside = false)
 {
@@ -63,35 +64,52 @@ async function rewardReference()
     return (reference);
 }
 
+function musicRow(table, result, name, section, check_target)
+{
+    let outside, row, summary;
+
+    summary = window.audioLevelsSummary;
+    outside = check_target && Math.abs(result.integratedLufs + 24) > 2;
+    result.pass = !outside && result.truePeakDbtp <= -1;
+    if (!result.pass)
+    {
+        summary.pass = false;
+        summary.failures.push('Music ' + name + ' ' + section);
+    }
+    row = table.insertRow();
+    addCell(row, name);
+    addCell(row, section);
+    addCell(row, result.integratedLufs.toFixed(1), outside);
+    addCell(row, result.truePeakDbtp.toFixed(1), result.truePeakDbtp > -1);
+    addCell(row, result.peakVoices);
+    addCell(row, result.pass ? 'Pass' : 'Fail', !result.pass);
+}
+
 async function measureMusic(status, chain)
 {
-    let table, row, result, results, danger, outside, summary;
+    let table, result, results, danger, warden, phase;
 
     table = document.querySelector('#music-levels');
     document.querySelector('#music-section').hidden = false;
     results = [];
-    summary = window.audioLevelsSummary;
     for (const zone of Object.keys(ZONES))
     {
         for (danger = 0; danger <= Number(zone === 'nebula'); danger++)
         {
             status.textContent = 'Rendering 16 bars of ' + zone + '…';
             result = await renderMusic(zone, danger, chain);
-            outside = zone === 'nebula' && !danger && Math.abs(result.integratedLufs + 24) > 2;
-            result.pass = !outside && result.truePeakDbtp <= -1;
-            if (!result.pass)
-            {
-                summary.pass = false;
-                summary.failures.push('Music ' + zone + (danger ? ' danger' : ''));
-            }
+            musicRow(table, result, zone, danger ? 'On' : 'Off', zone === 'nebula' && !danger);
             results.push(result);
-            row = table.insertRow();
-            addCell(row, zone);
-            addCell(row, danger ? 'On' : 'Off');
-            addCell(row, result.integratedLufs.toFixed(1), outside);
-            addCell(row, result.truePeakDbtp.toFixed(1), result.truePeakDbtp > -1);
-            addCell(row, result.peakVoices);
-            addCell(row, result.pass ? 'Pass' : 'Fail', !result.pass);
+        }
+    }
+    for (warden of Object.keys(COLOURS))
+    {
+        for (phase of ['A', 'B'])
+        {
+            status.textContent = 'Rendering ' + warden + ' phase ' + phase + '…';
+            result = await renderBoss(warden, phase, chain);
+            musicRow(table, result, warden, phase, true);
+            results.push(result);
         }
     }
     window.musicLevels = results;

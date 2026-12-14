@@ -330,3 +330,38 @@ test('intro softens the valley score, adds danger for the Ember and restores sav
     bridge.update({ state: 'ready' }, [], false);
     assert.equal(engine.musicBus.gain.events.at(-1)[1], 0.8);
 });
+
+test('the bridge hands the live Warden phase and result to the player, then restarts Valley', async (t) =>
+{
+    let mock, engine, bridge, game, beat, frame, node, drone, flute;
+
+    ({ mock, engine, bridge } = bridgeSetup(t, 0.7, false));
+    beat = 60 / 140;
+    game = { state: 'running', mode: 'boss', id: 'sailwing', zone: 1, boss: { phase: 1 }, danger: 1 };
+    bridge.update(game, [], false);
+    mock.gesture();
+    await engine.unlock();
+    for (frame = 1; frame < 180; frame++)
+    {
+        engine.context.currentTime = 2 + beat * frame / 10;
+        if (frame === 118)
+            game.boss.phase = 2;
+        bridge.update(game, frame === 118 ? [{ type: 'boss_phase' }] : [], false);
+    }
+    assert.equal(countSweeps(mock, 120, 2, 2 + 8 * beat), 8);
+    assert.equal(countSweeps(mock, 180, 2, 2 + 12 * beat), 0);
+    assert.equal(countSweeps(mock, 180, 2 + 12 * beat, 2 + 16 * beat), 10);
+    game.state = 'defeat';
+    bridge.update(game, [{ type: 'defeat' }], false);
+    engine.context.currentTime = 2 + 27 * beat;
+    bridge.update({ state: 'ready', mode: 'normal' }, [], false);
+    for (node of mock.nodes)
+    {
+        if (node.frequency?.value === 55 && node.started?.[0] === 2 + 18 * beat)
+            drone = node;
+        if (node.frequency?.value === 440 && node.started?.[0] === engine.context.currentTime)
+            flute = node;
+    }
+    assert.ok(drone && flute);
+    assert.ok(Math.abs(drone.stopped - (2 + 26 * beat)) < 1e-8);
+});

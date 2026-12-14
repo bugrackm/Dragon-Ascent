@@ -1,7 +1,7 @@
 export const WARDENS = Object.freeze([
-    { id: 'meander', zone: 0, reward: 150, enabled: true },
-    { id: 'sailwing', zone: 1, reward: 250, enabled: false },
-    { id: 'thunderanvil', zone: 3, reward: 400, enabled: false },
+    { id: 'meander', zone: 0, first: 'rock', hp: 246, reward: 150, enabled: true },
+    { id: 'sailwing', zone: 1, first: 'wind', hp: 318, reward: 250, enabled: true },
+    { id: 'thunderanvil', zone: 3, first: 'lightning', hp: 348, reward: 400, enabled: true },
 ]);
 
 export function wardenById(id)
