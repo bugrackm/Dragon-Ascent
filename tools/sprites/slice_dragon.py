@@ -168,13 +168,14 @@ def main():
             foot_y = nose_y + snout_to_feet
         fields = ", anchor_x: %.1f, foot_y: %.1f" % (nose_x - snout_to_centre + OUTLINE, foot_y + OUTLINE)
         lines.append(frameLine(name, boxes[name], fields))
+    symbol = skin.upper().replace("-", "_")
     header = [
         "// Frame boxes in atlas pixels. anchor_x maps to the hitbox centre, foot_y (from the frame top)",
         "// to the feet line. foot_span is the standing pose's front-to-hind foot width (= hitbox width).",
-        "export const DRAGON_FOOT_SPAN_%s = %d;" % (skin.upper(), stand_right - stand_left),
+        "export const DRAGON_FOOT_SPAN_%s = %d;" % (symbol, stand_right - stand_left),
     ]
     writeTables(ROOT / "src" / ("dragon-frames-%s.js" % skin), "slice_dragon.py", header,
-                [("DRAGON_FRAMES_" + skin.upper(), lines)])
+                [("DRAGON_FRAMES_" + symbol, lines)])
     print("atlas %dx%d, %d frames" % (*atlas.size, len(order)))
 
 

@@ -1,4 +1,4 @@
-import { DEFAULT_DRAGON_SKIN, DRAGON_SKINS } from '../dragon-skins.js';
+import { DEFAULT_DRAGON_STAGE, DRAGON_SKINS, DRAGON_STAGES } from '../dragon-skins.js';
 import { drawFrame, loadAtlas } from './sprites.js';
 import { WORLD_FRAMES } from '../world-frames.js';
 import { drawHudText, hudFont } from './lettering.js';
@@ -98,7 +98,13 @@ function renderEffects(hud, game) {
 
 export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
 {
-  const skin = DRAGON_SKINS[p.skin] ?? DRAGON_SKINS[DEFAULT_DRAGON_SKIN];
+  let stage;
+  let skin;
+
+  stage = p.dragonStage ?? DEFAULT_DRAGON_STAGE;
+  skin = DRAGON_STAGES[stage];
+  if (stage === DEFAULT_DRAGON_STAGE)
+    skin = DRAGON_SKINS[p.skin] ?? skin;
   const cache = createBackdropCache();
   const opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
   const [atlas, dragon_atlas, item_atlas, fire_atlas, region_atlas] = await Promise.all([
