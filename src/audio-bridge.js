@@ -30,8 +30,6 @@ export function createAudioBridge(button, {
   }
 
   store ??= createSaveStore(storage);
-  setMusicVolume(store.current.settings.music);
-  engine.setVolumes?.({ sfx: store.current.settings.sfx });
 
   function updateMute()
   {
@@ -42,7 +40,14 @@ export function createAudioBridge(button, {
     button.setAttribute('aria-pressed', String(muted));
   }
 
-  updateMute();
+  function applySettings()
+  {
+    setMusicVolume(store.current.settings.music);
+    engine.setVolumes?.({ sfx: store.current.settings.sfx });
+    updateMute();
+  }
+
+  applySettings();
   button.addEventListener('pointerdown', (event) => event.stopPropagation());
   button.addEventListener('keydown', (event) => {
     if (event.code === 'Space' || event.code === 'Enter') event.stopPropagation();
@@ -177,6 +182,7 @@ export function createAudioBridge(button, {
 
   return {
     setMusicVolume,
+    applySettings,
     update(game, events, paused) {
       let music_playing;
 

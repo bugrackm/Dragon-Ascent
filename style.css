@@ -53,9 +53,9 @@ body {
   position: absolute;
   inset: 0 0 auto;
   display: grid;
-  grid-template-columns: fit-content(27%) minmax(0, 1fr) fit-content(28%) 44px;
+  grid-template-columns: fit-content(27%) minmax(0, 1fr) fit-content(25%) 44px 44px;
   align-items: center;
-  column-gap: clamp(6px, 2vw, 12px);
+  column-gap: clamp(3px, 1.2vw, 8px);
   height: calc(54px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) max(32px, env(safe-area-inset-right)) 0 max(38px, env(safe-area-inset-left));
   border-image: url("./assets/hud/bar.webp") 14 75 12 fill / 7px 37.5px 6px stretch;
@@ -69,6 +69,8 @@ body {
   min-width: 0;
   line-height: 1;
 }
+
+#hud:has(#pause-run[hidden]) { grid-template-columns: fit-content(27%) minmax(0, 1fr) fit-content(28%) 44px; }
 
 #floor, #coin-count {
   min-width: 0;
@@ -90,13 +92,13 @@ body {
   font-size: 18px;
 }
 
-#coin-icon {
+#coin-icon, .coin {
   flex: none;
   width: 21px;
   height: 22px;
 }
 
-#mute-sound, .item-slot {
+#mute-sound, #pause-run, .item-slot {
   position: relative;
   display: grid;
   place-items: center;
@@ -107,13 +109,13 @@ body {
   pointer-events: auto;
 }
 
-#mute-sound {
+#mute-sound, #pause-run {
   width: 44px;
   height: 44px;
   background: url("./assets/hud/button.webp") center / auto 40px no-repeat;
 }
 
-#mute-sound:focus-visible, .item-slot:focus-visible {
+#pause-run:focus-visible, #mute-sound:focus-visible, .item-slot:focus-visible {
   outline: 2px solid var(--parchment);
   border-radius: 50%;
 }
@@ -139,7 +141,7 @@ body {
 
 #skip-tutorial {
   margin-left: auto;
-  min-height: 36px;
+  min-height: 44px;
   padding: 5px 17px;
   color: var(--parchment);
   background: var(--slate) content-box;
@@ -327,7 +329,7 @@ body {
   font-size: clamp(16px, 4vw, 21px);
 }
 
-#status-cause, #status-detail {
+#status-detail {
   margin: 4px 0 0;
   font-size: 13px;
 }
@@ -341,7 +343,7 @@ body {
 }
 
 .death-verdicts button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 8px;
   border: 1px solid var(--brass);
   color: inherit;

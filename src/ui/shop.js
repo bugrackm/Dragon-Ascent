@@ -1,0 +1,103 @@
+import { translate } from '../i18n.js';
+import { shopView } from '../shop.js';
+
+function row(root, id, parent, index)
+{
+    let group;
+    let template;
+    let coin;
+
+    group = root.querySelector(parent);
+    if (!group.children[index])
+    {
+        template = root.querySelector(id);
+        group.append(template.content.cloneNode(true));
+        coin = group.children[index].querySelector('.coin');
+        if (coin)
+            coin.getContext('2d').drawImage(root.querySelector('#coin-icon'), 0, 0);
+    }
+    return (group.children[index]);
+}
+
+function showAbility(element, bar, lang)
+{
+    let current;
+    let next;
+    let label;
+
+    current = Math.round(bar.current * 100) + '%';
+    next = Math.round(bar.next * 100) + '%';
+    element.querySelector('span').textContent = translate(lang, bar.key);
+    element.querySelector('.track div').style.width = next;
+    element.querySelector('.track div:last-child').style.width = current;
+    label = current;
+    if (current !== next)
+        label += ' → ' + next;
+    element.querySelector('small').textContent = label;
+}
+
+function showUpgrade(element, upgrade, lang)
+{
+    let button;
+    let pips;
+    let level;
+    let name;
+    let price;
+
+    name = translate(lang, upgrade.nameKey);
+    level = translate(lang, 'dragon.level', upgrade);
+    element.querySelector('span').textContent = name;
+    pips = element.querySelector('.pips');
+    pips.textContent = upgrade.pips;
+    pips.setAttribute('aria-label', level);
+    button = element.querySelector('button');
+    button.dataset.value = upgrade.id;
+    button.disabled = upgrade.disabled;
+    button.querySelector('canvas').hidden = upgrade.price === null;
+    price = level;
+    if (upgrade.price !== null)
+        price = translate(lang, 'menu.scales', { n: upgrade.price });
+    button.querySelector('span').textContent = upgrade.price ?? level;
+    button.setAttribute('aria-label', name + ' · ' + price);
+}
+
+export function showShop(root, save, lang, evolved)
+{
+    let portrait;
+    let model;
+    let evolve;
+    let max;
+    let i;
+    let element;
+
+    model = shopView(save);
+    max = model.price === null;
+    portrait = root.querySelector('#dragon .crest img');
+    portrait.src = './assets/zeryn/portrait-' + model.stage.index + '.webp';
+    if (evolved && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    {
+        portrait.animate([
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.14)', filter: 'drop-shadow(0 0 12px #ffe38a)', offset: 0.4 },
+            { transform: 'scale(1)' },
+        ], { duration: 660 });
+    }
+    root.querySelector('#stage-name').textContent = translate(lang, model.stage.nameKey);
+    root.querySelector('#stage-number').textContent = translate(lang, 'dragon.stage', { n: model.stage.index + 1 });
+    for (i = 0; i < model.bars.length; i++)
+    {
+        element = row(root, '#ability', '#abilities', i);
+        showAbility(element, model.bars[i], lang);
+    }
+    evolve = root.querySelector('[data-action="evolve"]');
+    evolve.hidden = max;
+    evolve.disabled = model.disabled;
+    root.querySelector('#cost').textContent = model.price;
+    root.querySelector('#poor').hidden = max || !model.disabled;
+    root.querySelector('#legend').hidden = !max;
+    for (i = 0; i < model.upgrades.length; i++)
+    {
+        element = row(root, '#upgrade', '#upgrades', i);
+        showUpgrade(element, model.upgrades[i], lang);
+    }
+}

@@ -202,3 +202,32 @@ test('tutorial hints follow the last input silently and skip saves once before n
     assert.equal(ui.button.hidden, true);
     assert.equal(ui.writes.length, 1);
 });
+
+test('switching language updates visible speech, paused hints and new purchase lines', () =>
+{
+    let ui;
+    let game;
+    let text;
+
+    ui = setup();
+    ui.update(READY, [], 0, false);
+    tap(ui.button);
+    ui.update.language('tr');
+    ui.update(READY, [], 0, false);
+    assert.equal(ui.parts['.spoken'].textContent, translate('tr', 'zeryn.welcome.first'));
+    ui.update.say('zeryn.evolve.2', 2);
+    ui.update(READY, [], 0, false);
+    assert.equal(ui.parts.img.src, './assets/zeryn/portrait-2.webp');
+    assert.equal(ui.parts['.remaining'].textContent, translate('tr', 'zeryn.evolve.2'));
+    ui.update.say('zeryn.upgrade', 2);
+    ui.update(READY, [], 0, false);
+    assert.equal(ui.parts['.remaining'].textContent, translate('tr', 'zeryn.upgrade'));
+    game = createGame('next', READY.params, READY.viewHeight, 'tutorial');
+    game = stepGame(game, { start: true }, game.params.rules.step);
+    ui.update(game, game.events, 0.1, false, 'touch');
+    ui.update.language('en');
+    ui.update(game, [], 0, true, 'touch');
+    text = ui.parts['.spoken'].textContent + ui.parts['.remaining'].textContent;
+    assert.equal(text, translate('en', 'tut.run'));
+    assert.equal(ui.parts['.hint'].textContent, translate('en', 'hint.move.touch'));
+});

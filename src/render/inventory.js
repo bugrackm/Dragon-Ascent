@@ -42,13 +42,18 @@ export function createInventoryHud(group, atlas, slot_count, lang)
     for (i = 0; i < slot_count; i++)
         group.append(createSlot(i));
 
-    return (function renderInventory(inventory, visible)
+    return (function renderInventory(inventory, visible, language = lang)
     {
         let button;
         let item_key;
         let kind;
         let slot;
 
+        if (language !== lang)
+        {
+            lang = language;
+            previous = null;
+        }
         group.hidden = !visible;
         if (!visible || inventory === previous)
             return;

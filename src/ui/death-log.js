@@ -136,6 +136,7 @@ export function createDeathLog(root, lang, dt)
     {
         button = root.createElement('button');
         button.type = 'button';
+        button.setAttribute?.('data-i18n', 'debug.' + verdict);
         button.textContent = translate(lang, 'debug.' + verdict);
         button.addEventListener('click', () =>
         {
@@ -144,6 +145,6 @@ export function createDeathLog(root, lang, dt)
         });
         actions.append(button);
     }
-    root.querySelector('.status-panel').append(actions);
+    root.querySelector('#over').append(actions);
     return ({ record, show });
 }

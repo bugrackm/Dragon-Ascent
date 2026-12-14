@@ -10,7 +10,7 @@ const slot_keys = new Map([
   ['Digit1', 0], ['Numpad1', 0], ['Digit2', 1], ['Numpad2', 1],
 ]);
 
-export function createInput(stage, slot_group, skip_button)
+export function createInput(stage, slot_group, skip_button, playing = () => true)
 {
   const pointers = new Map();
   const keys = new Map();
@@ -88,7 +88,8 @@ export function createInput(stage, slot_group, skip_button)
   });
 
   stage.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
+    if (!playing() || event.button !== 0)
+      return;
     event.preventDefault();
     pointers.set(event.pointerId, {
       direction: sideOf(event), order: ++order,
@@ -117,13 +118,19 @@ export function createInput(stage, slot_group, skip_button)
     });
   }
   for (const type of ['contextmenu', 'touchmove', 'gesturestart', 'gesturechange', 'wheel']) {
-    stage.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+    stage.addEventListener(type, (event) =>
+    {
+      if (playing())
+        event.preventDefault();
+    }, { passive: false });
   }
 
   window.addEventListener('keydown', (event) =>
   {
     let direction;
 
+    if (!playing() || event.defaultPrevented)
+      return;
     touch = false;
     if (slot_keys.has(event.code))
     {

@@ -67,6 +67,8 @@ function restore(save, data)
     progress = data.progress;
     save.progress.tutorialDone = progress?.tutorialDone === true;
     save.progress.lapSeen = progress?.lapSeen === true;
+    if (progress?.bossUnlocked === true)
+        save.progress.bossUnlocked = true;
     save.progress.seenItems = seenIds(progress?.seenItems);
     save.progress.seenZones = seenIds(progress?.seenZones);
 }
@@ -210,4 +212,9 @@ export function markItemSeen(save, kind)
 export function markZoneSeen(save, id)
 {
     return (markSeen(save, 'seenZones', id));
+}
+
+export function resetProgress(save)
+{
+    return ({ ...defaults(), settings: save.settings });
 }
