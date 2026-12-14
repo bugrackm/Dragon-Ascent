@@ -15,7 +15,7 @@ function defaults()
         dragon: { stage: 0 },
         upgrades: { magnetTime: 0, magnetRadius: 0 },
         stats: { bestFloor: 0, runs: 0, scalesEarned: 0 },
-        progress: { tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
+        progress: { introSeen: false, tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
     });
 }
 
@@ -65,6 +65,7 @@ function restore(save, data)
     for (key of Object.keys(save.stats))
         save.stats[key] = count(data.stats?.[key]);
     progress = data.progress;
+    save.progress.introSeen = progress?.introSeen === true;
     save.progress.tutorialDone = progress?.tutorialDone === true;
     save.progress.lapSeen = progress?.lapSeen === true;
     if (progress?.bossUnlocked === true)

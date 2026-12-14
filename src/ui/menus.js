@@ -152,16 +152,16 @@ export function createMenus(root, dispatch)
 
         screen = next;
         playing = screen === 'play';
-        menus.hidden = playing;
+        menus.hidden = playing || screen === 'intro';
         hud.hidden = !playing;
         slot = root.querySelector(playing ? '.hud-extra' : '#menu-speech');
-        slot.append(speech, root.querySelector('#speech-text'));
+        slot.append(speech);
         speech.inert = screen === 'over';
         menus.dataset.screen = screen;
         menus.scrollTop = 0;
         for (panel of menus.querySelectorAll('.panel'))
             panel.hidden = panel.id !== screen;
-        if (!playing)
+        if (!menus.hidden)
             root.querySelector('#' + screen).focus({ preventScroll: true });
     }
 

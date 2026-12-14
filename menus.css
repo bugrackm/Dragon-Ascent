@@ -61,7 +61,7 @@
 }
 
 @supports (background-clip: text) {
-    .panel h1, #result {
+    .panel h1, #result, #cutscene h2 {
         color: transparent;
         background: linear-gradient(#ffffe6, #ffdc88 60%, #f5b94f);
         background-clip: text;
@@ -191,7 +191,7 @@
 }
 
 .panel button:enabled:active { transform: translateY(2px); }
-.panel :focus-visible, #skip-tutorial:focus-visible {
+.panel :focus-visible, #skip-tutorial:focus-visible, #skip-intro:focus-visible {
     outline: 3px solid var(--fast);
     outline-offset: 2px;
 }
@@ -299,4 +299,66 @@
     #main .crest { margin-top: -49px; }
     #dragon .crest { width: 84px; height: 84px; margin-top: 22px; }
     #dragon .ability { min-height: 23px; }
+}
+
+#cutscene {
+    position: absolute;
+    inset: 0;
+    outline: none;
+    background: black;
+    container-type: inline-size;
+    text-align: center;
+    cursor: pointer;
+}
+
+#cutscene canvas, #cutscene::after {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+#cutscene::after {
+    content: "";
+    background: linear-gradient(transparent 61%, #06091799 80%, #030612ed);
+    pointer-events: none;
+}
+
+#skip-intro {
+    position: absolute;
+    z-index: 1;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    right: max(10px, env(safe-area-inset-right));
+    min-width: 64px;
+}
+
+#cutscene h2 {
+    position: absolute;
+    width: 100%;
+    top: max(9%, env(safe-area-inset-top));
+    margin: 0;
+    font-size: 11cqw;
+    font-weight: 400;
+    letter-spacing: -0.03em;
+    opacity: 0;
+}
+
+#caption {
+    position: absolute;
+    z-index: 1;
+    bottom: max(10%, calc(60px + env(safe-area-inset-bottom)));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(88%, 460px);
+    color: #fff2d5;
+    font-size: clamp(14px, 5cqw, 25px);
+    line-height: 1.45;
+    text-wrap: balance;
+    text-shadow: 0 2px 4px #02040a;
+}
+
+#caption.zeryn {
+    width: min(90%, 400px);
+    font-size: clamp(13px, 4.2cqw, 18px);
+    text-shadow: none;
 }

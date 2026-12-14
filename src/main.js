@@ -24,7 +24,7 @@ if (query.get('sifirla') === '1')
 const store = createSaveStore(storage);
 const lang = resolveLanguage(query.get('dil'), store.current.settings.lang, navigator.languages || [navigator.language]);
 let flow = createFlow(query, store.current, lang, query.get('seed') ?? randomSeed());
-const { canvas, audio, speech, menus, input, fit } = createStage(store, flow, dispatch, () => flow.screen === 'play');
+const { canvas, audio, speech, updateUi, input, fit } = createStage(store, flow, dispatch, () => flow.screen === 'play');
 const rules = flow.game.params.rules;
 let death_log;
 let alpha = 0;
@@ -41,13 +41,8 @@ function resize()
 
 function present(dt, events)
 {
-  let paused;
-
-  paused = flow.screen === 'pause' || (flow.game.state === 'running' && flow.screen !== 'play');
-  audio.update(flow.game, events, paused);
-  speech(flow.game, events, dt, paused, input.device(), store.current.dragon.stage);
-  flow.save = store.current;
-  menus(flow);
+  if (!updateUi(flow, dt, events))
+    return;
   render(flow.game, alpha, dt, flow.screen !== 'play', flow.lang);
   death_log?.show(flow.screen !== 'over');
 }

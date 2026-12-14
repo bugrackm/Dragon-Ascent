@@ -11,7 +11,7 @@ const EMPTY = {
     dragon: { stage: 0 },
     upgrades: { magnetTime: 0, magnetRadius: 0 },
     stats: { bestFloor: 0, runs: 0, scalesEarned: 0 },
-    progress: { tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
+    progress: { introSeen: false, tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
 };
 
 function fakeStorage()
@@ -35,6 +35,7 @@ test('empty storage gives independent defaults and a complete save round trips',
     save = loadSave(storage);
     assert.deepEqual(save, EMPTY);
     save.settings.lang = 'tr';
+    save.progress.introSeen = true;
     save.progress.tutorialDone = true;
     save.progress.seenItems.push('wings');
     save.progress.seenZones.push('night');
