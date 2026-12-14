@@ -1,16 +1,17 @@
+import { classifyDeath, createDeathHistory, trackDeathHistory } from './death-cause.js';
 import { createDragonMotion, stepDragonMotion } from './dragon.js';
 import { dangerAt, deathLineAt, distanceWarning, stepFireWarning } from './fire-warning.js';
-import { createInventory, storeItem } from './inventory.js';
+import { updatePlatforms } from './collection.js';
+import { createInventory } from './inventory.js';
 import { applyItemInput } from './item-use.js';
 import { stageAt } from './height.js';
 import { clamp, wingThreshold } from './params.js';
 import { jumpHeight, jumpSpeed, stepPlayer } from './physics.js';
 import { hashString } from './rng.js';
 import { canRetry } from './status.js';
-import { coinProgress, collectCoin, flyCoins, launchCoins } from './world/coins.js';
+import { retryEmber, TUTORIAL_SEED, tutorialTower, updateTutorial } from './tutorial-run.js';
 import { enemyInteractions } from './world/enemies.js';
-import { touchesItem } from './world/pickups.js';
-import { platformState, recordLanding } from './world/platforms.js';
+import { platformState } from './world/platforms.js';
 import { createTower, updateTower } from './world/tower.js';
 
 export const KICK_TIME = 0.25; // seconds a wall-bounce flash stays visible
@@ -37,15 +38,33 @@ function snapshot(game) {
   return { x: game.player.x, y: game.player.y, cameraY: game.cameraY };
 }
 
-export function createGame(seed, p, viewHeight = p.rules.minViewHeight) {
-  const player = { x: p.rules.width / 2, y: 0, vx: 0, vy: 0, boostLeft: 0 };
-  const cameraY = -p.rules.groundScreenFraction * viewHeight;
-  const game = {
-    seed,
+export function createGame(seed, p, viewHeight = p.rules.minViewHeight, mode = 'normal')
+{
+  let tower;
+  let tutorial;
+  let start_item;
+  let player;
+  let camera_y;
+  let game;
+
+  start_item = p.startItem;
+  if (mode === 'tutorial')
+  {
+    tower = tutorialTower(p);
+    tutorial = { normalSeed: seed, landing: tower.highest, lesson: null, awake: false };
+    seed = TUTORIAL_SEED;
+    start_item = null;
+  }
+  else
+    tower = createTower(hashString(seed), p);
+  player = { x: p.rules.width / 2, y: 0, vx: 0, vy: 0, boostLeft: 0 };
+  camera_y = -p.rules.groundScreenFraction * viewHeight;
+  game = {
+    seed, mode, tutorial,
     params: p,
     state: 'ready',
     player,
-    inventory: createInventory(p.rules.itemSlots, p.startItem),
+    inventory: createInventory(p.rules.itemSlots, start_item),
     facing: 1,
     dragon: createDragonMotion(),
     dash: null,
@@ -56,8 +75,8 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight) {
     burst: null,
     immuneUntil: 0,
     viewHeight,
-    cameraY,
-    tower: updateTower(createTower(hashString(seed), p), cameraY, viewHeight, p),
+    cameraY: camera_y,
+    tower: updateTower(tower, camera_y, viewHeight, p),
     floor: 0,
     best: 0,
     coins: 0,
@@ -65,9 +84,11 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight) {
     lastCoinTick: -Infinity,
     milestones: [],
     events: [],
-    danger: dangerAt(player.y - p.rules.playerHeight, deathLineAt(cameraY, viewHeight), viewHeight),
+    danger: dangerAt(player.y - p.rules.playerHeight, deathLineAt(camera_y, viewHeight), viewHeight),
     tick: 0,
     deadTicks: 0,
+    deathCause: null,
+    deathHistory: createDeathHistory(player.y),
     accumulator: 0,
     takeoff: null,
     pop: null,
@@ -101,92 +122,11 @@ export function resizeGame(game, view_height)
   }
   next = {
     ...game, viewHeight: view_height, cameraY: camera_y,
-    tower: updateTower(game.tower, camera_y, view_height, p),
+    tower: updateTower(game.tower, camera_y, view_height, p, game.tutorial?.landing.y),
     danger: dangerAt(player_top, deathLineAt(camera_y, view_height), view_height),
   };
   next.warning = distanceWarning(next.danger, p.rules);
   return ({ ...next, previous: snapshot(next) });
-}
-
-function updatePlatforms(game, player, landing, dt, events)
-{
-  const { tower, params: p } = game;
-  let tick;
-  let time;
-  let platforms;
-  let effects;
-  let inventory;
-  let stored;
-  let progress;
-  let flying_coins;
-  let platform;
-  let next;
-  let pickup;
-  let kind;
-  let i;
-
-  tick = game.tick + 1;
-  time = game.tick * dt;
-  platforms = tower.platforms;
-  effects = game.effects;
-  inventory = game.inventory;
-  progress = coinProgress(game, tick, dt);
-  flying_coins = game.flyingCoins;
-  for (i = 0; i < platforms.length; i++)
-  {
-    platform = platforms[i];
-    next = platform;
-    if (platform === landing)
-      next = recordLanding(platform, tick * dt);
-    if (platform.coin && effects.magnetUntil <= tick && touchesItem(player, platform.coin, platform, time, p))
-    {
-      collectCoin(progress, tick, events);
-      next = { ...next, coin: undefined };
-    }
-    pickup = platform.pickup;
-    if (pickup && touchesItem(player, pickup, platform, time, p))
-    {
-      kind = pickup.kind ?? 'boost';
-      if (kind === 'boost')
-      {
-        player = { ...player, boostLeft: p.boost[1] };
-        if (!game.dash)
-          player.vy = -p.boost[0];
-        events.push({ type: 'boost' });
-      }
-      else if (kind === 'magnet')
-      {
-        effects = { ...effects, magnetUntil: tick + Math.ceil(p.magnetTime / dt) };
-        events.push({ type: 'magnet' });
-      }
-      else
-      {
-        stored = storeItem(inventory, kind);
-        if (stored === inventory)
-        {
-          progress.coins += p.rules.itemCoins;
-          events.push({ type: 'item_full', kind });
-        }
-        else
-        {
-          inventory = stored;
-          events.push({ type: 'pickup', kind });
-        }
-      }
-      next = { ...next, pickup: undefined };
-    }
-    if (next === platform)
-      continue;
-    if (platforms === tower.platforms)
-      platforms = platforms.slice();
-    platforms[i] = next;
-  }
-  if (effects.magnetUntil > tick)
-    ({ platforms, coins: flying_coins } = launchCoins(platforms, flying_coins, player, time, p));
-  flying_coins = flyCoins(flying_coins, player, progress, tick, dt, p, events);
-  if (platforms !== tower.platforms)
-    return ({ player, ...progress, inventory, effects, flyingCoins: flying_coins, tower: { ...tower, platforms } });
-  return ({ player, ...progress, inventory, effects, flyingCoins: flying_coins, tower });
 }
 
 function emitPlatformEvents(events, platforms, time, endTime, cameraY, deathLine) {
@@ -251,13 +191,47 @@ function startGame(game) {
   };
 }
 
-export function stepGame(game, input, dt) {
+export function stepGame(game, input, dt)
+{
+  let next;
+  let normal;
+
+  if (!game.tutorial)
+    return (stepRun(game, input, dt));
+  if (input.skip)
+    next = updateTutorial({ ...game, events: [] }, true);
+  else if (game.state === 'dead' && input.start && canRetry(game, dt))
+    return (retryEmber(game));
+  else
+  {
+    next = stepRun(game, input, dt);
+    if (next.state === 'ready' || (next.state === 'dead' && game.tutorial.awake))
+      return (next);
+    next = updateTutorial(next, false);
+  }
+  if (next.tutorial.lesson.step !== 'finish')
+    return (next);
+  normal = createGame(game.tutorial.normalSeed, game.params, game.viewHeight);
+  return ({ ...normal, events: next.events });
+}
+
+function stepRun(game, input, dt)
+{
   let dash;
   let facing;
+  let death_history;
+  let death_cause;
 
   const p = game.params;
   const rules = p.rules;
-  if (game.state === 'ready') return input.start ? startGame(game) : game;
+  if (game.state === 'ready')
+  {
+    if (input.start)
+      return (startGame(game));
+    if (game.events.length)
+      return ({ ...game, events: [] });
+    return (game);
+  }
   if (game.state === 'dead') {
     if (input.start && canRetry(game, dt))
     {
@@ -290,6 +264,8 @@ export function stepGame(game, input, dt) {
     events.push({ type: 'wall_kick', speed: speedFraction(result.player.vx, p) });
   }
   if (landing) {
+    if (game.tutorial)
+      game = { ...game, tutorial: { ...game.tutorial, landing } };
     const index = landing.index;
     const gained = index - takeoff.floor;
     if (gained * p.floorGap >= rules.bigJumpHeight)
@@ -317,7 +293,7 @@ export function stepGame(game, input, dt) {
       events.push(...encounter.events);
     }
   }
-  const scroll = updateScroll(game.scroll, floor, tick, dt, p, events);
+  const scroll = game.tutorial ? game.scroll : updateScroll(game.scroll, floor, tick, dt, p, events);
   const playerTop = player.y - rules.playerHeight;
   const followY = playerTop - rules.followScreenFraction * game.viewHeight;
   const cameraY = Math.min(game.cameraY - scroll.speed * dt, followY);
@@ -325,7 +301,13 @@ export function stepGame(game, input, dt) {
   const danger = dangerAt(playerTop, deathLine, game.viewHeight);
   const state = playerTop > deathLine ? 'dead' : 'running';
   emitPlatformEvents(events, tower.platforms, time, tick * dt, cameraY, deathLine);
-  if (state === 'dead') events.push({ type: 'death', floor });
+  death_history = trackDeathHistory(game, player, landing, result.events.landingX, events, tick, dt);
+  death_cause = null;
+  if (state === 'dead' && (!game.tutorial || game.tutorial.awake))
+  {
+    death_cause = classifyDeath(death_history, tick, player.y, p.floorGap, dt);
+    events.push({ type: 'death', floor, cause: death_cause });
+  }
 
   facing = Math.sign(player.vx) || game.facing;
   if (Math.abs(player.vx) < wingThreshold(p))
@@ -341,10 +323,11 @@ export function stepGame(game, input, dt) {
   return {
     ...game, state, player, inventory, dash, facing, effects, flyingCoins: flying_coins, immuneUntil,
     cameraY, floor, coins, coinStreak, lastCoinTick, milestones, takeoff, pop, kick, tick, trail, scroll, danger, events,
+    deathCause: death_cause, deathHistory: death_history,
     dragon: stepDragonMotion(game, player, kick || dash, dt, events),
     warning: stepFireWarning(game, playerTop, deathLine, danger, dt),
     best: Math.max(game.best, floor),
-    tower: updateTower(tower, cameraY, game.viewHeight, p),
+    tower: updateTower(tower, cameraY, game.viewHeight, p, game.tutorial?.landing.y),
     previous: snapshot(game),
   };
 }

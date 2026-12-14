@@ -10,7 +10,7 @@ const slot_keys = new Map([
   ['Digit1', 0], ['Numpad1', 0], ['Digit2', 1], ['Numpad2', 1],
 ]);
 
-export function createInput(stage, slot_group)
+export function createInput(stage, slot_group, skip_button)
 {
   const pointers = new Map();
   const keys = new Map();
@@ -19,6 +19,29 @@ export function createInput(stage, slot_group)
   let use = false;
   let swipe = 0;
   let slot;
+  let skip = false;
+  let touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+  function trackDevice(event)
+  {
+    touch = event.pointerType === 'touch';
+  }
+
+  skip_button?.addEventListener('pointerdown', (event) =>
+  {
+    event.stopPropagation();
+  });
+  skip_button?.addEventListener('keydown', (event) =>
+  {
+    if (event.code === 'Enter' || event.code === 'Space')
+      event.stopPropagation();
+  });
+  skip_button?.addEventListener('click', (event) =>
+  {
+    event.stopPropagation();
+    clear();
+    skip = true;
+  });
 
   function pointOf(event) {
     return { x: event.clientX, y: event.clientY, time: event.timeStamp };
@@ -46,6 +69,7 @@ export function createInput(stage, slot_group)
       slot = Number(button.dataset.slot);
   }
 
+  stage.addEventListener('pointerdown', trackDevice, true);
   slot_group.addEventListener('pointerdown', (event) =>
   {
     event.stopPropagation();
@@ -100,6 +124,7 @@ export function createInput(stage, slot_group)
   {
     let direction;
 
+    touch = false;
     if (slot_keys.has(event.code))
     {
       event.preventDefault();
@@ -118,6 +143,7 @@ export function createInput(stage, slot_group)
   window.addEventListener('keyup', (event) => keys.delete(event.code));
 
   function consumePresses() {
+    skip = false;
     start = false;
     use = false;
     swipe = 0;
@@ -132,8 +158,16 @@ export function createInput(stage, slot_group)
   window.addEventListener('blur', clear);
 
   return {
+    device()
+    {
+      if (touch)
+        return ('touch');
+      return ('keys');
+    },
     read() {
       let last = { direction: 0, order: 0 };
+      if (skip)
+        return ({ skip: true });
       for (const active of [pointers, keys]) {
         for (const pressed of active.values()) {
           if (pressed.order > last.order) last = pressed;

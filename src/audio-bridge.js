@@ -110,6 +110,8 @@ export function createAudioBridge(button, {
       if (game.state === 'running' && previousState !== 'running') play('ui_start');
       previousState = game.state;
       for (const { type, ...state } of events) {
+        if (type === 'say' || type === 'finish' || type === 'tutorial_respawn')
+          continue;
         if (type === 'dash' && game.dash)
           state.direction = game.dash.direction;
         if (type === 'fire_start' || type === 'fire_end') fireWanted = type === 'fire_start';

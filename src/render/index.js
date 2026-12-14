@@ -125,6 +125,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
   const mark = document.querySelector('#speed-mark');
   const status = document.querySelector('#status');
   const title = document.querySelector('#status-title');
+  const cause_line = document.querySelector('#status-cause');
   const detail = document.querySelector('#status-detail');
   const stats = document.querySelector('#stats');
   const render_inventory = createInventoryHud(document.querySelector('#item-slots'), item_atlas, p.rules.itemSlots, lang);
@@ -162,8 +163,11 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
     death_line_y = deathLineAt(game.cameraY, game.viewHeight) - game.cameraY;
     if (fire_preview)
       death_line_y -= 140;
-    draw_fire(game.viewHeight, death_line_y, fire_time);
-    drawFireWarning(ctx, game.warning, p.rules.width, game.viewHeight, time);
+    if (!game.tutorial || game.tutorial.awake || fire_preview)
+    {
+      draw_fire(game.viewHeight, death_line_y, fire_time);
+      drawFireWarning(ctx, game.warning, p.rules.width, game.viewHeight, time);
+    }
     const activeEffects = renderEffects(effectsHud, game);
     render_inventory(game.inventory, !paused && game.state === 'running');
     if (floor.textContent !== String(game.floor))
@@ -180,9 +184,12 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
     status.hidden = !paused && game.state === 'running';
     if (!status.hidden)
     {
-      const { heading, subheading } = statusText(game, paused, lang);
+      const { heading, subheading, cause = '' } = statusText(game, paused, lang);
       if (title.textContent !== heading)
         title.textContent = heading;
+      if (cause_line.textContent !== cause)
+        cause_line.textContent = cause;
+      cause_line.hidden = cause === '';
       if (detail.textContent !== subheading) detail.textContent = subheading;
       detail.hidden = subheading === '';
     }

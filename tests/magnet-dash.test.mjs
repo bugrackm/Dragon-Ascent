@@ -157,7 +157,7 @@ test('dash uses held direction, crosses enemies and resumes gravity at full spee
     bumped = step({
         ...game, tower: { ...game.tower, enemies: [{ ...game.tower.enemies[0], x: game.player.x }] },
     }, { right: true });
-    assert.deepEqual(bumped.events, [{ type: 'enemy_bump' }]);
+    assert.deepEqual(bumped.events, [{ type: 'enemy_bump', kind: 'bobber' }]);
     game = step(game, { right: true });
     close(game.player.vy, p.gravity * dt);
     assert.equal(game.player.vx, p.maxSpeed);

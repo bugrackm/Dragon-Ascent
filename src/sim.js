@@ -1,6 +1,6 @@
 import { stepGame } from './game.js';
 
-export function advance(game, frameDt, input, p = game.params) {
+export function advance(game, frameDt, input, p = game.params, on_step) {
   const dt = p.rules.step;
   const duration = Math.min(Math.max(frameDt, 0), p.rules.maxFrameDt);
   const total = game.accumulator + duration;
@@ -13,6 +13,7 @@ export function advance(game, frameDt, input, p = game.params) {
     game = stepGame(game, i && (current.start || current.use || current.swipe || current.slot !== undefined)
       ? { ...current, start: false, use: false, swipe: 0, slot: undefined } : current, dt);
     events.push(...game.events);
+    on_step?.(game);
   }
 
   const accumulator = Math.max(0, total - steps * dt);

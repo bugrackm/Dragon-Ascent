@@ -46,10 +46,11 @@
               <span class="effect-icon"></span><span class="effect-track"><span></span></span>
             </span>
           </div>
+          <button id="skip-tutorial" type="button" data-i18n="tut.skip" hidden>Skip</button>
         </div>
         <button id="speech" type="button" aria-labelledby="speech-text" hidden>
           <img width="44" height="48" alt="" draggable="false">
-          <span aria-hidden="true"><span class="spoken"></span><span class="remaining"></span></span>
+          <span aria-hidden="true"><span class="spoken"></span><span class="remaining"></span><span class="hint"></span></span>
         </button>
         <span id="speech-text" aria-live="polite" aria-atomic="true"></span>
         <aside id="debug" hidden>
@@ -58,10 +59,13 @@
         </aside>
       </div>
     </header>
-    <div id="status" role="status">
+    <div id="status">
       <div class="status-panel">
-        <p id="status-title" data-i18n="status.move">Hold left / right side to move</p>
-        <p id="status-detail" data-i18n="status.start">Tap to start</p>
+        <div role="status">
+          <p id="status-title" data-i18n="status.move">Hold left / right side to move</p>
+          <p id="status-cause" hidden></p>
+          <p id="status-detail" data-i18n="status.start">Tap to start</p>
+        </div>
       </div>
     </div>
     <div id="item-slots" role="group" aria-label="Item slots" data-i18n-label="aria.slots" hidden></div>

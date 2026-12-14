@@ -145,7 +145,7 @@ test('death takes priority and uses a deterministic cosmetic sequence', () =>
     keys = new Set();
     for (i = 0; i < 12; i++)
     {
-        result = react(result, DEAD, [{ type: 'boost' }, { type: 'death' }]);
+        result = react(result, DEAD, [{ type: 'boost' }, { type: 'death', cause: 'ember' }]);
         assert.equal(result.line.key, 'zeryn.death.' + choose(i));
         assert.match(result.line.key, /^zeryn\.death\.[123]$/);
         keys.add(result.line.key);
@@ -153,4 +153,27 @@ test('death takes priority and uses a deterministic cosmetic sequence', () =>
         result = react(result, RUN);
     }
     assert.equal(keys.size, 3);
+});
+
+test('specific deaths pick localized lines and keep the generic variant available', () =>
+{
+    let result;
+    let cause;
+    let lang;
+    let key;
+
+    for (lang of ['en', 'tr'])
+    {
+        result = start();
+        for (cause of ['flyer', 'bobber', 'crumble', 'vanish', 'fall'])
+        {
+            result = stepZeryn(result.session, DEAD, [{ type: 'death', cause }], result.save, lang, CHOOSE);
+            key = 'zeryn.death.' + cause;
+            assert.equal(result.line.key, key);
+            assert.equal(result.line.text, translate(lang, key));
+            assert.notEqual(result.line.text, key);
+        }
+        result = stepZeryn(result.session, DEAD, [{ type: 'death', cause: 'ember' }], result.save, lang, CHOOSE);
+        assert.equal(result.line.key, 'zeryn.death.' + CHOOSE(0));
+    }
 });

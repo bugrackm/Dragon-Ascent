@@ -115,7 +115,7 @@ export function enemyInteractions(enemies, player, fireActive, immuneUntil, tick
         player: { ...player, vx: knock * rules.enemyKnockX, vy: rules.enemyKnockY, boostLeft: 0 },
         immuneUntil: tick + Math.ceil(rules.enemyImmunity / dt),
         coins: 0,
-        events: [{ type: 'enemy_bump' }],
+        events: [{ type: 'enemy_bump', kind: enemy.kind }],
       };
     }
   }

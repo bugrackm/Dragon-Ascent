@@ -37,14 +37,17 @@ export function ensureFloors(tower, upToFloor) {
   return { ...tower, highest, generation, platforms, enemies, lastEnemyFloor };
 }
 
-export function updateTower(tower, cameraY, viewHeight, p) {
-  const firstY = cameraY + viewHeight + p.rules.floorsBehind * p.floorGap;
-  if (tower.platforms[0]?.y > firstY) {
-    const first = tower.platforms.findIndex((platform) => platform.y <= firstY);
+export function updateTower(tower, cameraY, viewHeight, p, retain_y = -Infinity)
+{
+  let first_y;
+
+  first_y = Math.max(retain_y, cameraY + viewHeight + p.rules.floorsBehind * p.floorGap);
+  if (tower.platforms[0]?.y > first_y) {
+    const first = tower.platforms.findIndex((platform) => platform.y <= first_y);
     tower = { ...tower, platforms: first === -1 ? [] : tower.platforms.slice(first) };
   }
   const lastIndex = Math.ceil(-cameraY / p.floorGap) + p.rules.floorsAhead;
   tower = ensureFloors(tower, lastIndex);
-  const enemies = cullEnemies(tower.enemies, firstY, p);
+  const enemies = cullEnemies(tower.enemies, first_y, p);
   return enemies === tower.enemies ? tower : { ...tower, enemies };
 }

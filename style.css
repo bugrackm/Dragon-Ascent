@@ -135,6 +135,29 @@ body {
   gap: 4px;
 }
 
+.readouts { align-items: center; }
+
+#skip-tutorial {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 5px 17px;
+  color: var(--parchment);
+  background: var(--slate) content-box;
+  border: 0;
+  border-image: url("./assets/hud/panel.webp") 40 fill / 12px stretch;
+  font: inherit;
+  font-size: 14px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#speech .hint:not(:empty) {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.88em;
+  color: var(--fast);
+}
+
 #speech {
   appearance: none;
   display: flex;
@@ -304,10 +327,32 @@ body {
   font-size: clamp(16px, 4vw, 21px);
 }
 
-#status-detail {
+#status-cause, #status-detail {
   margin: 4px 0 0;
   font-size: 13px;
 }
+
+.death-verdicts {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.death-verdicts button {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--brass);
+  color: inherit;
+  background: var(--slate);
+  font: inherit;
+  font-size: 12px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.death-verdicts button:focus-visible { outline: 2px solid var(--brass); }
 
 #debug {
   background: var(--slate);
