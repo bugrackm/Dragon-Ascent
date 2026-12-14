@@ -1,6 +1,6 @@
 import { impulseResponse } from './buffers.js';
 
-export const DEFAULT_VOLUMES = Object.freeze({ master: 0.8, sfx: 0.9, music: 0.38 });
+export const DEFAULT_VOLUMES = Object.freeze({ master: 0.8, sfx: 0.9, music: 0.7 });
 
 // The compressor can overshoot on short attacks. Round just the top of the waveform.
 function peakCeiling(context)
@@ -26,7 +26,7 @@ function peakCeiling(context)
 
 function createReverb(context, output)
 {
-    let reverb, channels, buffer, sends;
+    let reverb, channels, buffer;
 
     channels = impulseResponse(context.sampleRate, 1, 317);
     buffer = context.createBuffer(2, channels[0].length, context.sampleRate);
@@ -36,6 +36,33 @@ function createReverb(context, output)
     reverb.normalize = false;
     reverb.buffer = buffer;
     reverb.connect(output);
+    return (reverb);
+}
+
+export function hold(param, now)
+{
+    let current;
+
+    if (typeof param.cancelAndHoldAtTime === 'function')
+        param.cancelAndHoldAtTime(now);
+    else
+    {
+        current = param.value;
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(current, now);
+    }
+}
+
+export function ramp(param, value, now, duration)
+{
+    hold(param, now);
+    param.linearRampToValueAtTime(value, now + duration);
+}
+
+function createSend(context, output)
+{
+    let sends;
+
     sends = new Map();
     return (function send(amount)
     {
@@ -47,32 +74,40 @@ function createReverb(context, output)
         {
             bus = context.createGain();
             bus.gain.value = amount;
-            bus.connect(reverb);
+            bus.connect(output);
             sends.set(amount, bus);
         }
         return (sends.get(amount));
     });
 }
 
+function musicPath(context, volume)
+{
+    let input, duck, filter;
+
+    input = context.createGain();
+    duck = context.createGain();
+    filter = context.createBiquadFilter();
+    input.gain.value = volume;
+    filter.type = 'lowpass';
+    filter.frequency.value = Math.min(20000, context.sampleRate / 2);
+    filter.Q.value = 0.8;
+    input.connect(duck);
+    duck.connect(filter);
+    return ({ input, duck, filter });
+}
+
 export function createGraph(context, volumes = DEFAULT_VOLUMES, muted = false, limited = true)
 {
-    let master, sfx, music, music_duck, music_filter, limiter, ceiling;
+    let master, sfx, dry, wet, limiter, ceiling, reverb, sfx_send;
 
     master = context.createGain();
     sfx = context.createGain();
-    music = context.createGain();
-    music_duck = context.createGain();
-    music_filter = context.createBiquadFilter();
+    dry = musicPath(context, volumes.music);
     master.gain.value = muted ? 0 : volumes.master;
     sfx.gain.value = volumes.sfx;
-    music.gain.value = volumes.music;
-    music_filter.type = 'lowpass';
-    music_filter.frequency.value = Math.min(20000, context.sampleRate / 2);
-    music_filter.Q.value = 0.8;
     sfx.connect(master);
-    music.connect(music_duck);
-    music_duck.connect(music_filter);
-    music_filter.connect(master);
+    dry.filter.connect(master);
     if (limited)
     {
         limiter = context.createDynamicsCompressor();
@@ -88,5 +123,16 @@ export function createGraph(context, volumes = DEFAULT_VOLUMES, muted = false, l
     }
     else
         master.connect(context.destination);
-    return ({ master, sfx, music, musicDuck: music_duck, send: createReverb(context, sfx) });
+    // Apply each bus's controls before the shared room sums the two sends.
+    reverb = createReverb(context, master);
+    sfx_send = context.createGain();
+    sfx_send.gain.value = volumes.sfx;
+    sfx_send.connect(reverb);
+    wet = musicPath(context, volumes.music);
+    wet.filter.connect(reverb);
+    return ({
+        master, sfx, music: dry.input, musicDuck: dry.duck, musicFilter: dry.filter,
+        sends: { sfx: sfx_send, music: wet.input }, wetDuck: wet.duck, wetFilter: wet.filter,
+        send: createSend(context, sfx_send),
+    });
 }

@@ -59,8 +59,10 @@
     button:hover { background: #41352c; }
     button:active { background: #513d2c; }
     button[aria-pressed="true"] { background: #493628; border-color: #e7ae6b; }
-    #run { background: #e7ae6b; color: #251b14; font-weight: 700; border-color: #e7ae6b; }
-    #run:hover { background: #f0bf85; }
+    #music-title + .channels select { display: block; width: 100%; margin-top: 0.3rem; }
+    button:disabled { opacity: 0.55; cursor: default; }
+    #run, #music-play { background: #e7ae6b; color: #251b14; font-weight: 700; border-color: #e7ae6b; }
+    #run:hover, #music-play:hover { background: #f0bf85; }
     :focus-visible { outline: 2px solid #ffd393; outline-offset: 3px; }
     .channels { display: grid; gap: 0.6rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
     .level { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.2rem 0.6rem; }
@@ -80,6 +82,41 @@
       <div class="buttons">
         <button id="run" type="button">Start 30-second run</button>
         <button id="coins" type="button">Coin streak</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="music-title">
+      <h2 id="music-title">Tower music</h2>
+      <div class="channels">
+        <label>Zone
+          <select id="music-zone"></select>
+        </label>
+        <label>Lap
+          <select id="music-lap"><option>1</option><option>2</option></select>
+        </label>
+        <label>State
+          <select id="music-state">
+            <option value="ready">Ready</option>
+            <option value="running" selected>Running</option>
+            <option value="dead">Dead</option>
+          </select>
+        </label>
+        <div class="level">
+          <label for="music-danger">Ember danger</label>
+          <output for="music-danger">0%</output>
+          <input id="music-danger" type="range" min="0" max="100" value="0">
+        </div>
+        <div class="level">
+          <label for="music">Music</label>
+          <output for="music">70%</output>
+          <input id="music" type="range" min="0" max="100" value="70">
+        </div>
+      </div>
+      <p class="hint">Changes take effect on the next bar (2.4 seconds). Ready plays Valley.
+        Danger enters at 72% and clears after 1.5 seconds at 48% or below.</p>
+      <div class="buttons">
+        <button type="button" id="music-play" aria-pressed="false">Play music</button>
+        <button type="button" id="music-fill" disabled>Hurry up</button>
       </div>
     </section>
 
@@ -139,11 +176,6 @@
           <label for="sfx">Sound effects</label>
           <output for="sfx">90%</output>
           <input id="sfx" type="range" min="0" max="100" value="90">
-        </div>
-        <div class="level">
-          <label for="music">Music</label>
-          <output for="music">38%</output>
-          <input id="music" type="range" min="0" max="100" value="38">
         </div>
       </div>
       <label class="mute"><input id="mute" type="checkbox"> Mute</label>

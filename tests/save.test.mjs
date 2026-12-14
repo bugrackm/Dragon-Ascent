@@ -118,3 +118,17 @@ test('only sifirla=1 requests reset and clearing the save leaves mute alone', ()
     assert.equal(storage.getItem(KEY), undefined);
     assert.equal(storage.getItem('dj2-muted'), 'true');
 });
+
+test('saved music survives loading and clamps to the volume range', () =>
+{
+    let storage;
+
+    storage = fakeStorage();
+    for (const value of [0, 0.7, 1, -1, 2])
+    {
+        writeSave(storage, { ...EMPTY, settings: { music: value } });
+        assert.equal(loadSave(storage).settings.music, Math.max(0, Math.min(1, value)));
+    }
+    writeSave(storage, { ...EMPTY, settings: { music: '0.7' } });
+    assert.equal(loadSave(storage).settings.music, undefined);
+});

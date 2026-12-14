@@ -1,5 +1,5 @@
 import { CATALOG } from './catalog.js';
-import { createGraph, DEFAULT_VOLUMES } from './graph.js';
+import { createGraph, DEFAULT_VOLUMES, hold, ramp } from './graph.js';
 import { recipe } from './recipes.js';
 import { createBufferBank } from './buffers.js';
 import { randomSource, variantFor } from './variants.js';
@@ -10,21 +10,6 @@ const LOOP_FADE = 0.055;
 const CONTROL_FADE = 0.025;
 const COIN_STREAK_MS = 1500;
 const clampGain = (value) => Math.min(1, Math.max(0, value));
-
-function hold(param, now) {
-  if (typeof param.cancelAndHoldAtTime === 'function') {
-    param.cancelAndHoldAtTime(now);
-  } else {
-    const current = param.value;
-    param.cancelScheduledValues(now);
-    param.setValueAtTime(current, now);
-  }
-}
-
-function ramp(param, value, now, duration) {
-  hold(param, now);
-  param.linearRampToValueAtTime(value, now + duration);
-}
 
 function soundGain(name, level, variant)
 {
@@ -257,7 +242,11 @@ export function createAudioEngine({ rng = randomSource(1234), maxVoices = 16 } =
       if (!Number.isFinite(settings?.[bus])) continue;
       volumes[bus] = clampGain(settings[bus]);
       if (graph && bus === 'master') updateMaster(CONTROL_FADE);
-      else if (graph) ramp(graph[bus].gain, volumes[bus], context.currentTime, CONTROL_FADE);
+      else if (graph)
+      {
+        ramp(graph[bus].gain, volumes[bus], context.currentTime, CONTROL_FADE);
+        ramp(graph.sends[bus].gain, volumes[bus], context.currentTime, CONTROL_FADE);
+      }
     }
   }
 
@@ -276,10 +265,12 @@ export function createAudioEngine({ rng = randomSource(1234), maxVoices = 16 } =
     if (now < duckUntil && target > duckLevel) return;
     duckUntil = now < duckUntil && target === duckLevel ? Math.max(until, duckUntil) : until;
     duckLevel = target;
-    const gain = graph.musicDuck.gain;
-    hold(gain, now);
-    gain.setTargetAtTime(duckLevel, now, 0.04);
-    gain.setTargetAtTime(1, duckUntil, 0.45);
+    for (const gain of [graph.musicDuck.gain, graph.wetDuck.gain])
+    {
+      hold(gain, now);
+      gain.setTargetAtTime(duckLevel, now, 0.04);
+      gain.setTargetAtTime(1, duckUntil, 0.45);
+    }
   }
 
   function optional(action, fallback) {
@@ -298,6 +289,10 @@ export function createAudioEngine({ rng = randomSource(1234), maxVoices = 16 } =
     mute: optional(mute),
     duck: optional(duck),
     get context() { return context; },
+    get musicGraph()
+    {
+      return (graph);
+    },
     get musicBus() { return graph?.music; },
   };
 }

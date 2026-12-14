@@ -1,12 +1,18 @@
 import { createAudioEngine } from './audio/engine.js';
 import { parseVariants, VARIANT_KEY, variationFor } from './audio/variants.js';
+import { DEFAULT_VOLUMES } from './audio/graph.js';
+import { createMusicPlayer } from './audio/music/player.js';
+import { loadSave } from './save.js';
+import { zoneAtCamera, zoneId } from './theme.js';
 
 const MUTE_KEY = 'dj2-muted';
 const FIRE_LOOP = 'fire_breath';
 
 export function createAudioBridge(button, {
-  engine = createAudioEngine(), gestures = globalThis.document, storage,
+  engine = createAudioEngine(), gestures = globalThis.document, storage, settings,
 } = {}) {
+  let music, music_volume, opening_y, music_paused, failed;
+  const score = { zone: 'valley', lap: 1, danger: 0, state: 'ready', fill: false };
   let muted = false;
   let picks = {};
   let counter = 0;
@@ -17,6 +23,16 @@ export function createAudioBridge(button, {
   } catch {
     // The toggle still works when browser storage is blocked.
   }
+
+  function setMusicVolume(value)
+  {
+    if (!Number.isFinite(value))
+      return;
+    music_volume = Math.max(0, Math.min(1, value));
+    engine.setVolumes?.({ music: music_volume });
+  }
+
+  setMusicVolume((settings ?? loadSave(storage).settings).music ?? DEFAULT_VOLUMES.music);
 
   function updateMute() {
     engine.mute(muted);
@@ -68,6 +84,7 @@ export function createAudioBridge(button, {
       unlocking = undefined;
       if (ready) {
         unlocked = true;
+        syncMusic();
         touches.clear();
         for (const [name, state] of pending) engine.play(name, state);
       }
@@ -105,13 +122,65 @@ export function createAudioBridge(button, {
     }
   }
 
+  function syncMusic()
+  {
+    if (!unlocked || failed || !engine.musicGraph)
+      return (false);
+    if (music_paused || muted || music_volume === 0)
+    {
+      music?.pause();
+      return (false);
+    }
+    try
+    {
+      music ??= createMusicPlayer(engine.context, engine.musicGraph);
+      music.resume();
+      music.update(score);
+      score.fill = false;
+      return (music_volume > 0.05);
+    }
+    catch
+    {
+      // Keep effects and the heartbeat available on partial Web Audio implementations.
+      failed = true;
+      music?.stop();
+      return (false);
+    }
+  }
+
+  function updateScore(game, paused)
+  {
+    let zone;
+
+    music_paused = paused;
+    if (game.params && Number.isFinite(game.cameraY))
+    {
+      if (opening_y === undefined || game.state === 'ready' || score.state === 'dead' && game.state === 'running')
+        opening_y = -game.params.rules.groundScreenFraction * game.viewHeight;
+      zone = zoneAtCamera(game.cameraY, opening_y, game.params).zone;
+      score.zone = zoneId(zone);
+      score.lap = Math.max(1, Math.ceil(zone / 7));
+    }
+    score.state = game.state;
+    score.mode = game.mode ?? game.params?.mode;
+    score.danger = game.danger;
+    if (game.state !== 'running')
+      score.fill = false;
+    return (syncMusic());
+  }
+
   return {
+    setMusicVolume,
     update(game, events, paused) {
+      let music_playing;
+
       if (game.state === 'running' && previousState !== 'running') play('ui_start');
       previousState = game.state;
       for (const { type, ...state } of events) {
         if (type === 'say' || type === 'finish' || type === 'tutorial_respawn')
           continue;
+        if (type === 'speed_up')
+          score.fill = true;
         if (type === 'dash' && game.dash)
           state.direction = game.dash.direction;
         if (type === 'fire_start' || type === 'fire_end') fireWanted = type === 'fire_start';
@@ -124,7 +193,9 @@ export function createAudioBridge(button, {
       if (game.state !== 'running') fireWanted = false;
       syncFire(!paused && game.state === 'running');
 
-      if (paused || game.state !== 'running') stopDanger();
+      music_playing = updateScore(game, paused);
+      if (paused || game.state !== 'running' || music_playing)
+        stopDanger();
       else if (dangerLoop) engine.setLoopGain('danger', game.danger);
       else if (!unlocking && !touches.size && game.danger > 0.05) {
         dangerLoop = engine.startLoop('danger', playState('danger', { danger: game.danger }));
@@ -134,9 +205,15 @@ export function createAudioBridge(button, {
     {
       play('talk_blip', { pitch });
     },
-    resume() { play('ui_tap'); },
+    resume()
+    {
+      music_paused = false;
+      play('ui_tap');
+    },
     pause() {
       // A browser can suspend audio while the game is in the background.
+      music_paused = true;
+      music?.pause();
       unlocked = false;
       unlocking = undefined;
       touches.clear();

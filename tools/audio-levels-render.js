@@ -6,6 +6,8 @@ import { measureLoudness } from '../src/audio/loudness.js';
 import { createBufferBank } from '../src/audio/buffers.js';
 import { randomSource, variantFor } from '../src/audio/variants.js';
 import { createSynthVoice } from '../src/audio/synth.js';
+import { createMusicPlayer } from '../src/audio/music/player.js';
+import { BAR_BEATS, BEAT_SECONDS, SCORE } from '../src/audio/music/score.js';
 
 const RATE = 48000;
 const START = 1;
@@ -66,23 +68,44 @@ function samplePeakTime(samples)
 
 export async function renderSound(name, options = {}, offline_context = globalThis.OfflineAudioContext)
 {
-    let context, graph, voice, result, levels, samples, stereo;
-    let pre_roll, random, variant, get_buffer, left, right, i;
+    let context, graph, voice, result;
+    let random, variant, get_buffer;
 
     random = randomSource(1234);
     variant = variantFor(name, options.variant);
     context = new offline_context(2, RATE * (START + 3), RATE);
     get_buffer = createBufferBank(context, random);
     graph = createGraph(context, undefined, false, options.chain !== false);
+    settle(context, graph);
+    voice = createSynthVoice(context, graph.sfx, () => {}, graph.send(CATALOG[name].send));
+    startSound(voice, name, { ...STATES[name], variant }, START, get_buffer, random, options.layer ?? null);
+    result = await context.startRendering();
+    return ({
+        sound: name,
+        variant,
+        class: CATALOG[name].class,
+        layer: options.layer ?? null,
+        chain: options.chain !== false,
+        ...measure(result),
+    });
+}
+
+function settle(context, graph)
+{
+    let pre_roll;
+
     // An empty graph may skip silent processing. Exercise the limiter before the cue.
     pre_roll = context.createConstantSource();
     pre_roll.offset.value = 1e-6;
     pre_roll.connect(graph.sfx);
     pre_roll.start(0);
     pre_roll.stop(START);
-    voice = createSynthVoice(context, graph.sfx, () => {}, graph.send(CATALOG[name].send));
-    startSound(voice, name, { ...STATES[name], variant }, START, get_buffer, random, options.layer ?? null);
-    result = await context.startRendering();
+}
+
+function measure(result)
+{
+    let left, right, samples, stereo, levels, i;
+
     // Keep the original mono LUFS reference, but check peaks in both channels.
     left = result.getChannelData(0).subarray(START * RATE);
     right = result.getChannelData(1).subarray(START * RATE);
@@ -92,16 +115,27 @@ export async function renderSound(name, options = {}, offline_context = globalTh
     stereo = measureLoudness([left, right], RATE);
     levels = measureLoudness([samples], RATE);
     return ({
-        sound: name,
-        variant,
-        class: CATALOG[name].class,
-        layer: options.layer ?? null,
-        chain: options.chain !== false,
         samplePeakTimeSeconds: samplePeakTime(samples),
         ...levels,
         samplePeakDbfs: stereo.samplePeakDbfs,
         truePeakDbtp: stereo.truePeakDbtp,
     });
+}
+
+export async function renderMusic(zone, danger, chain = true, offline_context = globalThis.OfflineAudioContext)
+{
+    let beats, context, graph, player, result;
+
+    beats = SCORE.length * BAR_BEATS;
+    context = new offline_context(2, Math.round(RATE * (START + beats * BEAT_SECONDS)), RATE);
+    graph = createGraph(context, undefined, false, chain);
+    settle(context, graph);
+    player = createMusicPlayer(context, graph);
+    player.resume(START);
+    player.update({ zone, lap: 1, state: 'running', danger }, beats);
+    result = await context.startRendering();
+    player.stop();
+    return ({ zone, danger, peakVoices: player.peakVoices, ...measure(result) });
 }
 
 export function variantsFor(name, options)

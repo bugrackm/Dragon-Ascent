@@ -1,6 +1,8 @@
 import { CATALOG } from './audio/catalog.js';
 import { createAudioEngine } from './audio/engine.js';
 import { parseVariants, variantFor, variationFor, VARIANT_KEY } from './audio/variants.js';
+import { ZONES } from './audio/music/arrangement.js';
+import { createMusicPlayer } from './audio/music/player.js';
 
 const picks = readPicks();
 let counter = 0;
@@ -228,3 +230,64 @@ document.addEventListener('visibilitychange', () => {
     if (running) stopRun('Run preview stopped.');
   }
 });
+
+function setupMusic()
+{
+  let play, fill, zone, lap, mode, score, player, frame, option;
+
+  play = document.querySelector('#music-play');
+  fill = document.querySelector('#music-fill');
+  zone = document.querySelector('#music-zone');
+  lap = document.querySelector('#music-lap');
+  mode = document.querySelector('#music-state');
+  score = { danger: 0, fill: false };
+  for (const name of Object.keys(ZONES))
+  {
+    option = document.createElement('option');
+    option.value = name;
+    option.textContent = name[0].toUpperCase() + name.slice(1);
+    zone.append(option);
+  }
+  bindSlider('music-danger', true, (value) =>
+  {
+    score.danger = value;
+  });
+
+  function update()
+  {
+    score.zone = zone.value;
+    score.lap = Number(lap.value);
+    score.state = mode.value;
+    player.update(score);
+    score.fill = false;
+    frame = requestAnimationFrame(update);
+  }
+
+  function toggle()
+  {
+    if (frame)
+    {
+      cancelAnimationFrame(frame);
+      frame = null;
+      player.stop();
+    }
+    else
+    {
+      player ??= createMusicPlayer(engine.context, engine.musicGraph);
+      player.resume();
+      update();
+    }
+    fill.disabled = !frame;
+    play.textContent = frame ? 'Stop music' : 'Play music';
+    play.setAttribute('aria-pressed', String(Boolean(frame)));
+  }
+
+  play.addEventListener('click', () => withAudio(toggle));
+  fill.addEventListener('click', () =>
+  {
+    score.fill = true;
+    engine.play('speed_up', previewState('speed_up'));
+  });
+}
+
+setupMusic();
