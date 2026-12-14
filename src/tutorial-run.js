@@ -1,3 +1,4 @@
+import { createDeathHistory } from './death-cause.js';
 import { hashString } from './rng.js';
 import { stepTutorial } from './tutorial.js';
 import { platformX } from './world/platforms.js';
@@ -134,6 +135,7 @@ function respawn(game)
     events = [...game.events, { type: 'tutorial_respawn' }];
     return ({
         ...game, state: 'running', deadTicks: 0, events, player, cameraY: camera_y,
+        deathCause: null, deathHistory: createDeathHistory(player.y, game.tick),
         tower: { ...game.tower, platforms }, dash: null, trail: [], kick: null, warning: 0, danger: 0,
         previous: { x: player.x, y: player.y, cameraY: camera_y },
     });

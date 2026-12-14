@@ -133,7 +133,7 @@ test('danger ramps from halfway up the view to the death line, and death emits o
   assert.equal(at(bottom).state, 'running');
   const dead = at(bottom + 1);
   assert.equal(dead.state, 'dead');
-  assert.deepEqual(dead.events, [{ type: 'death', floor: 0 }]);
+  assert.deepEqual(dead.events, [{ type: 'death', floor: 0, cause: 'ember' }]);
   assert.deepEqual(step(dead, start).events, []);
   assert.deepEqual(advance(dead, 3 * dt, idle).events, []);
 });

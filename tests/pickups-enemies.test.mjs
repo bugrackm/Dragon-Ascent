@@ -187,7 +187,7 @@ test('fire ends once after the configured duration', () => {
 test('enemy contact pushes away and down, grants one second of immunity and never kills on contact', () => {
   const contact = flyer(285, y - 40);
   const bumped = step(scene({ enemies: [contact], player: { boostLeft: 0.1 } }));
-  assert.deepEqual(bumped.events, [{ type: 'enemy_bump' }]);
+  assert.deepEqual(bumped.events, [{ type: 'enemy_bump', kind: 'flyer' }]);
   assert.equal(bumped.player.vx, -380);
   assert.equal(bumped.player.vy, 500);
   assert.equal(bumped.player.boostLeft, 0);
@@ -199,7 +199,7 @@ test('enemy contact pushes away and down, grants one second of immunity and neve
   assert.deepEqual(step(otherSide).events, []);
   const eligible = step({ ...otherSide, tick: bumped.immuneUntil - 1 });
   assert.equal(eligible.player.vx, 380);
-  assert.deepEqual(eligible.events, [{ type: 'enemy_bump' }]);
+  assert.deepEqual(eligible.events, [{ type: 'enemy_bump', kind: 'flyer' }]);
 });
 
 test('flyers patrol 44-unit-wide wall bounds and bobbers travel ±18 units in 1.8 seconds', () => {

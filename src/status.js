@@ -17,6 +17,7 @@ export function statusText(game, paused, lang)
         if (canRetry(game))
             key = 'status.dead_retry';
         return ({ heading: translate(lang, key, { n: game.floor }),
+            cause: translate(lang, 'death.cause.' + (game.deathCause ?? 'ember')),
             subheading: translate(lang, 'status.best', { n: game.best }) });
     }
     return ({ heading: translate(lang, 'status.move'), subheading: translate(lang, 'status.start') });

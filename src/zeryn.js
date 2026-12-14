@@ -134,8 +134,14 @@ export function stepZeryn(session, game, events, save, lang, choose, portrait = 
         {
             if (event.type === 'death')
             {
-                key = 'zeryn.death.' + choose(session.variant);
-                session = { ...session, variant: session.variant + 1, openingY: null, zone: 0 };
+                if (event.cause && event.cause !== 'ember')
+                    key = 'zeryn.death.' + event.cause;
+                else
+                {
+                    key = 'zeryn.death.' + choose(session.variant);
+                    session = { ...session, variant: session.variant + 1 };
+                }
+                session = { ...session, openingY: null, zone: 0 };
                 break;
             }
         }

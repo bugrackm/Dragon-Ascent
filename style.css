@@ -327,10 +327,32 @@ body {
   font-size: clamp(16px, 4vw, 21px);
 }
 
-#status-detail {
+#status-cause, #status-detail {
   margin: 4px 0 0;
   font-size: 13px;
 }
+
+.death-verdicts {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.death-verdicts button {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--brass);
+  color: inherit;
+  background: var(--slate);
+  font: inherit;
+  font-size: 12px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.death-verdicts button:focus-visible { outline: 2px solid var(--brass); }
 
 #debug {
   background: var(--slate);

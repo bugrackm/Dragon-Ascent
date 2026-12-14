@@ -1,3 +1,4 @@
+import { classifyDeath, createDeathHistory, trackDeathHistory } from './death-cause.js';
 import { createDragonMotion, stepDragonMotion } from './dragon.js';
 import { dangerAt, deathLineAt, distanceWarning, stepFireWarning } from './fire-warning.js';
 import { updatePlatforms } from './collection.js';
@@ -86,6 +87,8 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight, mode = '
     danger: dangerAt(player.y - p.rules.playerHeight, deathLineAt(camera_y, viewHeight), viewHeight),
     tick: 0,
     deadTicks: 0,
+    deathCause: null,
+    deathHistory: createDeathHistory(player.y),
     accumulator: 0,
     takeoff: null,
     pop: null,
@@ -216,6 +219,8 @@ function stepRun(game, input, dt)
 {
   let dash;
   let facing;
+  let death_history;
+  let death_cause;
 
   const p = game.params;
   const rules = p.rules;
@@ -296,8 +301,13 @@ function stepRun(game, input, dt)
   const danger = dangerAt(playerTop, deathLine, game.viewHeight);
   const state = playerTop > deathLine ? 'dead' : 'running';
   emitPlatformEvents(events, tower.platforms, time, tick * dt, cameraY, deathLine);
+  death_history = trackDeathHistory(game, player, landing, result.events.landingX, events, tick, dt);
+  death_cause = null;
   if (state === 'dead' && (!game.tutorial || game.tutorial.awake))
-    events.push({ type: 'death', floor });
+  {
+    death_cause = classifyDeath(death_history, tick, player.y, p.floorGap, dt);
+    events.push({ type: 'death', floor, cause: death_cause });
+  }
 
   facing = Math.sign(player.vx) || game.facing;
   if (Math.abs(player.vx) < wingThreshold(p))
@@ -313,6 +323,7 @@ function stepRun(game, input, dt)
   return {
     ...game, state, player, inventory, dash, facing, effects, flyingCoins: flying_coins, immuneUntil,
     cameraY, floor, coins, coinStreak, lastCoinTick, milestones, takeoff, pop, kick, tick, trail, scroll, danger, events,
+    deathCause: death_cause, deathHistory: death_history,
     dragon: stepDragonMotion(game, player, kick || dash, dt, events),
     warning: stepFireWarning(game, playerTop, deathLine, danger, dt),
     best: Math.max(game.best, floor),

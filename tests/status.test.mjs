@@ -14,18 +14,35 @@ test('death status shows the retry prompt at and after the retry boundary', () =
 {
     assert.deepEqual(statusText(dead, false, 'en'), {
         heading: 'Floor 7',
+        cause: 'The Ember caught you',
         subheading: 'Best floor 12 this session',
     });
     assert.equal(statusText({ ...dead, deadTicks: retry_ticks - 1 }, false, 'en').heading, 'Floor 7');
     assert.deepEqual(statusText({ ...dead, deadTicks: retry_ticks }, false, 'en'), {
         heading: 'Floor 7 — tap to retry',
+        cause: 'The Ember caught you',
         subheading: 'Best floor 12 this session',
     });
     assert.equal(statusText({ ...dead, deadTicks: retry_ticks + 1 }, false, 'en').heading, 'Floor 7 — tap to retry');
     assert.deepEqual(statusText({ ...dead, deadTicks: retry_ticks }, false, 'tr'), {
         heading: 'Kat 7 — tekrar için dokun',
+        cause: 'Kor yetişti',
         subheading: 'Bu oturumdaki en iyi kat: 12',
     });
+});
+
+test('the death cause stays visible while waiting and after retry unlocks in both languages', () =>
+{
+    let scene;
+    let ticks;
+
+    scene = { ...dead, deathCause: 'vanish', events: [] };
+    for (ticks of [0, retry_ticks])
+    {
+        scene = { ...scene, deadTicks: ticks };
+        assert.equal(statusText(scene, false, 'en').cause, 'A crystal step faded away');
+        assert.equal(statusText(scene, false, 'tr').cause, 'Kristal basamak eridi');
+    }
 });
 
 test('start status keeps the movement and start instructions', () =>

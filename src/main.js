@@ -49,6 +49,13 @@ const mode = p.tutorial || !save.progress.tutorialDone ? 'tutorial' : 'normal';
 const normal_seed = p.seed ?? randomSeed();
 let game = createGame(normal_seed, p, p.rules.minViewHeight, mode);
 const speech = createSpeech(document, audio, storage, save, lang, normal_seed);
+const query = new URLSearchParams(window.location.search);
+let death_log = null;
+if (query.get('debug') === '1')
+{
+  const { createDeathLog } = await import('./ui/death-log.js');
+  death_log = createDeathLog(document, lang, p.rules.step);
+}
 let alpha = 0;
 let lastTime = null;
 let paused = document.hidden;
@@ -90,7 +97,7 @@ function frame(now) {
     } else if (!paused) {
       if (controls.start && p.seed === null && canRetry(game))
         controls.seed = randomSeed();
-      const next = advance(game, frameDt, controls);
+      const next = advance(game, frameDt, controls, p, death_log?.record);
       ({ game, alpha } = next);
       events = next.events;
       if (next.steps) input.consumePresses();
@@ -99,11 +106,12 @@ function frame(now) {
     skip_button.hidden = paused || !game.tutorial || game.state === 'ready';
     speech(game, events, frameDt, paused, input.device());
     render(game, alpha, frameDt, paused);
+    death_log?.show(paused);
   }
   requestAnimationFrame(frame);
 }
 
 resize();
-const fire_preview = new URLSearchParams(window.location.search).get('fire-preview') === '1';
+const fire_preview = query.get('fire-preview') === '1';
 const render = await createRenderer(canvas, p, game.cameraY, fire_preview, lang);
 requestAnimationFrame(frame);
