@@ -164,7 +164,12 @@ export function createAudioBridge(button, {
     let zone;
 
     music_paused = paused;
-    if (game.params && Number.isFinite(game.cameraY))
+    if (game.mode === 'boss')
+    {
+      score.zone = zoneId(game.zone);
+      score.lap = 1;
+    }
+    else if (game.params && Number.isFinite(game.cameraY))
     {
       if (opening_y === undefined || game.state === 'ready' || score.state === 'dead' && game.state === 'running')
         opening_y = -game.params.rules.groundScreenFraction * game.viewHeight;
@@ -173,11 +178,29 @@ export function createAudioBridge(button, {
       score.lap = Math.max(1, Math.ceil(zone / 7));
     }
     score.state = game.state;
+    if (game.mode === 'boss' && game.state !== 'running')
+      score.state = 'ready';
     score.mode = game.mode ?? game.params?.mode;
     score.danger = game.danger;
     if (game.state !== 'running')
       score.fill = false;
     return (syncMusic());
+  }
+
+  function bossSound(type, state)
+  {
+    if (type === 'player_hit')
+    {
+      play('enemy_bump');
+      if (state.kind === 'rock')
+        play('crumble');
+    }
+    else if (type === 'player_dash')
+      play('dash', state);
+    else if (type === 'victory')
+      play('milestone', { floor: 200 });
+    else if (type === 'defeat')
+      play('death');
   }
 
   return {
@@ -189,6 +212,11 @@ export function createAudioBridge(button, {
       if (game.state === 'running' && previousState !== 'running') play('ui_start');
       previousState = game.state;
       for (const { type, ...state } of events) {
+        if (game.mode === 'boss')
+        {
+          bossSound(type, state);
+          continue;
+        }
         if (type === 'say' || type === 'finish' || type === 'tutorial_respawn')
           continue;
         if (type === 'speed_up')

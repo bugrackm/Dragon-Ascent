@@ -1,3 +1,4 @@
+import { WARDENS } from './boss/wardens.js';
 import { STAGES, UPGRADES } from './evolution.js';
 import { LANGUAGES } from './i18n.js';
 
@@ -43,6 +44,25 @@ function count(value, max = Number.MAX_SAFE_INTEGER)
     return (Math.min(max, Math.max(0, Math.floor(value))));
 }
 
+function restoreWardens(progress, records)
+{
+    let id;
+    let record;
+    let time;
+
+    for ({ id } of WARDENS)
+    {
+        record = records?.[id];
+        if (record?.beaten !== true)
+            continue;
+        time = record.bestTime;
+        if (!Number.isFinite(time) || time <= 0)
+            time = null;
+        progress.wardens ??= {};
+        progress.wardens[id] = { beaten: true, bestTime: time };
+    }
+}
+
 function restore(save, data)
 {
     let settings;
@@ -67,7 +87,8 @@ function restore(save, data)
     progress = data.progress;
     save.progress.tutorialDone = progress?.tutorialDone === true;
     save.progress.lapSeen = progress?.lapSeen === true;
-    if (progress?.bossUnlocked === true)
+    restoreWardens(save.progress, progress?.wardens);
+    if (progress?.bossUnlocked === true || save.stats.bestFloor >= 200)
         save.progress.bossUnlocked = true;
     save.progress.seenItems = seenIds(progress?.seenItems);
     save.progress.seenZones = seenIds(progress?.seenZones);
@@ -166,13 +187,17 @@ export function bankRun(save, game)
 {
     let stats;
     let scales;
+    let progress;
 
     if (game.mode !== 'normal' || game.state !== 'dead')
         return (save);
+    progress = save.progress;
+    if (game.floor >= 200 && !progress.bossUnlocked)
+        progress = { ...progress, bossUnlocked: true };
     stats = save.stats;
     scales = count(save.wallet.scales + game.coins);
     return ({
-        ...save,
+        ...save, progress,
         wallet: { ...save.wallet, scales },
         stats: {
             ...stats,
@@ -180,6 +205,26 @@ export function bankRun(save, game)
             runs: count(stats.runs + 1),
             scalesEarned: count(stats.scalesEarned + game.coins),
         },
+    });
+}
+
+export function bankVictory(save, id, time, reward)
+{
+    let records;
+    let best;
+    let scales;
+    let earned;
+
+    records = save.progress.wardens;
+    best = Math.min(records?.[id]?.bestTime ?? Infinity, time);
+    records = { ...records, [id]: { beaten: true, bestTime: best } };
+    scales = count(save.wallet.scales + reward);
+    earned = count(save.stats.scalesEarned + reward);
+    return ({
+        ...save,
+        wallet: { ...save.wallet, scales },
+        stats: { ...save.stats, scalesEarned: earned },
+        progress: { ...save.progress, wardens: records },
     });
 }
 

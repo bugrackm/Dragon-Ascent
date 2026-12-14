@@ -188,7 +188,7 @@ test('subscreens close on Back or Escape and feature gates respect saved Wardens
         assert.equal(transition(flow, 'escape').screen, 'main');
         assert.equal(transition(flow, 'back').screen, 'main');
     }
-    assert.deepEqual(menuOptions(menu.save), { intro: false, wardens: false, locked: false });
+    assert.deepEqual(menuOptions(menu.save), { intro: false, wardens: true, locked: true });
     flags = { intro: true, boss: true };
     assert.deepEqual(menuOptions(menu.save, flags), { intro: true, wardens: true, locked: true });
     unlocked = loadSave({ getItem: () => '{"version":1,"progress":{"bossUnlocked":true}}' });

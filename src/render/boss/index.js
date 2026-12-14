@@ -1,0 +1,189 @@
+import { DASH_COOLDOWN } from '../../boss/fight.js';
+import { PROJECTILE_FRAMES, WARDEN_FRAMES } from '../../boss-frames.js';
+import { translate } from '../../i18n.js';
+import { clamp } from '../../params.js';
+import { HUD } from '../../theme.js';
+import { drawItemIcon } from '../items.js';
+import { createArenaSky } from '../sky.js';
+import { drawAnchored, drawFrame, loadAtlas } from '../sprites.js';
+import { drawProjectiles } from './hazards.js';
+
+let loading;
+let art;
+
+export async function loadBossArt()
+{
+    loading ??= Promise.all([loadAtlas('assets/boss/wardens.png'), loadAtlas('assets/boss/projectiles.png')]);
+    art = await loading;
+    return (art[0]);
+}
+
+function tinted(atlas, colors)
+{
+    let canvas;
+    let ctx;
+    let kind;
+    let frame;
+
+    canvas = document.createElement('canvas');
+    canvas.width = atlas.width;
+    canvas.height = atlas.height;
+    ctx = canvas.getContext('2d');
+    ctx.drawImage(atlas, 0, 0);
+    ctx.globalCompositeOperation = 'source-atop';
+    for (kind of Object.keys(colors))
+    {
+        frame = PROJECTILE_FRAMES[kind];
+        ctx.fillStyle = colors[kind];
+        if (kind === 'all')
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        else
+            ctx.fillRect(frame.x, frame.y, frame.w, frame.h);
+    }
+    return (canvas);
+}
+
+function drawWarden(ctx, game, atlas, flash, motion)
+{
+    let boss;
+    let pose;
+    let frame;
+    let box;
+    let x;
+    let y;
+    let w;
+    let h;
+
+    boss = game.boss;
+    pose = 'idle';
+    if (boss.phase === 2)
+        pose = 'rage';
+    else if (game.attack && game.tick < game.attack.launch + 30)
+        pose = 'attack';
+    frame = WARDEN_FRAMES[game.id + '_' + pose];
+    box = frame.hurt_box;
+    x = boss.x - (box.x + box.w / 2) * boss.scale;
+    y = boss.y - (box.y + box.h / 2) * boss.scale;
+    w = frame.w * boss.scale;
+    h = frame.h * boss.scale;
+    if (motion && game.tick - boss.phaseTick < 36)
+        x += 6 * Math.sin(game.tick * 0.8);
+    drawFrame(ctx, atlas, frame, x, y, w, h);
+    if (game.tick - boss.hitTick < 7)
+    {
+        ctx.globalAlpha = 0.48 * (1 - (game.tick - boss.hitTick) / 7);
+        drawFrame(ctx, flash, frame, x, y, w, h);
+        ctx.globalAlpha = 1;
+    }
+}
+
+function drawPlayer(ctx, game, skin, atlas)
+{
+    let player;
+    let frame;
+    let scale;
+    let chest;
+
+    player = game.player;
+    frame = skin.frames.glide;
+    if (player.rising)
+        frame = skin.frames['flap_' + (1 + Math.floor(game.tick / 11) % 4)];
+    else if (game.tick < player.dashUntil)
+        frame = skin.frames.soar;
+    scale = 40 * skin.draw_scale / skin.foot_span;
+    chest = frame.foot_y - skin.frames.glide.h * 0.42;
+    if (game.tick < player.immuneUntil && Math.floor(game.tick / 7) % 2 === 0)
+        ctx.globalAlpha = 0.38;
+    drawAnchored(ctx, atlas, frame, player.x, player.y, frame.anchor_x, chest, scale, player.facing < 0);
+    ctx.globalAlpha = 1;
+}
+
+function heart(ctx, x, y, full)
+{
+    ctx.beginPath();
+    ctx.moveTo(x, y + 16);
+    ctx.bezierCurveTo(x - 36, y - 7, x - 12, y - 24, x, y - 11);
+    ctx.bezierCurveTo(x + 12, y - 24, x + 36, y - 7, x, y + 16);
+    ctx.fillStyle = full ? '#ea422f' : HUD.slate;
+    ctx.fill();
+    ctx.strokeStyle = HUD.ink;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffdc8c';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    if (full)
+    {
+        ctx.fillStyle = '#ffbda1';
+        ctx.beginPath();
+        ctx.arc(x - 8, y - 7, 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function drawStatus(ctx, game, items)
+{
+    let y;
+    let x;
+    let i;
+    let ready;
+
+    y = game.viewHeight - 53;
+    x = game.params.rules.width - 49;
+    ready = clamp(1 - (game.player.dashReady - game.tick) / DASH_COOLDOWN, 0, 1);
+    for (i = 0; i < 3; i++)
+        heart(ctx, 43 + 44 * i, y, i < game.player.hearts);
+    ctx.beginPath();
+    ctx.arc(x, y, 28, 0, 2 * Math.PI);
+    ctx.fillStyle = HUD.slate;
+    ctx.fill();
+    ctx.strokeStyle = HUD.ink;
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, 28, -Math.PI / 2, Math.PI * (2 * ready - 0.5));
+    ctx.strokeStyle = ready === 1 ? HUD.fast : HUD.brass;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.globalAlpha = ready === 1 ? 1 : 0.46;
+    drawItemIcon(ctx, items, 'dash', x, y, 39);
+    ctx.globalAlpha = 1;
+}
+
+export function createBossPainter(ctx, cache, items)
+{
+    let wardens;
+    let projectiles;
+    let sky;
+    let flash;
+    let warm;
+    let label;
+    let hp;
+    let motion;
+
+    [wardens, projectiles] = art;
+    sky = createArenaSky(ctx, cache);
+    flash = tinted(wardens, { all: '#fff' });
+    warm = tinted(projectiles, { rock: '#ff5b172e', fist: '#ed5c203f', fireball: '#ffed4994' });
+    label = document.querySelector('#boss-health label');
+    hp = document.querySelector('#boss-hp');
+    motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    return (function paint(game, lang, skin, dragon)
+    {
+        let name;
+
+        name = translate(lang, 'boss.' + game.id);
+        if (label.textContent !== name)
+            label.textContent = name;
+        if (hp.max !== game.boss.maxHp)
+            hp.max = game.boss.maxHp;
+        if (hp.value !== game.boss.hp)
+            hp.value = game.boss.hp;
+        sky(game, game.tick * game.params.rules.step);
+        drawWarden(ctx, game, wardens, flash, !motion.matches);
+        drawProjectiles(ctx, warm, game);
+        drawPlayer(ctx, game, skin, dragon);
+        drawStatus(ctx, game, items);
+    });
+}

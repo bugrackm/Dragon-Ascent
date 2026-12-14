@@ -1,3 +1,4 @@
+import { createBossPainter, loadBossArt } from './boss/index.js';
 import { DEFAULT_DRAGON_STAGE, DRAGON_SKINS, DRAGON_STAGES } from '../dragon-skins.js';
 import { drawFrame, loadAtlas } from './sprites.js';
 import { WORLD_FRAMES } from '../world-frames.js';
@@ -95,24 +96,31 @@ function renderEffects(hud, game) {
   return labels.join(', ') || 'none';
 }
 
-export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
+export async function createRenderer(canvas, p, opening_y, fire_preview, lang, mode)
 {
   let stage;
   let skin;
   let icon;
+  let dragon;
+  let draw_boss;
+  let opening_zone;
 
   stage = p.dragonStage ?? DEFAULT_DRAGON_STAGE;
   skin = DRAGON_STAGES[stage];
   if (stage === DEFAULT_DRAGON_STAGE)
     skin = DRAGON_SKINS[p.skin] ?? skin;
   const cache = createBackdropCache();
-  const opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
+  opening_zone = 0;
+  if (mode !== 'boss')
+    opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
   const [atlas, dragon_atlas, item_atlas, fire_atlas, region_atlas] = await Promise.all([
     loadAtlas('assets/world/world.png'), loadAtlas(skin.atlas), loadAtlas('assets/items/items.png'),
     loadAtlas('assets/fire/fire.png'), loadAtlas('assets/world/regions.png'),
+    mode === 'boss' ? loadBossArt() : null,
     cache.get(opening_zone, false).ready, document.fonts.load(hudFont(20)),
   ]);
   const ctx = canvas.getContext('2d', { alpha: false });
+  dragon = dragon_atlas;
   let draw_sky = createSky(ctx, p, cache, lang);
   let draw_dragon = createDragonPainter(p, skin, dragon_atlas);
   const draw_fire = createRisingFire(ctx, fire_atlas, p.rules.width);
@@ -155,7 +163,11 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
     next = DRAGON_STAGES[stage];
     image = await loadAtlas(next.atlas);
     if (stage === params.dragonStage)
+    {
+      skin = next;
+      dragon = image;
       draw_dragon = createDragonPainter(params, next, image);
+    }
   }
 
   return (function render(game, alpha, frame_dt, paused, language = lang)
@@ -171,6 +183,12 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
       draw_sky = createSky(ctx, p, cache, lang);
     }
     ctx.setTransform(canvas.width / p.rules.width, 0, 0, canvas.height / game.viewHeight, 0, 0);
+    if (game.mode === 'boss')
+    {
+      draw_boss ??= createBossPainter(ctx, cache, item_atlas);
+      draw_boss(game, lang, skin, dragon);
+      return;
+    }
     const speed = Math.abs(game.player.vx);
     const fast = speed >= threshold;
     time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;

@@ -11,6 +11,10 @@
   <main id="stage" aria-label="Dragon Ascent" data-i18n-label="app.title">
     <canvas id="world" aria-label="Tower playfield" data-i18n-label="aria.playfield"></canvas>
     <header id="hud">
+      <div id="boss-health" hidden>
+        <label for="boss-hp"></label>
+        <div class="speed-track"><progress id="boss-hp"></progress></div>
+      </div>
       <div class="floor-counter"><span data-i18n="hud.floor">Floor</span> <strong id="floor">0</strong></div>
       <div class="speed-row">
         <span data-i18n="hud.speed">Speed</span>
@@ -87,6 +91,18 @@
         </button>
       </div>
     </template>
+    <template id="warden-card">
+      <article>
+        <canvas width="176" height="176" aria-hidden="true"></canvas>
+        <div>
+          <h3></h3>
+          <small class="people"></small>
+          <small class="prize"></small>
+          <small class="beaten"></small>
+        </div>
+        <button data-action="fight"></button>
+      </article>
+    </template>
     <div id="menus" hidden>
       <div id="menu-speech"></div>
       <section tabindex="-1" class="panel" id="main" aria-labelledby="game-title" hidden>
@@ -115,6 +131,19 @@
           <span id="best"></span>
           <span class="wallet"><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span></span>
         </footer>
+      </section>
+      <section tabindex="-1" class="panel" id="selection" aria-labelledby="wardens-title" hidden>
+        <h2 id="wardens-title" data-i18n="boss.title"></h2>
+        <div id="cards"></div>
+        <button data-action="back" data-i18n="common.back"></button>
+      </section>
+      <section tabindex="-1" class="panel" id="boss-result" aria-labelledby="verdict" hidden>
+        <p class="divider" id="opponent"></p>
+        <h2 id="verdict"></h2>
+        <p id="fight-time"></p>
+        <span id="prize"><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span></span>
+        <button class="primary" data-action="again" data-i18n="over.again"></button>
+        <button data-action="back" data-i18n="common.back"></button>
       </section>
       <section tabindex="-1" class="panel" id="dragon" aria-labelledby="dragon-title" hidden>
         <header>

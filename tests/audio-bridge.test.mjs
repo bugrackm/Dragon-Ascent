@@ -274,3 +274,25 @@ test('live settings update the two buses and share mute state with the HUD', () 
   assert.equal(muted, false);
   assert.equal(pressed, 'false');
 });
+
+test('Warden events use the existing effects and stop the danger fallback after combat', () =>
+{
+  let bridge;
+  let calls;
+  let game;
+
+  ({ bridge, calls } = setup());
+  game = { mode: 'boss', state: 'running', zone: 0, danger: 1 };
+  bridge.update(game, [
+    { type: 'boss_attack', kind: 'rock' }, { type: 'player_hit', kind: 'rock' },
+    { type: 'boss_hit', damage: 1 }, { type: 'player_dash', direction: -1 },
+  ], false);
+  bridge.update({ ...game, state: 'victory' }, [{ type: 'victory' }], false);
+  bridge.update({ ...game, state: 'defeat' }, [{ type: 'defeat' }], false);
+  assert.deepEqual(calls, [
+    ['mute', false], ['play', 'ui_start', {}], ['play', 'enemy_bump', {}],
+    ['play', 'crumble', {}], ['play', 'dash', { direction: -1 }],
+    ['startLoop', 'danger', { danger: 1 }], ['play', 'milestone', { floor: 200 }],
+    ['stopLoop', 'danger'], ['play', 'death', {}],
+  ]);
+});
