@@ -37,15 +37,18 @@ applyStaticText(document, lang);
 const stage = document.querySelector('#stage');
 const canvas = document.querySelector('#world');
 const audio = createAudioBridge(document.querySelector('#mute-sound'));
-const input = createInput(stage, document.querySelector('#item-slots'));
+const skip_button = document.querySelector('#skip-tutorial');
+const input = createInput(stage, document.querySelector('#item-slots'), skip_button);
 
 function randomSeed() {
   const words = crypto.getRandomValues(new Uint32Array(2));
   return Array.from(words, (word) => word.toString(16).padStart(8, '0')).join('');
 }
 
-let game = createGame(p.seed ?? randomSeed(), p);
-const speech = createSpeech(document, audio, storage, save, lang, game.seed);
+const mode = p.tutorial || !save.progress.tutorialDone ? 'tutorial' : 'normal';
+const normal_seed = p.seed ?? randomSeed();
+let game = createGame(normal_seed, p, p.rules.minViewHeight, mode);
+const speech = createSpeech(document, audio, storage, save, lang, normal_seed);
 let alpha = 0;
 let lastTime = null;
 let paused = document.hidden;
@@ -93,7 +96,8 @@ function frame(now) {
       if (next.steps) input.consumePresses();
     }
     audio.update(game, events, paused);
-    speech(game, events, frameDt, paused);
+    skip_button.hidden = paused || !game.tutorial || game.state === 'ready';
+    speech(game, events, frameDt, paused, input.device());
     render(game, alpha, frameDt, paused);
   }
   requestAnimationFrame(frame);

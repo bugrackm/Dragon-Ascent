@@ -57,6 +57,7 @@ const tuning = {
   seed: null,         // seed: any string, including the empty string
   skin: DEFAULT_DRAGON_SKIN,
   lang: null,         // dil: tr or en
+  tutorial: false,    // egitim: 1
   resetSave: false,   // sifirla: 1
   debug: false,       // debug: 0 or 1
   rules: Object.freeze({
@@ -243,6 +244,7 @@ export function parseParams(searchString = '') {
   }
   params.boost = readList(query, 'sicrama', [[300, DEFAULTS.rules.maxVerticalSpeed], [0.1, 3]], DEFAULTS.boost);
   params.seed = query.get('seed');
+  params.tutorial = query.get('egitim') === '1';
   params.resetSave = query.get('sifirla') === '1';
 
   return (resolveParams(params));

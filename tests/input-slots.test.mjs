@@ -64,3 +64,41 @@ test('a second finger selects without steering or flicking, while the first can 
     assert.equal(input.read().use, true);
     assert.equal(input.read().left, false);
 });
+
+test('coarse pointer defaults, last device and skip do not leak input into the next run', (t) =>
+{
+    let stage;
+    let skip;
+    let input;
+    let event;
+
+    globalThis.window = new EventTarget();
+    t.after(() => delete globalThis.window);
+    window.matchMedia = (query) =>
+    {
+        assert.equal(query, '(pointer: coarse)');
+        return ({ matches: true });
+    };
+    stage = new EventTarget();
+    stage.getBoundingClientRect = () => ({ left: 0, width: 320 });
+    stage.setPointerCapture = () => {};
+    skip = new EventTarget();
+    input = createInput(stage, new EventTarget(), skip);
+    assert.equal(input.device(), 'touch');
+    send(window, 'keydown', { code: 'Space' });
+    assert.equal(input.device(), 'keys');
+    send(stage, 'pointerdown', { pointerType: 'touch', pointerId: 1, button: 0, clientX: 24 });
+    assert.equal(input.device(), 'touch');
+    send(stage, 'pointerdown', { pointerType: 'mouse', pointerId: 2, button: 0, clientX: 230 });
+    assert.equal(input.device(), 'keys');
+    assert.equal(input.read().right, true);
+    event = send(skip, 'pointerdown', { button: 0 });
+    assert.ok(event.cancelBubble);
+    event = send(skip, 'keydown', { code: 'Space' });
+    assert.ok(event.cancelBubble);
+    event = send(skip, 'click', {});
+    assert.ok(event.cancelBubble);
+    assert.deepEqual(input.read(), { skip: true });
+    input.consumePresses();
+    assert.deepEqual(input.read(), { left: false, right: false, start: false, use: false, swipe: 0, slot: undefined });
+});

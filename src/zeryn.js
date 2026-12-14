@@ -68,6 +68,29 @@ function runReaction(session, game, events, save)
     return (zoneReaction(session, game, save));
 }
 
+function tutorialReaction(session, events, save, lang, portrait)
+{
+    let lines;
+    let event;
+    let key;
+
+    lines = [];
+    for (event of events)
+    {
+        if (event.type === 'say')
+        {
+            key = event.context ?? event.key;
+            lines.push({ key, text: translate(lang, key), hints: event.hints, reminder: !!event.context, portrait });
+        }
+        if (event.type === 'finish')
+        {
+            session = { ...session, welcomed: true };
+            save = { ...save, progress: { ...save.progress, tutorialDone: true } };
+        }
+    }
+    return ({ session, save, lines });
+}
+
 export function stepZeryn(session, game, events, save, lang, choose, portrait = 3)
 {
     let key;
@@ -75,12 +98,22 @@ export function stepZeryn(session, game, events, save, lang, choose, portrait = 
     let opening_y;
     let event;
 
+    if (game.tutorial && game.state === 'running')
+        return (tutorialReaction(session, events, save, lang, portrait));
+    if (game.state === 'ready')
+    {
+        for (event of events)
+        {
+            if (event.type === 'finish')
+                return (tutorialReaction(session, events, save, lang, portrait));
+        }
+    }
     line = null;
     if (game.state === 'ready' && !session.welcomed)
     {
         session = { ...session, welcomed: true };
         key = 'zeryn.welcome.first';
-        if (save.progress.tutorialDone)
+        if (save.progress.tutorialDone && !game.tutorial)
         {
             key = 'zeryn.welcome.again.' + choose(session.variant);
             session = { ...session, variant: session.variant + 1 };

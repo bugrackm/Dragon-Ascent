@@ -135,6 +135,29 @@ body {
   gap: 4px;
 }
 
+.readouts { align-items: center; }
+
+#skip-tutorial {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 5px 17px;
+  color: var(--parchment);
+  background: var(--slate) content-box;
+  border: 0;
+  border-image: url("./assets/hud/panel.webp") 40 fill / 12px stretch;
+  font: inherit;
+  font-size: 14px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#speech .hint:not(:empty) {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.88em;
+  color: var(--fast);
+}
+
 #speech {
   appearance: none;
   display: flex;

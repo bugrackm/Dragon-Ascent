@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGame } from '../src/game.js';
+import { createGame, stepGame } from '../src/game.js';
 import { translate } from '../src/i18n.js';
 import { parseParams } from '../src/params.js';
 import { loadSave } from '../src/save.js';
@@ -24,7 +24,7 @@ function setup()
 
     button = new EventTarget();
     button.disabled = false;
-    parts = { img: {}, '.spoken': {}, '.remaining': {} };
+    parts = { img: {}, '.spoken': {}, '.remaining': {}, '.hint': {} };
     button.querySelector = (selector) => parts[selector];
     announcements = [];
     blips = [];
@@ -127,4 +127,44 @@ test('running disables skips, one pickup writes once, death interrupts and retry
     assert.match(ui.parts['.spoken'].textContent, /^(Again|Ember food|Get up)/);
     ui.update(RUN, [], 0, false);
     assert.equal(ui.button.hidden, true);
+});
+
+test('tutorial hints follow the last input silently and skip saves once before normal play', () =>
+{
+    let ui;
+    let game;
+    let dt;
+    let blips;
+
+    ui = setup();
+    dt = READY.params.rules.step;
+    game = createGame('next', READY.params, READY.viewHeight, 'tutorial');
+    ui.update(game, [], 0, false);
+    assert.equal(ui.parts['.remaining'].textContent, translate('en', 'zeryn.welcome.first'));
+    game = stepGame(game, { start: true }, dt);
+    ui.update(game, game.events, 4 / 34, false, 'touch');
+    assert.equal(ui.parts['.hint'].textContent, translate('en', 'hint.move.touch'));
+    assert.equal(ui.parts['.spoken'].textContent, 'I ju');
+    blips = ui.blips.length;
+    ui.update(game, [{ type: 'pickup', kind: 'wings' }], 0, false, 'keys');
+    assert.equal(ui.parts['.hint'].textContent, translate('en', 'hint.move.keys'));
+    assert.equal(ui.parts['.spoken'].textContent, 'I ju');
+    assert.equal(ui.blips.length, blips);
+    assert.equal(ui.writes.length, 0);
+    ui.update(game, [], 9, false);
+    blips = ui.blips.length;
+    game = stepGame({ ...game, tick: 14 / dt - 1 }, {}, dt);
+    ui.update(game, game.events, 0.1, false);
+    assert.equal(ui.parts['.spoken'].textContent, translate('en', 'tut.run'));
+    assert.equal(ui.blips.length, blips);
+    game = stepGame(game, { skip: true }, dt);
+    ui.update(game, game.events, 0, false);
+    assert.equal(ui.parts['.remaining'].textContent, translate('en', 'tut.done'));
+    assert.equal(ui.parts['.hint'].textContent, '');
+    assert.equal(ui.writes.length, 1);
+    assert.equal(ui.writes[0].progress.tutorialDone, true);
+    game = stepGame(game, { start: true }, dt);
+    ui.update(game, game.events, dt, false);
+    assert.equal(ui.button.hidden, true);
+    assert.equal(ui.writes.length, 1);
 });

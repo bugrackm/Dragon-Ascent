@@ -6,7 +6,7 @@ export function createDialogue()
     return ({ current: null, waiting: [], elapsed: 0, visible: 0, letters: 0 });
 }
 
-export function queueLine(dialogue, line)
+export function queueLine(dialogue, line, limit = 2)
 {
     let waiting;
     let other;
@@ -14,7 +14,7 @@ export function queueLine(dialogue, line)
     waiting = dialogue.waiting;
     if (!dialogue.current)
         return ({ ...dialogue, current: line });
-    if (waiting.length >= 2 || dialogue.current.key === line.key)
+    if (waiting.length >= limit || dialogue.current.key === line.key)
         return (dialogue);
     for (other of waiting)
     {

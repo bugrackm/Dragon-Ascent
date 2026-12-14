@@ -156,8 +156,11 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
     death_line_y = deathLineAt(game.cameraY, game.viewHeight) - game.cameraY;
     if (fire_preview)
       death_line_y -= 140;
-    draw_fire(game.viewHeight, death_line_y, fire_time);
-    drawFireWarning(ctx, game.warning, p.rules.width, game.viewHeight, time);
+    if (!game.tutorial || game.tutorial.awake || fire_preview)
+    {
+      draw_fire(game.viewHeight, death_line_y, fire_time);
+      drawFireWarning(ctx, game.warning, p.rules.width, game.viewHeight, time);
+    }
     const activeEffects = renderEffects(effectsHud, game);
     render_inventory(game.inventory, !paused && game.state === 'running');
     if (floor.textContent !== String(game.floor))
