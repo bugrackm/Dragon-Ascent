@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createAudioBridge } from '../src/audio-bridge.js';
 import { VARIANT_KEY, variationFor } from '../src/audio/variants.js';
-import { loadSave } from '../src/save.js';
+import { createSaveStore, loadSave } from '../src/save.js';
 
 function mockStorage(values = {}) {
   return {
@@ -232,4 +232,45 @@ test('the bridge reads picks once and varies only new plays, including loop star
   assert.equal(plays.length, 6);
   for (i = 0; i < plays.length; i++)
     assert.equal(plays[i].variation, variationFor(i));
+});
+
+test('live settings update the two buses and share mute state with the HUD', () =>
+{
+  let store;
+  let button;
+  let volumes;
+  let muted;
+  let pressed;
+  let bridge;
+
+  store = createSaveStore(mockStorage());
+  button = new EventTarget();
+  volumes = {};
+  button.setAttribute = (name, value) =>
+  {
+    if (name === 'aria-pressed')
+      pressed = value;
+  };
+  bridge = createAudioBridge(button, {
+    store, gestures: new EventTarget(),
+    engine: {
+      setVolumes(values)
+      {
+        Object.assign(volumes, values);
+      },
+      mute(value)
+      {
+        muted = value;
+      },
+    },
+  });
+  store.update({ ...store.current, settings: { music: 0.22, sfx: 0.56, muted: true } });
+  bridge.applySettings();
+  assert.deepEqual(volumes, { music: 0.22, sfx: 0.56 });
+  assert.equal(pressed, 'true');
+  assert.equal(muted, true);
+  button.dispatchEvent(new Event('click'));
+  assert.equal(store.current.settings.muted, false);
+  assert.equal(muted, false);
+  assert.equal(pressed, 'false');
 });

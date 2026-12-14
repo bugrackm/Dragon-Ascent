@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title data-i18n="app.title">Dragon Ascent</title>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./menus.css">
 </head>
 <body>
   <main id="stage" aria-label="Dragon Ascent" data-i18n-label="app.title">
@@ -30,6 +31,11 @@
           <path d="M3 9h4l5-4v14l-5-4H3z"/>
           <path class="speaker-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
           <path class="speaker-slash" d="m3 2 18 20"/>
+        </svg>
+      </button>
+      <button id="pause-run" type="button" data-i18n-label="aria.pause" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+          <path d="M6 5h4v14H6zM14 5h4v14h-4z"/>
         </svg>
       </button>
       <div class="hud-extra">
@@ -59,14 +65,120 @@
         </aside>
       </div>
     </header>
-    <div id="status">
+    <div id="status" hidden>
       <div class="status-panel">
         <p id="status-title" data-i18n="status.move">Hold left / right side to move</p>
-        <p id="status-cause" hidden></p>
         <p id="status-detail" data-i18n="status.start">Tap to start</p>
       </div>
     </div>
     <div id="item-slots" role="group" aria-label="Item slots" data-i18n-label="aria.slots" hidden></div>
+    <template id="ability">
+      <div class="ability">
+        <span></span>
+        <div class="track" aria-hidden="true"><div></div><div></div></div>
+        <small></small>
+      </div>
+    </template>
+    <template id="upgrade">
+      <div class="pair">
+        <div><span></span><div class="pips" role="img"></div></div>
+        <button data-action="upgrade">
+          <canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span>
+        </button>
+      </div>
+    </template>
+    <div id="menus" hidden>
+      <div id="menu-speech"></div>
+      <section tabindex="-1" class="panel" id="main" aria-labelledby="game-title" hidden>
+        <div class="crest"><img alt="" draggable="false"></div>
+        <h1 id="game-title" data-i18n="app.title"></h1>
+        <p class="divider" data-i18n="menu.subtitle"></p>
+        <button class="primary" data-action="climb" data-i18n="menu.climb"></button>
+        <button data-action="dragon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20C7 17 3 10 18 4l4-2-3 8-4 1 3 1-3 5-6 1-2 4M4 21l9-10"/></svg>
+          <span data-i18n="menu.dragon"></span>
+        </button>
+        <button data-action="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M10 2h4l1 3 3 1 3-1 2 4-3 2v2l3 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 3-2v-2L1 9l2-4 3 1 3-1z"/></svg>
+          <span data-i18n="menu.settings"></span>
+        </button>
+        <button data-action="tutorial">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v14"/></svg>
+          <span data-i18n="menu.tutorial"></span>
+        </button>
+        <button id="intro" data-action="intro" data-i18n="menu.intro" hidden></button>
+        <button id="wardens" data-action="wardens" hidden>
+          <span data-i18n="menu.wardens"></span>
+          <small data-i18n="menu.wardens_locked"></small>
+        </button>
+        <footer>
+          <span id="best"></span>
+          <span class="wallet"><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span></span>
+        </footer>
+      </section>
+      <section tabindex="-1" class="panel" id="dragon" aria-labelledby="dragon-title" hidden>
+        <header>
+          <h2 id="dragon-title" data-i18n="dragon.title"></h2>
+          <span class="wallet"><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span></span>
+        </header>
+        <div class="crest"><img alt="" draggable="false"></div>
+        <div><h3 id="stage-name"></h3><span id="stage-number"></span></div>
+        <div id="abilities"></div>
+        <button class="primary" data-action="evolve">
+          <span data-i18n="dragon.evolve"></span>
+          <canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span id="cost"></span>
+        </button>
+        <small id="poor" data-i18n="dragon.poor"></small>
+        <p id="legend" data-i18n="dragon.max" hidden></p>
+        <h3 class="divider" data-i18n="dragon.upgrades"></h3>
+        <div id="upgrades"></div>
+        <button data-action="back" data-i18n="common.back"></button>
+      </section>
+      <section tabindex="-1" class="panel" id="settings" aria-labelledby="settings-title" hidden>
+        <h2 id="settings-title" data-i18n="settings.title"></h2>
+        <div class="pair">
+          <span data-i18n="settings.language"></span>
+          <div class="choices">
+            <button data-action="language" data-value="tr" lang="tr">TR</button>
+            <button data-action="language" data-value="en" lang="en">EN</button>
+          </div>
+        </div>
+        <label><span class="pair"><span data-i18n="settings.music"></span><span id="music-value"></span></span>
+          <input type="range" min="0" max="100" id="music">
+        </label>
+        <label><span class="pair"><span data-i18n="settings.effects"></span><span id="sfx-value"></span></span>
+          <input type="range" min="0" max="100" id="sfx">
+        </label>
+        <div class="pair"><span data-i18n="settings.sound"></span><button data-action="sound"></button></div>
+        <button class="danger" data-action="reset" data-i18n="settings.reset"></button>
+        <button data-action="back" data-i18n="common.back"></button>
+      </section>
+      <section tabindex="-1" class="panel" id="confirm" aria-labelledby="confirm-title" hidden>
+        <h2 id="confirm-title" data-i18n="settings.reset"></h2>
+        <p data-i18n="settings.reset_confirm"></p>
+        <button data-action="cancel" data-i18n="common.cancel"></button>
+        <button class="danger" data-action="confirm" data-i18n="settings.reset_yes"></button>
+      </section>
+      <section tabindex="-1" class="panel" id="pause" aria-labelledby="pause-title" hidden>
+        <h2 id="pause-title" data-i18n="pause.title"></h2>
+        <button class="primary" data-action="resume" data-i18n="pause.resume"></button>
+        <button data-action="settings" data-i18n="menu.settings"></button>
+        <button data-action="menu" data-i18n="pause.menu"></button>
+        <small data-i18n="pause.bank_note"></small>
+      </section>
+      <section tabindex="-1" class="panel" id="over" aria-labelledby="result" hidden>
+        <p class="divider" id="record" data-i18n="over.new_best"></p>
+        <h2 id="result"></h2>
+        <p id="cause"></p>
+        <div id="reward">
+          <div><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span id="earned"></span></div>
+          <small id="total"></small>
+        </div>
+        <button class="primary" data-action="again" data-i18n="over.again"></button>
+        <button class="highlight" data-action="dragon" data-i18n="dragon.can_evolve" hidden></button>
+        <button data-action="menu" data-i18n="over.menu"></button>
+      </section>
+    </div>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>

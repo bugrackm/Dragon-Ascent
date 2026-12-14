@@ -7,7 +7,6 @@ import { KICK_TIME } from '../game.js';
 import { translate } from '../i18n.js';
 import { clamp, tuningEntries, wingThreshold } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
-import { statusText } from '../status.js';
 import { zoneAtCamera } from '../theme.js';
 import { nextIntroduction } from '../world/generator.js';
 import { createDragonPainter } from './dragon.js';
@@ -100,6 +99,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
 {
   let stage;
   let skin;
+  let icon;
 
   stage = p.dragonStage ?? DEFAULT_DRAGON_STAGE;
   skin = DRAGON_STAGES[stage];
@@ -113,25 +113,22 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
     cache.get(opening_zone, false).ready, document.fonts.load(hudFont(20)),
   ]);
   const ctx = canvas.getContext('2d', { alpha: false });
-  const draw_sky = createSky(ctx, p, cache, lang);
-  const draw_dragon = createDragonPainter(p, skin, dragon_atlas);
+  let draw_sky = createSky(ctx, p, cache, lang);
+  let draw_dragon = createDragonPainter(p, skin, dragon_atlas);
   const draw_fire = createRisingFire(ctx, fire_atlas, p.rules.width);
   const floor = document.querySelector('#floor');
   const hurry = document.querySelector('#hurry');
   const coins = document.querySelector('#coins');
   const coin_count = document.querySelector('#coin-count');
-  const coin_icon = document.querySelector('#coin-icon');
   const fill = document.querySelector('#speed-fill');
   const mark = document.querySelector('#speed-mark');
   const status = document.querySelector('#status');
-  const title = document.querySelector('#status-title');
-  const cause_line = document.querySelector('#status-cause');
-  const detail = document.querySelector('#status-detail');
   const stats = document.querySelector('#stats');
   const render_inventory = createInventoryHud(document.querySelector('#item-slots'), item_atlas, p.rules.itemSlots, lang);
   const effectsHud = createEffectsHud(item_atlas);
   const threshold = wingThreshold(p);
-  drawFrame(coin_icon.getContext('2d'), atlas, WORLD_FRAMES.coin_front, 0, 0, coin_icon.width, coin_icon.height);
+  for (icon of document.querySelectorAll('#coin-icon, .coin'))
+    drawFrame(icon.getContext('2d'), atlas, WORLD_FRAMES.coin_front, 0, 0, icon.width, icon.height);
   mark.style.left = `${clamp(threshold / p.maxSpeed, 0, 1) * 100}%`;
 
   const frames = new Array(p.rules.debugFrames);
@@ -149,17 +146,37 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
     }
   }
 
-  return function render(game, alpha, frameDt, paused) {
+  async function changeStage(params)
+  {
+    let next;
+    let image;
+
+    stage = params.dragonStage;
+    next = DRAGON_STAGES[stage];
+    image = await loadAtlas(next.atlas);
+    if (stage === params.dragonStage)
+      draw_dragon = createDragonPainter(params, next, image);
+  }
+
+  return (function render(game, alpha, frame_dt, paused, language = lang)
+  {
     let time;
     let death_line_y;
 
+    if (stage !== game.params.dragonStage)
+      changeStage(game.params);
+    if (language !== lang)
+    {
+      lang = language;
+      draw_sky = createSky(ctx, p, cache, lang);
+    }
     ctx.setTransform(canvas.width / p.rules.width, 0, 0, canvas.height / game.viewHeight, 0, 0);
     const speed = Math.abs(game.player.vx);
     const fast = speed >= threshold;
     time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;
     drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas);
     if (!paused)
-      fire_time += clamp(frameDt, 0, p.rules.maxFrameDt);
+      fire_time += clamp(frame_dt, 0, p.rules.maxFrameDt);
     death_line_y = deathLineAt(game.cameraY, game.viewHeight) - game.cameraY;
     if (fire_preview)
       death_line_y -= 140;
@@ -169,36 +186,26 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
       drawFireWarning(ctx, game.warning, p.rules.width, game.viewHeight, time);
     }
     const activeEffects = renderEffects(effectsHud, game);
-    render_inventory(game.inventory, !paused && game.state === 'running');
+    render_inventory(game.inventory, !paused && game.state === 'running', lang);
     if (floor.textContent !== String(game.floor))
       floor.textContent = String(game.floor);
     if (coin_count.textContent !== String(game.coins))
     {
       coin_count.textContent = String(game.coins);
+      coins.dataset.i18nN = coin_count.textContent;
       coins.setAttribute('aria-label', translate(lang, 'aria.coins', { n: game.coins }));
     }
     hurry.hidden = paused || game.state !== 'running' || game.tick >= game.scroll.hurryUntil;
     fill.style.transform = `scaleX(${clamp(speed / p.maxSpeed, 0, 1)})`;
     fill.classList.toggle('fast', fast);
 
-    status.hidden = !paused && game.state === 'running';
-    if (!status.hidden)
-    {
-      const { heading, subheading, cause = '' } = statusText(game, paused, lang);
-      if (title.textContent !== heading)
-        title.textContent = heading;
-      if (cause_line.textContent !== cause)
-        cause_line.textContent = cause;
-      cause_line.hidden = cause === '';
-      if (detail.textContent !== subheading) detail.textContent = subheading;
-      detail.hidden = subheading === '';
-    }
+    status.hidden = paused || game.state !== 'ready';
 
     if (p.debug) {
-      if (frameDt > 0 && !paused) {
-        frames[frameIndex] = frameDt * 1000;
+      if (frame_dt > 0 && !paused) {
+        frames[frameIndex] = frame_dt * 1000;
         frameIndex = (frameIndex + 1) % frames.length;
-        debugElapsed += frameDt;
+        debugElapsed += frame_dt;
       }
       if (!stats.textContent || debugElapsed >= 0.15) {
         debugElapsed = 0;
@@ -212,5 +219,5 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
         stats.textContent = `vx ${game.player.vx.toFixed(0)}  vy ${game.player.vy.toFixed(0)}\nJump ${lastJump}\nScroll ${game.scroll.speed.toFixed(1)} u/s · Frame p95 ${p95} ms\nSeed ${game.seed || '(empty)'}\nNext platform: ${introduction}\nEffects: ${activeEffects}\nEnemies: ${game.tower.enemies.length}`;
       }
     }
-  };
+  });
 }

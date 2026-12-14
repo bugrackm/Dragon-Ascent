@@ -8,7 +8,7 @@ async function boot(t, search, storage)
     let view;
     let events;
     let root;
-    let button;
+    let elements;
     let hooks;
     let skip;
     let mute;
@@ -17,10 +17,9 @@ async function boot(t, search, storage)
     entry.search = search;
     view = {};
     events = new EventTarget();
-    button = Object.assign(new EventTarget(), { querySelector: () => ({}) });
+    elements = new Map();
     root = Object.assign(new EventTarget(), {
         documentElement: { style: { setProperty() {} } },
-        querySelector: () => button,
         querySelectorAll: () => [],
     });
     skip = new EventTarget();
@@ -31,7 +30,14 @@ async function boot(t, search, storage)
             return (skip);
         if (selector === '#mute-sound')
             return (mute);
-        return (button);
+        if (!elements.has(selector))
+        {
+            elements.set(selector, Object.assign(new EventTarget(), {
+                dataset: {}, append() {}, focus() {}, setAttribute() {},
+                querySelector: () => ({}), querySelectorAll: () => [],
+            }));
+        }
+        return (elements.get(selector));
     };
     globalThis.document = root;
     globalThis.window = Object.assign(events, { location: { search }, localStorage: storage });
@@ -60,12 +66,11 @@ async function boot(t, search, storage)
         delete globalThis.requestAnimationFrame;
         delete globalThis.testRender;
     });
-    button.setAttribute = () => {};
     await import(entry.href);
     return ({ root, skip, mute, events, view });
 }
 
-test('a start press resumes the paused game after clicking Skip', async (t) =>
+test('hiding a tutorial pauses it and Enter resumes without leaking Skip', async (t) =>
 {
     let root;
     let skip;
@@ -73,16 +78,24 @@ test('a start press resumes the paused game after clicking Skip', async (t) =>
     let view;
 
     ({ root, skip, events, view } = await boot(t, '?egitim=1&seed=pause'));
+    view.frame(0);
+    events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Enter' }));
+    view.frame(10);
+    assert.equal(view.game.state, 'running');
+    root.hidden = true;
+    root.dispatchEvent(new Event('visibilitychange'));
+    root.hidden = false;
     root.dispatchEvent(new Event('visibilitychange'));
     skip.dispatchEvent(new Event('click'));
-    view.frame(10);
+    view.frame(20);
     assert.equal(view.paused, true);
     assert.equal(view.game.params.dragonStage, 0);
     events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Enter' }));
     view.frame(30);
     assert.equal(view.paused, false);
     view.frame(50);
-    assert.equal(skip.hidden, true);
+    assert.equal(skip.hidden, false);
+    assert.equal(view.game.mode, 'tutorial');
 });
 
 test('a normal run banks once and shares the latest save with speech and mute', async (t) =>
@@ -121,8 +134,9 @@ test('a normal run banks once and shares the latest save with speech and mute', 
     assert.equal(ui.view.game.params.magnetTime, 9);
     assert.equal(ui.view.game.params.rules.magnetRadius, 420);
     ui.mute.dispatchEvent(new Event('click'));
-    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowRight' }));
     ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Enter' }));
+    assert.equal(ui.view.game.state, 'running');
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowRight' }));
     for (now = 100; now <= 7000; now += 100)
         ui.view.frame(now);
     game = ui.view.game;
@@ -137,4 +151,76 @@ test('a normal run banks once and shares the latest save with speech and mute', 
     assert.equal(saved.settings.muted, false);
     assert.equal(saved.wallet.scales, 44 + game.coins);
     assert.equal(saved.stats.runs, 2);
+});
+
+function menuClick(root, action, value)
+{
+    let menus;
+    let event;
+
+    menus = root.querySelector('#menus');
+    menus.closest = () =>
+    {
+        if (!action)
+            return (null);
+        return ({ dataset: { action, value } });
+    };
+    event = new Event('click');
+    menus.dispatchEvent(event);
+}
+
+test('menu controls save immediately, isolate steering, and resume or retry with a single input', async (t) =>
+{
+    let ui;
+    let storage;
+    let menus;
+    let now;
+    let step;
+    let saved;
+
+    storage = new Map();
+    storage.getItem = storage.get.bind(storage);
+    storage.setItem = storage.set.bind(storage);
+    storage.set('dragon-ascent.save', '{"version":1,"progress":{"tutorialDone":true}}');
+    ui = await boot(t, '?seed=keys&kayma0=500', storage);
+    ui.view.frame(0);
+    menus = ui.root.querySelector('#menus');
+    assert.equal(menus.dataset.screen, 'main');
+    menuClick(ui.root, 'settings');
+    menuClick(ui.root, 'language', 'tr');
+    menuClick(ui.root, 'sound');
+    menus.id = 'sfx';
+    menus.valueAsNumber = 31;
+    menus.dispatchEvent(new Event('input'));
+    saved = JSON.parse(storage.get('dragon-ascent.save'));
+    assert.equal(ui.root.documentElement.lang, 'tr');
+    assert.deepEqual(saved.settings, { lang: 'tr', sfx: 0.31, muted: true, music: 0.7 });
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape' }));
+    assert.equal(menus.dataset.screen, 'main');
+    menuClick(ui.root, 'climb');
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyP' }));
+    assert.equal(menus.dataset.screen, 'pause');
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowRight' }));
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Space' }));
+    assert.equal(menus.dataset.screen, 'play');
+    ui.view.frame(100);
+    assert.equal(ui.view.game.player.vx, 0);
+    ui.root.querySelector('#pause-run').dispatchEvent(new Event('click'));
+    assert.equal(menus.dataset.screen, 'pause');
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape' }));
+    assert.equal(menus.dataset.screen, 'play');
+    for (now = 200; now <= 10000 && menus.dataset.screen === 'play'; now += 100)
+        ui.view.frame(now);
+    assert.equal(menus.dataset.screen, 'over');
+    menuClick(ui.root);
+    assert.equal(menus.dataset.screen, 'over');
+    for (step = 0; step < 5; step++)
+    {
+        ui.view.frame(now);
+        now += 100;
+    }
+    menuClick(ui.root);
+    assert.equal(menus.dataset.screen, 'play');
+    assert.equal(ui.view.game.state, 'running');
+    assert.equal(JSON.parse(storage.get('dragon-ascent.save')).stats.runs, 1);
 });

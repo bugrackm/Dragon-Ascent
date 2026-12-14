@@ -17,7 +17,7 @@ function hintText(line, lang, device)
     return (text);
 }
 
-function createBalloon(root, lang, skip)
+function createBalloon(root, skip)
 {
     let button;
     let portrait;
@@ -54,7 +54,7 @@ function createBalloon(root, lang, skip)
             button.blur();
     });
 
-    return (function render(dialogue, disabled, device = last_device)
+    return (function render(dialogue, lang, disabled, device = last_device)
     {
         let line;
         let text;
@@ -101,15 +101,15 @@ export function createSpeech(root, audio, store, lang, seed)
     function skip()
     {
         dialogue = skipDialogue(dialogue);
-        render(dialogue, false);
+        render(dialogue, lang, false);
     }
 
-    function react(game, events)
+    function react(game, events, portrait)
     {
         let reaction;
         let line;
 
-        reaction = stepZeryn(session, game, events, store.current, lang, choose);
+        reaction = stepZeryn(session, game, events, store.current, lang, choose, portrait);
         if (game.state !== previous_state && (game.state === 'dead' || previous_state === 'dead'))
             dialogue = createDialogue();
         if (game.state !== previous_state && dialogue.current?.key === 'tut.done')
@@ -136,15 +136,16 @@ export function createSpeech(root, audio, store, lang, seed)
     session = createZeryn();
     dialogue = createDialogue();
     choose = variantChooser(seed);
-    render = createBalloon(root, lang, skip);
-    return (function update(game, events, dt, paused, device = 'keys')
+    render = createBalloon(root, skip);
+
+    function update(game, events, dt, paused, device = 'keys', portrait = 3)
     {
         let next;
         let blip;
 
         if (!paused)
         {
-            react(game, events);
+            react(game, events, portrait);
             // Early jumps can trigger several lessons before the first line ends.
             if (dialogue.current?.hints && dialogue.waiting.length)
                 dt *= 2 + dialogue.waiting.length;
@@ -153,6 +154,42 @@ export function createSpeech(root, audio, store, lang, seed)
             for (blip of next.blips)
                 audio.blip(blip.pitch);
         }
-        render(dialogue, paused || game.state === 'running', device);
-    });
+        render(dialogue, lang, paused || game.state === 'running', device);
+    }
+
+    function localize(line)
+    {
+        return ({ ...line, text: translate(lang, line.key) });
+    }
+
+    update.language = (choice) =>
+    {
+        let line;
+        let current;
+
+        lang = choice;
+        current = dialogue.current;
+        if (!current)
+            return;
+        dialogue.current = localize(current);
+        if (dialogue.visible === current.text.length)
+            dialogue = skipDialogue({ ...dialogue, visible: 0 });
+        else
+            dialogue.visible = Math.min(dialogue.visible, dialogue.current.text.length);
+        for (line of dialogue.waiting)
+            line.text = translate(lang, line.key);
+    };
+    update.clear = (welcome = false) =>
+    {
+        dialogue = createDialogue();
+        if (welcome)
+            session = createZeryn();
+        else
+            session = { ...session, welcomed: true, openingY: null, zone: 0 };
+    };
+    update.say = (key, portrait) =>
+    {
+        dialogue = queueLine(createDialogue(), localize({ key, portrait }));
+    };
+    return (update);
 }

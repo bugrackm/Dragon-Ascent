@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { STAGES } from '../src/evolution.js';
+import { zoneId } from '../src/theme.js';
 import { LANGUAGES, STRINGS, pickLanguage, resolveLanguage, translate } from '../src/i18n.js';
 import { applyStaticText } from '../src/render/text.js';
 
@@ -60,7 +62,7 @@ test('translation fills named placeholders and falls back to English or the miss
 {
     assert.equal(translate('tr', 'aria.slot', { n: 1, item: 'boş' }), 'Yuva 1: boş');
     assert.equal(translate('en', 'aria.coins', { n: 0 }), 'Elder scales: 0');
-    assert.equal(translate('fr', 'status.dead_retry', { n: 10 }), 'Floor 10 — tap to retry');
+    assert.equal(translate('fr', 'over.floor', { n: 10 }), 'Floor 10');
     assert.equal(translate('tr', 'missing.key'), 'missing.key');
     assert.equal(translate('en', 'constructor'), 'constructor');
     assert.equal(translate('tr', 'aria.slot', { n: 2 }), 'Yuva 2: {item}');
@@ -131,4 +133,84 @@ test('source and stylesheet never automatically uppercase game text', async () =
     }
     css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
     assert.doesNotMatch(css, /text-transform\s*:\s*uppercase\b/i);
+});
+
+function dynamicNames(names)
+{
+    let entry;
+    let id;
+    let i;
+
+    for (entry of STAGES)
+    {
+        names.add(entry.nameKey);
+        if (entry.index > 0)
+            names.add('zeryn.evolve.' + entry.index);
+    }
+    for (i = 1; i <= 3; i++)
+    {
+        names.add('zeryn.welcome.again.' + i);
+        names.add('zeryn.death.' + i);
+    }
+    for (i = 0; i < 8; i++)
+    {
+        names.add('zone.' + zoneId(i));
+        if (i > 0)
+            names.add('zeryn.zone.' + zoneId(i));
+    }
+    for (id of ['boost', 'magnet', 'wings', 'fire', 'dash'])
+    {
+        names.add('item.' + id);
+        names.add('zeryn.item.' + id);
+    }
+    for (id of ['ember', 'flyer', 'bobber', 'crumble', 'vanish', 'fall'])
+    {
+        names.add('death.cause.' + id);
+        if (id !== 'ember')
+            names.add('zeryn.death.' + id);
+    }
+    names.add('debug.my_fault');
+    names.add('debug.game_fault');
+}
+
+test('the dictionaries match the keys used by game markup, source and dynamic lookups', async () =>
+{
+    let root;
+    let files;
+    let source;
+    let file;
+    let names;
+    let match;
+    let lang;
+
+    root = new URL('../src/', import.meta.url);
+    files = await readdir(root, { recursive: true });
+    names = new Set();
+    for (file of files)
+    {
+        if (!file.endsWith('.js') || file === 'i18n.js')
+            continue;
+        source = await readFile(new URL(file, root), 'utf8');
+        for (match of source.matchAll(/['"]((?:app|hud|aria|item|status|menu|dragon|settings|common|pause|over|upgrade|zeryn|tut|death|zone|debug)\.[\w.]*\w)['"]/g))
+            names.add(match[1]);
+        if (file === 'tutorial.js')
+        {
+            for (match of source.matchAll(/name: '([a-z_]+)'/g))
+            {
+                if (match[1] !== 'finish')
+                    names.add('tut.' + match[1]);
+            }
+            for (match of source.matchAll(/'(hint\.[a-z_]+)'/g))
+            {
+                names.add(match[1] + '.keys');
+                names.add(match[1] + '.touch');
+            }
+        }
+    }
+    source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+    for (match of source.matchAll(/\bdata-i18n(?:-label)?="([^"]+)"/g))
+        names.add(match[1]);
+    dynamicNames(names);
+    for (lang of LANGUAGES)
+        assert.deepEqual(new Set(Object.keys(STRINGS[lang])), names);
 });
