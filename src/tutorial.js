@@ -42,9 +42,9 @@ const steps = [
     { name: 'boost', pickup: 'boost', event: 'boost' },
     { name: 'magnet', pickup: 'magnet', event: 'magnet' },
     { name: 'claws', done: filled },
-    { name: 'use_wings', hint: 'hint.use', event: 'wings' },
-    { name: 'fire', hint: 'hint.use', done: burned },
-    { name: 'dash', hint: 'hint.dash', pickup: 'dash', event: 'dash' },
+    { name: 'use_wings', hint: 'hint.use', event: 'wings', timeout: 40 },
+    { name: 'fire', hint: 'hint.use', done: burned, timeout: 40 },
+    { name: 'dash', hint: 'hint.dash', pickup: 'dash', event: 'dash', timeout: 40 },
     { name: 'ember', done: escaped },
     { name: 'finish', key: 'tut.done' },
 ];
@@ -133,7 +133,11 @@ export function stepTutorial(lesson, game, events, skip = false)
         else
             done = step.done(game, lesson, events);
         if (!done)
-            break;
+        {
+            if (!step.timeout || (game.tick - lesson.start) * game.params.rules.step < step.timeout)
+                break;
+            actions.push({ type: 'say', key: 'tut.later', hints: [] });
+        }
         if (step.name === 'speed')
             actions.push({ type: 'say', key: 'tut.wings_open', hints: [] });
         lesson = begin(lesson.index + 1, game, actions);

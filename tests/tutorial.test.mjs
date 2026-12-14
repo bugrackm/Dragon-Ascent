@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createGame, stepGame } from '../src/game.js';
+import { translate } from '../src/i18n.js';
 import { DEFAULTS, parseParams } from '../src/params.js';
 import { loadSave } from '../src/save.js';
 import { advance } from '../src/sim.js';
@@ -132,6 +133,38 @@ test('a hint repeats once at 14 seconds of inactivity and progress restarts the 
     assert.deepEqual(stepTutorial(lesson, { ...initial, tick: 14 / dt }, []).actions, []);
     assert.deepEqual(stepTutorial(lesson, { ...initial, tick: 24 / dt }, []).actions, [say('claws')]);
 });
+
+for (const [step, next, hint, action] of [
+    ['use_wings', 'fire', 'hint.use', 'wings'],
+    ['fire', 'dash', 'hint.use', 'enemy_burned'],
+    ['dash', 'ember', 'hint.dash', 'dash'],
+])
+{
+    test(step + ' repeats once and moves on after 40 seconds without the action', () =>
+    {
+        let lesson;
+        let game;
+        let result;
+
+        lesson = { ...lessonAt(step), start: 90, lastProgress: 90 };
+        game = { ...initial, tick: lesson.start + 14 / dt };
+        result = stepTutorial(lesson, game, []);
+        assert.equal(result.actions.length, 1);
+        assert.equal(result.actions[0].key, hint);
+        lesson = result.lesson;
+        game.tick = lesson.start + 40 / dt - 1;
+        result = stepTutorial(lesson, game, [{ type: 'pickup', kind: 'wings' }]);
+        assert.equal(result.lesson.step, step);
+        assert.deepEqual(result.actions, []);
+        game.tick++;
+        assert.ok(!stepTutorial(result.lesson, game, [{ type: action }]).actions.some(({ key }) => key === 'tut.later'));
+        result = stepTutorial(result.lesson, game, []);
+        assert.equal(result.lesson.step, next);
+        assert.deepEqual(result.actions[0], say('later'));
+        assert.equal(translate('tr', 'tut.later'), 'Pekâlâ, sonra denersin. Devam.');
+        assert.equal(translate('en', 'tut.later'), "Fine, you'll try it later. Moving on.");
+    });
+}
 
 test('the fixed tower disables random pickups and enemies even with frequent spawn tuning', () =>
 {
