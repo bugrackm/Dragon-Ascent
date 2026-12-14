@@ -39,7 +39,7 @@ export function createInput(stage, slot_group, skip_button)
   skip_button?.addEventListener('click', (event) =>
   {
     event.stopPropagation();
-    clear();
+    consumePresses();
     skip = true;
   });
 
@@ -164,16 +164,22 @@ export function createInput(stage, slot_group, skip_button)
         return ('touch');
       return ('keys');
     },
-    read() {
-      let last = { direction: 0, order: 0 };
-      if (skip)
-        return ({ skip: true });
-      for (const active of [pointers, keys]) {
-        for (const pressed of active.values()) {
-          if (pressed.order > last.order) last = pressed;
+    read()
+    {
+      let last;
+      let active;
+      let pressed;
+
+      last = { direction: 0, order: 0 };
+      for (active of [pointers, keys])
+      {
+        for (pressed of active.values())
+        {
+          if (pressed.order > last.order)
+            last = pressed;
         }
       }
-      return ({ left: last.direction === -1, right: last.direction === 1, start, use, swipe, slot });
+      return ({ left: last.direction === -1, right: last.direction === 1, start, use, swipe, slot, skip });
     },
     consumePresses,
     clear,
