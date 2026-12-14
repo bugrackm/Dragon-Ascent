@@ -1,6 +1,9 @@
 import { CATALOG } from './audio/catalog.js';
 import { createAudioEngine } from './audio/engine.js';
+import { parseVariants, variantFor, variationFor, VARIANT_KEY } from './audio/variants.js';
 
+const picks = readPicks();
+let counter = 0;
 const engine = createAudioEngine();
 const status = document.querySelector('#status');
 const run = document.querySelector('#run');
@@ -27,28 +30,105 @@ async function withAudio(action) {
   action();
 }
 
-function toggleLoop(name, button) {
-  if (button.getAttribute('aria-pressed') === 'true') {
-    engine.stopLoop(name);
-    button.setAttribute('aria-pressed', 'false');
-  } else if (engine.startLoop(name, state)) {
-    button.setAttribute('aria-pressed', 'true');
+function readPicks()
+{
+  try
+  {
+    return (parseVariants(localStorage.getItem(VARIANT_KEY)));
+  }
+  catch
+  {
+    return ({});
   }
 }
 
-for (const [name, sound] of Object.entries(CATALOG)) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = labels[name] ?? name[0].toUpperCase() + name.slice(1).replaceAll('_', ' ');
-  if (sound.loop) {
-    button.setAttribute('aria-pressed', 'false');
-    button.addEventListener('click', () => withAudio(() => toggleLoop(name, button)));
-    loops.append(button);
-  } else {
-    button.addEventListener('click', () => withAudio(() => engine.play(name, state)));
-    sounds.append(button);
+function previewState(name, values, variant = picks[name])
+{
+  return ({ ...values, variant, variation: variationFor(counter++) });
+}
+
+function audition(name, variant, button, row)
+{
+  let active;
+
+  if (!CATALOG[name].loop)
+  {
+    engine.play(name, previewState(name, state, variant));
+    return;
+  }
+  active = row.querySelector('[aria-pressed="true"]');
+  if (active)
+  {
+    engine.stopLoop(name);
+    active.setAttribute('aria-pressed', 'false');
+    if (active === button)
+      return;
+  }
+  if (engine.startLoop(name, previewState(name, state, variant)))
+    button.setAttribute('aria-pressed', 'true');
+}
+
+function savePick(name, variant)
+{
+  picks[name] = variant;
+  try
+  {
+    localStorage.setItem(VARIANT_KEY, JSON.stringify(picks));
+    status.textContent = 'Saved. Reload the game to hear your picks.';
+  }
+  catch
+  {
+    status.textContent = 'Storage unavailable. Picks apply to this preview only.';
   }
 }
+
+function addSound(name, sound)
+{
+  let row, label, select, button, option, group, title;
+
+  row = document.createElement('div');
+  row.className = 'cue';
+  label = document.createElement('strong');
+  title = labels[name] ?? name[0].toUpperCase() + name.slice(1).replaceAll('_', ' ');
+  label.textContent = title;
+  group = document.createElement('div');
+  select = document.createElement('select');
+  select.setAttribute('aria-label', 'Use in game, ' + title);
+  for (const variant of Object.keys(sound.variants))
+  {
+    button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = variant;
+    button.setAttribute('aria-label', 'Play ' + title + ' ' + variant);
+    if (sound.loop)
+      button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', (event) =>
+    {
+      let target;
+
+      target = event.currentTarget;
+      withAudio(() => audition(name, variant, target, row));
+    });
+    group.append(button);
+    option = document.createElement('option');
+    option.value = variant;
+    option.textContent = variant;
+    if (variant === sound.defaultVariant)
+      option.textContent += ' · default';
+    select.append(option);
+  }
+  select.value = variantFor(name, picks[name]);
+  select.disabled = select.length === 1;
+  select.addEventListener('change', () => savePick(name, select.value));
+  row.append(label, group, select);
+  if (sound.loop)
+    loops.append(row);
+  else
+    sounds.append(row);
+}
+
+for (const [name, sound] of Object.entries(CATALOG))
+  addSound(name, sound);
 
 function bindSlider(id, percent, update) {
   const slider = document.getElementById(id);
@@ -67,6 +147,10 @@ for (const key of ['speed', 'floorsGained', 'streak', 'danger']) {
     if (key === 'danger') engine.setLoopGain(key, value);
   });
 }
+bindSlider('direction', false, (value) =>
+{
+  state.direction = value;
+});
 for (const bus of ['master', 'sfx', 'music']) {
   bindSlider(bus, true, (value) => engine.setVolumes({ [bus]: value }));
 }
@@ -78,7 +162,7 @@ function clearTimers(timers) {
 }
 
 function schedule(timers, name, ms, state) {
-  timers.push(setTimeout(() => engine.play(name, state), ms));
+  timers.push(setTimeout(() => engine.play(name, previewState(name, state)), ms));
 }
 
 function streak(timers, start, count) {
@@ -107,7 +191,7 @@ function startRun() {
   running = true;
   run.textContent = 'Stop run';
   status.textContent = 'Run preview playing.';
-  engine.play('ui_start');
+  engine.play('ui_start', previewState('ui_start'));
 
   let nextBig = 5200;
   let floorsGained = 2;

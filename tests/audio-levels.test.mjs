@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CATALOG } from '../src/audio/catalog.js';
+import { CATALOG, LEVEL_CLASSES } from '../src/audio/catalog.js';
 import { recipe } from '../src/audio/recipes.js';
-import { readOptions } from '../tools/audio-levels-render.js';
+import { estimate } from './audio-estimate.mjs';
+import { readOptions, variantsFor } from '../tools/audio-levels-render.js';
 
 test('audio level debug URLs select catalogue sounds, zero-based layers and the raw chain', () =>
 {
@@ -42,5 +43,46 @@ test('talk blips are short pitched UI sounds with no ducking', () =>
         assert.equal(tone.wave, 'triangle');
         assert.ok(tone.dur >= 0.035 && tone.dur <= 0.055);
         assert.equal(tone.f0, recipe('talk_blip')[0].f0 * pitch);
+    }
+});
+
+test('level controls select an individual candidate and validate its own layer count', () =>
+{
+    let options;
+
+    options = readOptions('?sound=jump&variant=C&layer=2');
+    assert.deepEqual(variantsFor('jump', options), ['C']);
+    assert.deepEqual(variantsFor('jump', readOptions('?sound=jump&layer=0')), ['B']);
+    assert.deepEqual(variantsFor('jump', readOptions('')), ['A', 'B', 'C']);
+    for (const query of ['?variant=A', '?sound=boost&variant=B', '?sound=jump&variant=B&layer=2'])
+        assert.throws(() => readOptions(query), RangeError);
+});
+
+test('all browser candidates meet class and peak targets in the Node dry estimate', () =>
+{
+    let results, reference, target, error, levels, label, options;
+
+    results = [];
+    reference = -Infinity;
+    options = readOptions('');
+    for (const [name, sound] of Object.entries(CATALOG))
+    {
+        assert.deepEqual(variantsFor(name, options), Object.keys(sound.variants));
+        for (const variant of variantsFor(name, options))
+        {
+            levels = estimate(name, variant);
+            if (sound.class === 'reward')
+                reference = Math.max(reference, levels.momentaryMaxLufs);
+            results.push({ sound, name, variant, levels });
+        }
+    }
+    assert.equal(results.length, 44);
+    for (const result of results)
+    {
+        target = LEVEL_CLASSES[result.sound.class];
+        error = result.levels.momentaryMaxLufs - (reference + target.offset);
+        label = result.name + ' ' + result.variant;
+        assert.ok(Math.abs(error) <= target.tolerance, label + ' off by ' + error + ' LU');
+        assert.ok(result.levels.truePeakDbtp <= -1, label + ' above -1 dBTP');
     }
 });

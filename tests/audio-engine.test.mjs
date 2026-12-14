@@ -6,89 +6,7 @@ import { CATALOG, LEVEL_CLASSES } from '../src/audio/catalog.js';
 import { createAudioEngine, startSound } from '../src/audio/engine.js';
 import { createGraph } from '../src/audio/graph.js';
 import { pentatonic } from '../src/audio/scale.js';
-
-function param(value = 1) {
-  const events = [];
-  return {
-    value, events,
-    cancelAndHoldAtTime(...args) { events.push(['hold', ...args]); },
-    setValueAtTime(...args) { events.push(['set', ...args]); },
-    linearRampToValueAtTime(...args) { events.push(['linear', ...args]); },
-    exponentialRampToValueAtTime(...args) { events.push(['exponential', ...args]); },
-    setTargetAtTime(...args) { events.push(['target', ...args]); },
-  };
-}
-
-function mockBrowser(t, audioName = 'AudioContext') {
-  const doc = new EventTarget();
-  doc.hidden = false;
-  const calls = [];
-  const contexts = [];
-  const nodes = [];
-  const buffers = [];
-  const was = ['document', 'AudioContext', 'webkitAudioContext']
-    .map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
-  for (const [key] of was) delete globalThis[key];
-  globalThis.document = doc;
-  t.after(() => {
-    for (const [key, descriptor] of was) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else delete globalThis[key];
-    }
-  });
-  function node(kind, properties = {}) {
-    const outputs = [];
-    const result = {
-      kind, outputs, ...properties,
-      connect(to) { outputs.push(to); },
-      disconnect() { outputs.length = 0; },
-    };
-    nodes.push(result);
-    return result;
-  }
-  function source(kind, properties) {
-    return node(kind, {
-      ...properties,
-      start(...args) { this.started = args; calls.push('start'); },
-      stop(at) { this.stopped = at; },
-      end() { this.onended?.(); },
-    });
-  }
-  if (audioName) {
-    globalThis[audioName] = class {
-      state = 'suspended';
-      currentTime = 2;
-      sampleRate = 48000;
-      destination = { kind: 'destination' };
-      constructor() { calls.push('construct'); contexts.push(this); }
-      resume() { calls.push('resume'); this.state = 'running'; return Promise.resolve(); }
-      suspend() { calls.push('suspend'); this.state = 'suspended'; return Promise.resolve(); }
-      createWaveShaper()
-      {
-        return (node('shaper'));
-      }
-      createGain() { return node('gain', { gain: param() }); }
-      createBiquadFilter() { return node('filter', { frequency: param(), Q: param() }); }
-      createDynamicsCompressor() {
-        return node('compressor', { threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() });
-      }
-      createOscillator() { return source('oscillator', { frequency: param(), detune: param(0) }); }
-      createBufferSource() { return source('buffer'); }
-      createBuffer(channels, length, rate) {
-        const samples = new Float32Array(length);
-        const buffer = { channels, length, rate, duration: length / rate, getChannelData: () => samples };
-        buffers.push(buffer);
-        return buffer;
-      }
-    };
-  }
-  function gesture(type = 'keydown', trusted = true) {
-    const event = new Event(type);
-    Object.defineProperty(event, 'isTrusted', { value: trusted });
-    doc.dispatchEvent(event);
-  }
-  return { calls, contexts, nodes, buffers, doc, gesture };
-}
+import { mockBrowser } from './audio-context.mjs';
 
 test('only a trusted gesture unlocks audio, with a silent sample and resume in that gesture', async (t) => {
   const mock = mockBrowser(t, 'webkitAudioContext');
@@ -110,7 +28,8 @@ test('only a trusted gesture unlocks audio, with a silent sample and resume in t
   assert.deepEqual(silent.outputs, []);
   mock.gesture();
   assert.equal(mock.contexts.length, 1);
-  assert.equal(mock.buffers.length, 1);
+  assert.equal(mock.buffers.length, 2);
+  assert.equal(mock.buffers[0].channels, 2);
 });
 
 test('renders a layered jump with sweeps, shared device-rate noise, and per-layer cleanup', async (t) => {
@@ -119,13 +38,13 @@ test('renders a layered jump with sweeps, shared device-rate noise, and per-laye
   mock.gesture();
   await engine.unlock();
   const firstNode = mock.nodes.length;
-  assert.equal(engine.play('jump', { speed: 1 }), true);
+  assert.equal(engine.play('jump', { speed: 1, variant: 'A' }), true);
   const [voice, air, noise, band, body, tone] = mock.nodes.slice(firstNode);
   // Expectations come from the recipe, so retuning the jump sound does not break this test.
-  const [flap] = recipe('jump', { speed: 1 });
+  const [flap] = recipe('jump', { speed: 1, variant: 'A' });
   assert.deepEqual(mock.nodes.slice(firstNode, firstNode + 6).map((node) => node.kind),
     ['gain', 'gain', 'buffer', 'filter', 'gain', 'oscillator']);
-  assert.equal(voice.gain.value, 10 ** (CATALOG.jump.gainDb / 20));
+  assert.equal(voice.gain.value, 10 ** (CATALOG.jump.variants.A / 20));
   assert.deepEqual(noise.started, [2, 0.5]);
   assert.equal(noise.buffer.length, 96000);
   assert.equal(noise.buffer.getChannelData(0)[0], -0.5);
@@ -148,7 +67,7 @@ test('renders a layered jump with sweeps, shared device-rate noise, and per-laye
   assert.deepEqual(voice.outputs, []);
   engine.context.currentTime = 3;
   assert.equal(engine.play('crumble'), true);
-  assert.equal(mock.buffers.length, 2);
+  assert.equal(mock.buffers.length, 3);
   assert.ok(mock.nodes.filter((node) => node.kind === 'buffer').slice(1).every((node) => node.buffer === noise.buffer));
 });
 
@@ -218,7 +137,7 @@ test('debug chain bypass preserves bus volumes and omits both limiting stages', 
   mock = mockBrowser(t);
   context = new globalThis.AudioContext();
   graph = createGraph(context, undefined, false, false);
-  assert.equal(mock.nodes.length, 5);
+  assert.equal(mock.nodes.length, 6);
   assert.deepEqual(graph.sfx.outputs, [graph.master]);
   assert.deepEqual(graph.master.outputs, [context.destination]);
   assert.equal(graph.sfx.gain.value, 0.9);
@@ -256,8 +175,9 @@ test('stealing fades every source in the old voice over 30 ms', async (t) => {
   mock.gesture();
   await engine.unlock();
   const first_node = mock.nodes.length;
-  assert.equal(engine.play('spring'), true);
-  const [voice, , sine, vibrato] = mock.nodes.slice(first_node);
+  assert.equal(engine.play('spring', { variant: 'A' }), true);
+  const [send, voice, , sine, vibrato] = mock.nodes.slice(first_node);
+  assert.ok(voice.outputs.includes(send));
   assert.equal(vibrato.type, 'triangle');
   engine.context.currentTime = 2.05;
   assert.equal(engine.play('death'), true);
@@ -277,14 +197,14 @@ test('coin cues advance within 1.5 seconds and can also accept an explicit strea
   for (const [time, degree, state] of [[2, 0], [3.5, 1], [5.01, 0], [6, 7, { streak: 8 }], [7, 7]]) {
     engine.context.currentTime = time;
     const firstNode = mock.nodes.length;
-    assert.equal(engine.play('coin', state), true);
+    assert.equal(engine.play('coin', { ...state, variant: 'A' }), true);
     const tones = mock.nodes.slice(firstNode).filter((node) => node.kind === 'oscillator');
     assert.deepEqual(tones[0].frequency.events[0], ['set', pentatonic(degree), time]);
     for (const tone of tones) tone.end();
   }
 });
 
-test('all sounds render while running, with sustained loops and live danger gain', async (t) => {
+test('all one-shots render, and the original loops retain ignition and live danger crossfades', async (t) => {
   const mock = mockBrowser(t);
   const engine = createAudioEngine({ rng: () => 0.5 });
   mock.gesture();
@@ -296,19 +216,19 @@ test('all sounds render while running, with sustained loops and live danger gain
       continue;
     }
     const firstNode = mock.nodes.length;
-    assert.equal(engine.startLoop(name, { danger: 0.45 }), true, name);
-    const [gain, ...chain] = mock.nodes.slice(firstNode);
+    assert.equal(engine.startLoop(name, { danger: 0.45, variant: 'A' }), true, name);
+    const [gain, ...chain] = mock.nodes.slice(firstNode + (sound.send ? 1 : 0));
     const sources = chain.filter((node) => node.started);
     let activeGain = gain;
     let activeSources = sources;
     if (name === 'danger') {
-      assert.equal(gain.gain.events.at(-1)[1], 0.45 * 10 ** (sound.gainDb / 20));
+      assert.equal(gain.gain.events.at(-1)[1], 0.45 * 10 ** (sound.variants.A / 20));
       const replacementStart = mock.nodes.length;
       engine.setLoopGain(name, 0.8);
       const [replacementGain, ...replacementChain] = mock.nodes.slice(replacementStart);
       activeGain = replacementGain;
       activeSources = replacementChain.filter((node) => node.started);
-      assert.equal(replacementGain.gain.events.at(-1)[1], 0.8 * 10 ** (sound.gainDb / 20));
+      assert.equal(replacementGain.gain.events.at(-1)[1], 0.8 * 10 ** (sound.variants.A / 20));
       assert.ok(sources.every((node) => node.stopped > engine.context.currentTime));
       for (const source of sources) source.end();
     }

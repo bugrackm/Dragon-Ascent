@@ -1,4 +1,5 @@
 import { createAudioEngine } from './audio/engine.js';
+import { parseVariants, VARIANT_KEY, variationFor } from './audio/variants.js';
 
 const MUTE_KEY = 'dj2-muted';
 const FIRE_LOOP = 'fire_breath';
@@ -7,9 +8,12 @@ export function createAudioBridge(button, {
   engine = createAudioEngine(), gestures = globalThis.document, storage,
 } = {}) {
   let muted = false;
+  let picks = {};
+  let counter = 0;
   try {
     storage ??= globalThis.localStorage;
     muted = storage?.getItem(MUTE_KEY) === 'true';
+    picks = parseVariants(storage?.getItem(VARIANT_KEY));
   } catch {
     // The toggle still works when browser storage is blocked.
   }
@@ -35,9 +39,21 @@ export function createAudioBridge(button, {
   let unlocked = false;
   let unlocking;
 
-  function play(name, state = {}) {
-    if (unlocking || touches.size) pending.push([name, state]);
-    else engine.play(name, state);
+  function playState(name, state = {})
+  {
+    state.variation = variationFor(counter++);
+    if (Object.hasOwn(picks, name))
+      state.variant = picks[name];
+    return (state);
+  }
+
+  function play(name, state = {})
+  {
+    playState(name, state);
+    if (unlocking || touches.size)
+      pending.push([name, state]);
+    else
+      engine.play(name, state);
   }
 
   function unlock(event) {
@@ -81,7 +97,8 @@ export function createAudioBridge(button, {
 
   function syncFire(running) {
     if (running && fireWanted) {
-      if (!firePlaying && !unlocking && !touches.size) firePlaying = engine.startLoop(FIRE_LOOP);
+      if (!firePlaying && !unlocking && !touches.size)
+        firePlaying = engine.startLoop(FIRE_LOOP, playState(FIRE_LOOP));
     } else if (firePlaying) {
       engine.stopLoop(FIRE_LOOP);
       firePlaying = false;
@@ -93,6 +110,8 @@ export function createAudioBridge(button, {
       if (game.state === 'running' && previousState !== 'running') play('ui_start');
       previousState = game.state;
       for (const { type, ...state } of events) {
+        if (type === 'dash' && game.dash)
+          state.direction = game.dash.direction;
         if (type === 'fire_start' || type === 'fire_end') fireWanted = type === 'fire_start';
         else if (type === 'enemy_burned') play('crumble', state);
         else if (type === 'magnet')
@@ -106,7 +125,7 @@ export function createAudioBridge(button, {
       if (paused || game.state !== 'running') stopDanger();
       else if (dangerLoop) engine.setLoopGain('danger', game.danger);
       else if (!unlocking && !touches.size && game.danger > 0.05) {
-        dangerLoop = engine.startLoop('danger', { danger: game.danger });
+        dangerLoop = engine.startLoop('danger', playState('danger', { danger: game.danger }));
       }
     },
     blip(pitch)

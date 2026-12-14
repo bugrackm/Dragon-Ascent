@@ -1,5 +1,5 @@
 import { CATALOG, LEVEL_CLASSES } from '../src/audio/catalog.js';
-import { readOptions, renderSound } from './audio-levels-render.js';
+import { readOptions, renderSound, variantsFor } from './audio-levels-render.js';
 
 function addCell(row, value, outside = false)
 {
@@ -22,17 +22,19 @@ function display(results, reference)
         target = LEVEL_CLASSES[result.class];
         result.targetLufs = reference + target.offset;
         result.offsetFromTargetDb = result.momentaryMaxLufs - result.targetLufs;
-        result.pass = Math.abs(result.offsetFromTargetDb) <= 2 && result.truePeakDbtp <= -1;
+        result.pass = Math.abs(result.offsetFromTargetDb) <= target.tolerance && result.truePeakDbtp <= -1;
         if (!result.pass)
-            failures.push(result.sound);
+            failures.push(result.sound + ' ' + result.variant);
         row = table.insertRow();
         addCell(row, result.sound);
+        addCell(row, result.variant);
         addCell(row, result.class);
+        addCell(row, result.targetLufs.toFixed(1));
         addCell(row, result.momentaryMaxLufs.toFixed(1));
         addCell(row, result.shortTermMaxLufs.toFixed(1));
         addCell(row, result.samplePeakDbfs.toFixed(1), result.samplePeakDbfs > -1);
         addCell(row, result.truePeakDbtp.toFixed(1), result.truePeakDbtp > -1);
-        addCell(row, result.offsetFromTargetDb.toFixed(1), Math.abs(result.offsetFromTargetDb) > 2);
+        addCell(row, result.offsetFromTargetDb.toFixed(1), Math.abs(result.offsetFromTargetDb) > target.tolerance);
         if (result.pass)
             addCell(row, 'Pass');
         else
@@ -50,8 +52,11 @@ async function rewardReference()
     {
         if (CATALOG[name].class === 'reward')
         {
-            result = await renderSound(name);
-            reference = Math.max(reference, result.momentaryMaxLufs);
+            for (const variant of Object.keys(CATALOG[name].variants))
+            {
+                result = await renderSound(name, { variant });
+                reference = Math.max(reference, result.momentaryMaxLufs);
+            }
         }
     }
     return (reference);
@@ -71,11 +76,14 @@ async function main()
     {
         if (options.sound !== null && options.sound !== name)
             continue;
-        status.textContent = 'Rendering ' + name + '…';
-        result = await renderSound(name, options);
-        results.push(result);
-        if (options.sound === null && options.chain && result.class === 'reward')
-            reference = Math.max(reference, result.momentaryMaxLufs);
+        for (const variant of variantsFor(name, options))
+        {
+            status.textContent = 'Rendering ' + name + ' ' + variant + '…';
+            result = await renderSound(name, { ...options, variant });
+            results.push(result);
+            if (options.sound === null && options.chain && result.class === 'reward')
+                reference = Math.max(reference, result.momentaryMaxLufs);
+        }
     }
     display(results, reference);
     status.textContent = 'Loudest full reward ' + reference.toFixed(1) + ' LUFS (goal about −10). '

@@ -1,3 +1,5 @@
+import { impulseResponse } from './buffers.js';
+
 export const DEFAULT_VOLUMES = Object.freeze({ master: 0.8, sfx: 0.9, music: 0.38 });
 
 // The compressor can overshoot on short attacks. Round just the top of the waveform.
@@ -20,6 +22,36 @@ function peakCeiling(context)
     node.curve = curve;
     node.oversample = '4x';
     return (node);
+}
+
+function createReverb(context, output)
+{
+    let reverb, channels, buffer, sends;
+
+    channels = impulseResponse(context.sampleRate, 1, 317);
+    buffer = context.createBuffer(2, channels[0].length, context.sampleRate);
+    buffer.getChannelData(0).set(channels[0]);
+    buffer.getChannelData(1).set(channels[1]);
+    reverb = context.createConvolver();
+    reverb.normalize = false;
+    reverb.buffer = buffer;
+    reverb.connect(output);
+    sends = new Map();
+    return (function send(amount)
+    {
+        let bus;
+
+        if (!amount)
+            return (null);
+        if (!sends.has(amount))
+        {
+            bus = context.createGain();
+            bus.gain.value = amount;
+            bus.connect(reverb);
+            sends.set(amount, bus);
+        }
+        return (sends.get(amount));
+    });
 }
 
 export function createGraph(context, volumes = DEFAULT_VOLUMES, muted = false, limited = true)
@@ -56,5 +88,5 @@ export function createGraph(context, volumes = DEFAULT_VOLUMES, muted = false, l
     }
     else
         master.connect(context.destination);
-    return ({ master, sfx, music, musicDuck: music_duck });
+    return ({ master, sfx, music, musicDuck: music_duck, send: createReverb(context, sfx) });
 }

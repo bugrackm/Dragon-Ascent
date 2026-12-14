@@ -17,7 +17,8 @@
 </head>
 <body>
     <h1>Audio levels</h1>
-    <p>Each cue plays alone for a three-second measurement at 48 kHz mono, with default game volumes.
+    <p>Each cue plays alone for a three-second measurement at 48 kHz with default game volumes.
+        Loudness uses the mono mix. Peaks use the louder stereo channel.
         A one-second inaudible pre-roll settles the limiter before each cue. The noise seed is 1234.</p>
     <p>Jump uses full speed, big jump spans four floors, wall kick uses 70% speed, coin starts a streak,
         milestone plays at floor 50, and danger plays at full strength.</p>
@@ -25,7 +26,7 @@
     <div class="scroll">
         <table>
             <thead><tr>
-                <th>Sound</th><th>Class</th><th>Momentary max (LUFS)</th><th>Short-term max (LUFS)</th>
+                <th>Sound</th><th>Variant</th><th>Class</th><th>Target (LUFS)</th><th>Momentary max (LUFS)</th><th>Short-term max (LUFS)</th>
                 <th>Sample peak (dBFS)</th><th>True peak (dBTP)</th><th>Offset from class target (LU)</th><th>Result</th>
             </tr></thead>
             <tbody id="levels"></tbody>
