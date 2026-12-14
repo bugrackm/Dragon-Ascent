@@ -144,6 +144,11 @@ export function zoneId(zone)
     return (ZONES[zoneIndex(zone)].id);
 }
 
+export function zoneIdAtFloor(floor, p)
+{
+    return (zoneId(zoneAtFloor(floor, p).zone));
+}
+
 export function zoneName(zone, lang)
 {
     return (translate(lang, 'zone.' + zoneId(zone)));

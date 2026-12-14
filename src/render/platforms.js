@@ -1,4 +1,4 @@
-import { PLAYFIELD_EDGE } from '../theme.js';
+import { PLAYFIELD_EDGE, zoneIdAtFloor } from '../theme.js';
 import { platformPose, slabSlices, springPlacement } from '../world-sprites.js';
 import { platformRange } from '../world/platforms.js';
 import { drawPickup } from './items.js';
@@ -6,7 +6,7 @@ import { drawCoin } from './objects.js';
 import { drawHudText } from './lettering.js';
 import { drawFrame } from './sprites.js';
 
-const slab_images = new WeakMap();
+const platform_art = new WeakMap();
 
 function drawRail(ctx, platform, y, ink)
 {
@@ -24,7 +24,7 @@ function drawRail(ctx, platform, y, ink)
   ctx.fillRect(range.right - 3, y + 3, 3, 6);
 }
 
-function slabImage(atlas, platform, pose)
+function slabImage(atlas, region_atlas, platform, pose, art)
 {
   let image;
   let ctx;
@@ -34,9 +34,10 @@ function slabImage(atlas, platform, pose)
   let start;
   let end;
 
-  image = slab_images.get(platform);
-  if (image)
-    return (image);
+  if (art.slab === pose.slab)
+    return (art.image);
+  if (pose.slab.block.region)
+    atlas = region_atlas;
   // Join on integer atlas pixels once, before the whole slab is scaled, faded or tilted.
   image = document.createElement('canvas');
   image.height = pose.slab.block.h;
@@ -51,7 +52,8 @@ function slabImage(atlas, platform, pose)
     end = Math.round(slice.end * density);
     drawFrame(ctx, atlas, slice.frame, start, 0, end - start, image.height);
   }
-  slab_images.set(platform, image);
+  art.slab = pose.slab;
+  art.image = image;
   return (image);
 }
 
@@ -64,8 +66,9 @@ function drawSprings(ctx, atlas, pose, width, y)
   drawFrame(ctx, atlas, pose.spring, coils.right, y + coils.top, coils.w, coils.h);
 }
 
-export function drawPlatform(ctx, atlas, item_atlas, platform, camera_y, time, p)
+export function drawPlatform(ctx, atlas, region_atlas, item_atlas, platform, camera_y, time, p)
 {
+  let art;
   let pose;
   let x;
   let y;
@@ -73,7 +76,13 @@ export function drawPlatform(ctx, atlas, item_atlas, platform, camera_y, time, p
   let coin;
   let pickup;
 
-  pose = platformPose(platform, time);
+  art = platform_art.get(platform);
+  if (!art || art.params !== p)
+  {
+    art = { params: p, zone: zoneIdAtFloor(platform.index, p), slab: null, image: null };
+    platform_art.set(platform, art);
+  }
+  pose = platformPose(platform, time, art.zone);
   if (!pose)
     return;
   x = pose.landing_x;
@@ -91,7 +100,8 @@ export function drawPlatform(ctx, atlas, item_atlas, platform, camera_y, time, p
   }
   if (pose.spring)
     drawSprings(ctx, atlas, pose, platform.width, y + pose.dip);
-  ctx.drawImage(slabImage(atlas, platform, pose), pose.x, y + pose.dip + pose.top, platform.width, pose.height);
+  ctx.drawImage(slabImage(atlas, region_atlas, platform, pose, art), pose.x, y + pose.dip + pose.top,
+    platform.width, pose.height);
   if (platform.milestone)
     drawHudText(ctx, String(platform.index), x + 10, y + 20, 17);
   ctx.restore();

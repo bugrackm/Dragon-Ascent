@@ -2,32 +2,51 @@ import { FLYER_DENSITY, SLABS, WORLD_FRAMES } from './world-frames.js';
 import { enemyPosition } from './world/enemies.js';
 import { CRUMBLE_DELAY, CRUMBLE_FALL, SPRING_ANIMATION, platformState, platformX } from './world/platforms.js';
 
-const MATERIAL = { solid: 'slate', spring: 'slate', moving: 'slate_brass',
-    crumbling: 'sandstone', vanishing: 'crystal' };
+const VALLEY_MATERIALS = {
+    solid: SLABS.slate, spring: SLABS.slate, moving: SLABS.slate_brass,
+    crumbling: SLABS.sandstone, vanishing: SLABS.crystal, milestone: SLABS.slate_tall,
+};
+const MATERIALS = {
+    valley: VALLEY_MATERIALS, clouds: regionMaterials('clouds'), sunset: regionMaterials('sunset'),
+    storm: regionMaterials('storm'), night: regionMaterials('night'), aurora: regionMaterials('aurora'),
+    space: regionMaterials('space'), nebula: regionMaterials('nebula'),
+};
 const COIN_SPIN = ['coin_front', 'coin_turn', 'coin_edge', 'coin_turn'];
 const BOBBER_BODY_PIXELS = 112;
 export const COIN_HEIGHT = 20;
 
-export function platformPose(platform, time)
+function regionMaterials(zone_id)
+{
+    if (!SLABS[zone_id])
+        return (VALLEY_MATERIALS);
+    return ({
+        solid: SLABS[zone_id], spring: SLABS[zone_id], moving: SLABS[zone_id + '_brass'],
+        crumbling: SLABS[zone_id + '_cracked'], vanishing: SLABS.crystal, milestone: SLABS[zone_id + '_tall'],
+    });
+}
+
+export function platformPose(platform, time, zone_id = 'valley')
 {
     let state;
     let x;
     let pose;
     let age;
     let progress;
+    let materials;
 
     state = platformState(platform, time);
     if (state === 'gone' && platform.type !== 'vanishing')
         return (null);
     x = platformX(platform, time);
+    materials = MATERIALS[zone_id];
     pose = {
-        slab: SLABS[MATERIAL[platform.type]], height: 20, x, landing_x: x,
+        slab: materials[platform.type], height: 20, x, landing_x: x,
         dip: 0, tilt: 0, alpha: 1, spring: null, state,
     };
     age = time - platform.landedAt;
     if (platform.milestone)
     {
-        pose.slab = SLABS.slate_tall;
+        pose.slab = materials.milestone;
         pose.height = 36;
     }
     if (state === 'shaking')

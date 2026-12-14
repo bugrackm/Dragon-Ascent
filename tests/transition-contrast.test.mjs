@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SLABS } from '../src/world-frames.js';
+import { platformPose } from '../src/world-sprites.js';
 import { HUD, mixColor, zonePalette } from '../src/theme.js';
 import { contrast, luminance, slabContrast } from './contrast.mjs';
 
@@ -34,6 +35,39 @@ function transitionColors(from, to)
     }
     return (colors);
 }
+
+test('each region reaches 3:1 against its sky stops in every hue lap', (t) =>
+{
+    let lows;
+    let zone;
+    let palette;
+    let type;
+    let milestone;
+    let slab;
+    let sky;
+    let ratio;
+    let id;
+
+    lows = {};
+    for (zone = 0; zone <= 56; zone++)
+    {
+        palette = zonePalette(zone);
+        for ([type, milestone] of [
+            ['solid', false], ['moving', false], ['crumbling', false], ['vanishing', false], ['solid', true],
+        ])
+        {
+            slab = platformPose({ type, milestone }, 0, palette.id).slab;
+            for (sky of palette.sky)
+            {
+                ratio = slabContrast(slab, sky);
+                assert.ok(ratio >= 3, `${palette.id} +${palette.rotation}, ${type}, ${sky}: ${ratio}:1`);
+                lows[palette.id] = Math.min(lows[palette.id] ?? Infinity, ratio);
+            }
+        }
+    }
+    for (id of Object.keys(lows))
+        t.diagnostic(`${id} ${lows[id].toFixed(3)}:1`);
+});
 
 test('each slab reaches 3:1 against every sky stop throughout every transition', () =>
 {
