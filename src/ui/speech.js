@@ -104,6 +104,26 @@ export function createSpeech(root, audio, store, lang, seed)
         render(dialogue, lang, false);
     }
 
+    function fightLine(game, events, portrait)
+    {
+        let base;
+        let event;
+
+        base = 'zeryn.boss.' + game.id;
+        if (game.tick === 0 && previous_state !== 'running')
+            update.say(base + '.start', portrait);
+        for (event of events)
+        {
+            if (event.type === 'boss_phase')
+                update.say(base + '.phase', portrait);
+            if (event.type === 'victory')
+                update.say(base + '.win', portrait);
+            if (event.type === 'defeat')
+                update.say('zeryn.boss.lose', portrait);
+        }
+        previous_state = game.state;
+    }
+
     function react(game, events, portrait)
     {
         let reaction;
@@ -145,7 +165,10 @@ export function createSpeech(root, audio, store, lang, seed)
 
         if (!paused)
         {
-            react(game, events, portrait);
+            if (game.mode === 'boss')
+                fightLine(game, events, game.params.dragonStage);
+            else
+                react(game, events, portrait);
             // Early jumps can trigger several lessons before the first line ends.
             if (dialogue.current?.hints && dialogue.waiting.length)
                 dt *= 2 + dialogue.waiting.length;

@@ -1,9 +1,8 @@
 import { afterStep, createFlow, transition } from './app-flow.js';
-import { resizeGame } from './game.js';
 import { resolveLanguage } from './i18n.js';
 import { createRenderer } from './render/index.js';
 import { clearSave, createSaveStore } from './save.js';
-import { advance } from './sim.js';
+import { advance, resize } from './sim.js';
 import { browserStorage, createStage } from './ui/stage.js';
 
 function randomSeed()
@@ -24,19 +23,19 @@ if (query.get('sifirla') === '1')
 const store = createSaveStore(storage);
 const lang = resolveLanguage(query.get('dil'), store.current.settings.lang, navigator.languages || [navigator.language]);
 let flow = createFlow(query, store.current, lang, query.get('seed') ?? randomSeed());
-const { canvas, audio, speech, updateUi, input, fit } = createStage(store, flow, dispatch, () => flow.screen === 'play');
+const { canvas, audio, speech, updateUi, input, fit } = createStage(store, dispatch, () => flow);
 const rules = flow.game.params.rules;
 let death_log;
 let alpha = 0;
 let last_time = null;
 
-function resize()
+function resizeStage()
 {
   let height;
 
   height = fit(rules);
   if (height)
-    flow.game = resizeGame(flow.game, height);
+    flow.game = resize(flow.game, height);
 }
 
 function present(dt, events)
@@ -67,14 +66,15 @@ function dispatch(action, value)
   {
     alpha = 0;
     events = flow.game.events;
-    death_log?.record(flow.game);
+    if (flow.game.mode !== 'boss')
+      death_log?.record(flow.game);
   }
   store.update(flow.save);
   if (previous.save.settings !== flow.save.settings)
     audio.applySettings();
   if (previous.lang !== flow.lang)
     speech.language(flow.lang);
-  if (action === 'confirm' || action === 'menu' || action === 'climb')
+  if (action === 'confirm' || action === 'menu' || action === 'climb' || action === 'wardens' || previous.screen === 'boss-result')
     speech.clear(action === 'confirm');
   if (action === 'evolve' || action === 'upgrade')
   {
@@ -117,15 +117,15 @@ function frame(now)
   requestAnimationFrame(frame);
 }
 
-resize();
-const render = await createRenderer(canvas, flow.game.params, flow.game.cameraY, query.get('fire-preview') === '1', lang);
+resizeStage();
+const render = await createRenderer(canvas, flow.game.params, flow.game.cameraY, query.get('fire-preview') === '1', lang, flow.game.mode);
 if (query.get('debug') === '1')
 {
   const { createDeathLog } = await import('./ui/death-log.js');
   death_log = createDeathLog(document, lang, rules.step);
 }
-window.addEventListener('resize', resize);
-window.visualViewport?.addEventListener('resize', resize);
+window.addEventListener('resize', resizeStage);
+window.visualViewport?.addEventListener('resize', resizeStage);
 document.addEventListener('visibilitychange', () =>
 {
   last_time = null;

@@ -1,3 +1,4 @@
+import { WARDENS } from '../src/boss/wardens.js';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -141,6 +142,17 @@ function dynamicNames(names)
     let id;
     let i;
 
+    for (entry of WARDENS)
+    {
+        names.add('boss.' + entry.id);
+        names.add('boss.people.' + entry.id);
+        if (entry.enabled)
+        {
+            names.add('zeryn.boss.' + entry.id + '.start');
+            names.add('zeryn.boss.' + entry.id + '.phase');
+            names.add('zeryn.boss.' + entry.id + '.win');
+        }
+    }
     for (entry of STAGES)
     {
         names.add(entry.nameKey);
@@ -191,7 +203,7 @@ test('the dictionaries match the keys used by game markup, source and dynamic lo
         if (!file.endsWith('.js') || file === 'i18n.js')
             continue;
         source = await readFile(new URL(file, root), 'utf8');
-        for (match of source.matchAll(/['"]((?:app|intro|hud|aria|item|status|menu|dragon|settings|common|pause|over|upgrade|zeryn|tut|death|zone|debug)\.[\w.]*\w)['"]/g))
+        for (match of source.matchAll(/['"]((?:app|boss|intro|hud|aria|item|status|menu|dragon|settings|common|pause|over|upgrade|zeryn|tut|death|zone|debug)\.[\w.]*\w)['"]/g))
             names.add(match[1]);
         if (file === 'tutorial.js')
         {

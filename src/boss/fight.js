@@ -1,0 +1,207 @@
+import { WARDEN_FRAMES } from '../boss-frames.js';
+import { clamp } from '../params.js';
+import { hashString } from '../rng.js';
+import { stepMeander, threatsAt } from './meander.js';
+import { wardenById } from './wardens.js';
+
+const DAMAGE = [1, 1.15, 1.3, 1.5];
+const HP = 246;
+const SPEED = 440;
+export const DASH_COOLDOWN = 144;
+export const MARGIN = 24;
+export const RADIUS = 9;
+
+export function createFight(seed, params, height = params.rules.minViewHeight, id = 'meander')
+{
+    let x;
+    let box;
+    let scale;
+    let warden;
+
+    warden = wardenById(id);
+    if (!warden?.enabled)
+        throw new RangeError('Unavailable Warden');
+    x = params.rules.width / 2;
+    box = WARDEN_FRAMES[id + '_idle'].hurt_box;
+    scale = 0.70;
+    return ({
+        mode: 'boss', id, zone: warden.zone, params, seed, rng: hashString(seed + ':' + id),
+        state: 'running', tick: 0, viewHeight: height, accumulator: 0, danger: 1,
+        boss: { x, y: height * 0.22, drift: 0, phase: 1, hp: HP, maxHp: HP,
+            scale, rx: box.w * scale / 2, ry: box.h * scale / 2, hitTick: -100, phaseTick: -100 },
+        player: { x, y: height * 0.74, facing: 1, rising: false, hearts: 3,
+            immuneUntil: 0, dashUntil: 0, dashReady: 0, dx: 0, dy: 0 },
+        shots: [], fired: 0, hits: 0, attack: null, nextAttack: 150, nextKind: 'rock',
+        threats: [], events: [],
+    });
+}
+
+export function resizeFight(game, height)
+{
+    let ratio;
+    let player;
+    let next;
+    let shot;
+
+    ratio = height / game.viewHeight;
+    player = { ...game.player, y: game.player.y * ratio, dx: 0, dy: 0 };
+    player.y = Math.min(player.y, height - 100);
+    next = { ...game, viewHeight: height, player, boss: { ...game.boss, y: height * 0.22 }, shots: [] };
+    for (shot of game.shots)
+        next.shots.push({ ...shot, y: shot.y * ratio });
+    next.threats = threatsAt(next);
+    return (next);
+}
+
+function startDash(game, direction)
+{
+    let player;
+
+    player = game.player;
+    player.facing = direction || player.facing;
+    player.dashUntil = game.tick + 16;
+    player.dashReady = game.tick + DASH_COOLDOWN;
+    player.immuneUntil = Math.max(player.immuneUntil, game.tick + 30);
+    player.dx = 0;
+    player.dy = 0;
+    game.events.push({ type: 'player_dash', direction: player.facing });
+}
+
+function move(game, input)
+{
+    let player;
+    let dx;
+    let dy;
+    let speed;
+    let distance;
+    let old_y;
+
+    player = game.player;
+    speed = SPEED * game.params.rules.step;
+    dx = Number(!!input.right) - Number(!!input.left);
+    dy = Number(!!input.down) - Number(!!input.up);
+    if (input.dash && game.tick >= player.dashReady)
+        startDash(game, input.swipe || dx);
+    if (game.tick < player.dashUntil)
+    {
+        dx = player.facing * game.params.dashSpeed * game.params.rules.step;
+        dy = 0;
+    }
+    else if (dx || dy)
+    {
+        player.dx = 0;
+        player.dy = 0;
+        distance = Math.hypot(dx, dy);
+        dx *= speed / distance;
+        dy *= speed / distance;
+    }
+    else
+    {
+        player.dx += input.dx ?? 0;
+        player.dy += input.dy ?? 0;
+        distance = Math.max(speed, Math.hypot(player.dx, player.dy));
+        dx = player.dx * speed / distance;
+        dy = player.dy * speed / distance;
+        player.dx -= dx;
+        player.dy -= dy;
+    }
+    if (Math.abs(dx) > 0.01)
+        player.facing = Math.sign(dx);
+    old_y = player.y;
+    player.x = clamp(player.x + dx, MARGIN, game.params.rules.width - MARGIN);
+    player.y = clamp(player.y + dy, game.viewHeight * 0.4, game.viewHeight - 100);
+    player.rising = player.y < old_y;
+}
+
+function damageBoss(game)
+{
+    let boss;
+    let damage;
+
+    boss = game.boss;
+    damage = DAMAGE[game.params.dragonStage];
+    game.hits++;
+    boss.hp = Math.max(0, Math.round((boss.hp - damage) * 100) / 100);
+    boss.hitTick = game.tick;
+    game.events.push({ type: 'boss_hit', damage });
+    if (boss.phase === 1 && boss.hp <= boss.maxHp / 2)
+    {
+        boss.phase = 2;
+        boss.phaseTick = game.tick;
+        game.events.push({ type: 'boss_phase' });
+    }
+    if (boss.hp === 0)
+    {
+        game.state = 'victory';
+        game.events.push({ type: 'victory' });
+    }
+}
+
+function fire(game, shots)
+{
+    let boss;
+    let shot;
+    let y;
+
+    boss = game.boss;
+    // Schedule against total elapsed time so 26.4 ticks per shot never rounds cumulatively.
+    if (game.tick * game.params.rules.step >= game.fired * 0.22)
+    {
+        game.shots.push({ x: game.player.x, y: game.player.y - 12 });
+        game.fired++;
+    }
+    for (shot of shots)
+    {
+        y = shot.y - 1020 * game.params.rules.step;
+        if (Math.abs(shot.x - boss.x) <= boss.rx + 7 && Math.abs(y - boss.y) <= boss.ry + 7)
+            damageBoss(game);
+        else if (y > -20)
+            game.shots.push({ x: shot.x, y });
+        if (game.state === 'victory')
+            break;
+    }
+}
+
+function checkHits(game)
+{
+    let player;
+    let hazard;
+    let dx;
+    let dy;
+
+    player = game.player;
+    if (!game.attack || game.tick < game.attack.launch || game.tick < player.immuneUntil)
+        return;
+    for (hazard of game.threats)
+    {
+        dx = (player.x - hazard.x) / (hazard.rx + RADIUS);
+        dy = (player.y - hazard.y) / (hazard.ry + RADIUS);
+        if (dx * dx + dy * dy > 1)
+            continue;
+        player.hearts--;
+        player.immuneUntil = game.tick + 144;
+        game.events.push({ type: 'player_hit', kind: hazard.kind });
+        if (player.hearts === 0)
+        {
+            game.state = 'defeat';
+            game.events.push({ type: 'defeat' });
+        }
+        break;
+    }
+}
+
+export function stepFight(game, input = {})
+{
+    let next;
+
+    if (game.state !== 'running')
+        return ({ ...game, events: [] });
+    next = { ...game, tick: game.tick + 1, player: { ...game.player }, boss: { ...game.boss },
+        events: [], shots: [] };
+    move(next, input);
+    stepMeander(next);
+    fire(next, game.shots);
+    if (next.state === 'running')
+        checkHits(next);
+    return (next);
+}

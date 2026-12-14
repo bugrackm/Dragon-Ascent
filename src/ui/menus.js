@@ -1,3 +1,4 @@
+import { showFightResult, showWardens } from './wardens.js';
 import { menuOptions } from '../app-flow.js';
 import { canEvolve } from '../evolution.js';
 import { translate } from '../i18n.js';
@@ -108,7 +109,7 @@ function menuKey(event, screen, dispatch)
         }
         if (screen === 'pause')
             action = 'resume';
-        if (screen === 'over')
+        if (screen === 'over' || screen === 'boss-result')
             action = 'again';
         if (screen === 'main')
             action = 'climb';
@@ -137,7 +138,7 @@ export function createMenus(root, dispatch)
     hud = root.querySelector('#hud');
     speech = root.querySelector('#speech');
     skip = root.querySelector('#skip-tutorial');
-    again = root.querySelector('[data-action="again"]');
+    again = root.querySelector('#over [data-action="again"]');
     bindButtons(menus, pause, dispatch);
     window.addEventListener('keydown', (event) =>
     {
@@ -190,6 +191,13 @@ export function createMenus(root, dispatch)
         }
         for (wallet of root.querySelectorAll('.wallet span'))
             wallet.textContent = translate(lang, 'menu.scales', { n: save.wallet.scales });
+        hud.dataset.mode = game.mode;
+        root.querySelector('#boss-health').hidden = game.mode !== 'boss';
+        root.querySelector('#pause small').hidden = game.mode === 'boss';
+        if (flow.screen === 'selection')
+            showWardens(root, save, lang);
+        if (flow.screen === 'boss-result')
+            showFightResult(root, flow);
         if (flow.screen === 'main')
             showMain(root, save, lang);
         if (flow.screen === 'dragon')

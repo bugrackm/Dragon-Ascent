@@ -1,11 +1,13 @@
+import { createFight } from './boss/fight.js';
+import { wardenById, wardenCard } from './boss/wardens.js';
 import { buyUpgrade, canEvolve, evolve } from './evolution.js';
 import { createGame, stepGame } from './game.js';
 import { LANGUAGES } from './i18n.js';
 import { clamp, parseParams } from './params.js';
-import { bankRun, resetProgress } from './save.js';
+import { bankRun, bankVictory, resetProgress } from './save.js';
 import { canRetry } from './status.js';
 
-const features = Object.freeze({ intro: true, boss: false });
+const features = Object.freeze({ intro: true, boss: true });
 
 export function menuOptions(save, flags = features)
 {
@@ -21,8 +23,15 @@ export function createFlow(query, save, lang, seed, height)
     let mode;
     let screen;
     let game;
+    let card;
 
     params = parseParams(query, save);
+    card = wardenById(new URLSearchParams(query).get('bekci'));
+    if (features.boss && card?.enabled)
+    {
+        game = createFight(params.seed ?? seed, params, height, card.id);
+        return ({ query, save, lang, game, screen: 'play', replay: false });
+    }
     mode = 'normal';
     screen = 'main';
     if (params.tutorial || !save.progress.tutorialDone)
@@ -46,11 +55,34 @@ function mainMenu(flow, seed)
     return ({ ...flow, game, screen: 'main', replay: false });
 }
 
+function fightResult(flow, game)
+{
+    let save;
+    let reward;
+    let time;
+
+    if (flow.game.state !== 'running')
+        return (flow);
+    if (game.state === 'running')
+        return ({ ...flow, game });
+    save = flow.save;
+    reward = 0;
+    if (game.state === 'victory')
+    {
+        reward = wardenCard(save.progress, game.id).reward;
+        time = game.tick * game.params.rules.step;
+        save = bankVictory(save, game.id, time, reward);
+    }
+    return ({ ...flow, game, save, reward, screen: 'boss-result' });
+}
+
 export function afterStep(flow, game)
 {
     let save;
     let new_best;
 
+    if (game.mode === 'boss')
+        return (fightResult(flow, game));
     if (flow.game.state !== 'dead' && game.state === 'dead')
     {
         save = bankRun(flow.save, game);
@@ -114,8 +146,33 @@ export function transition(flow, action, value)
     let screen;
     let game;
     let save;
+    let card;
 
     ({ screen, game, save } = flow);
+    if (screen === 'main' && action === 'wardens' && features.boss && save.progress.bossUnlocked)
+        return ({ ...flow, screen: 'selection' });
+    if (screen === 'selection' && (action === 'back' || action === 'escape'))
+        return ({ ...flow, screen: 'main' });
+    if (screen === 'selection' && action === 'fight')
+    {
+        card = wardenCard(save.progress, value);
+        if (!features.boss || !save.progress.bossUnlocked || !card?.enabled || !card.unlocked)
+            return (flow);
+        game = createFight(game.seed, game.params, game.viewHeight, card.id);
+        return ({ ...flow, game, screen: 'play' });
+    }
+    if (screen === 'boss-result' && action === 'again')
+    {
+        game = createFight(game.params.seed ?? value ?? game.seed, game.params, game.viewHeight, game.id);
+        return ({ ...flow, game, screen: 'play' });
+    }
+    if (screen === 'boss-result' && (action === 'back' || action === 'escape'))
+    {
+        flow = mainMenu(flow, game.seed);
+        if (save.progress.bossUnlocked)
+            return ({ ...flow, screen: 'selection' });
+        return (flow);
+    }
     if (screen === 'main' && action === 'intro' && features.intro)
         return ({ ...flow, screen: 'intro' });
     if (screen === 'intro')

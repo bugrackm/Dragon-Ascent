@@ -184,3 +184,26 @@ export function createSky(ctx, p, cache, lang)
 
     return (drawSky);
 }
+
+export function createArenaSky(ctx, cache)
+{
+    let scene;
+    let height;
+    let seed;
+
+    return (function drawArena(game, time)
+    {
+        let width;
+
+        width = game.params.rules.width;
+        if (height !== game.viewHeight || seed !== game.seed || scene.zone !== game.zone)
+        {
+            height = game.viewHeight;
+            seed = game.seed;
+            scene = makeScene(ctx, width, height, seed, game.zone, cache.get(game.zone, false));
+            scene.zone = game.zone;
+            scene.entry = 0;
+        }
+        paintSky(ctx, scene, null, 0, width, height, -time * 19, time);
+    });
+}

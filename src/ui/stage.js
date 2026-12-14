@@ -1,3 +1,4 @@
+import { flightInput } from './flight-input.js';
 import { createAudioBridge } from '../audio-bridge.js';
 import { createInput } from '../input.js';
 import { HUD } from '../theme.js';
@@ -17,8 +18,9 @@ export function browserStorage()
     }
 }
 
-export function createStage(store, flow, dispatch, playing)
+export function createStage(store, dispatch, get_flow)
 {
+    let flow;
     let name;
     let color;
     let stage;
@@ -27,15 +29,29 @@ export function createStage(store, flow, dispatch, playing)
     let speech;
     let input;
     let menus;
+    let climbing;
     let intro;
 
+    function mode()
+    {
+        let active;
+
+        active = get_flow();
+        if (active.screen === 'play')
+            return (active.game.mode);
+        return (null);
+    }
+
+    flow = get_flow();
     for ([name, color] of Object.entries(HUD))
         document.documentElement.style.setProperty('--' + name, color);
     stage = document.querySelector('#stage');
     canvas = document.querySelector('#world');
     audio = createAudioBridge(document.querySelector('#mute-sound'), { store });
     speech = createSpeech(document, audio, store, flow.lang, flow.game.tutorial?.normalSeed ?? flow.game.seed);
-    input = createInput(stage, document.querySelector('#item-slots'), document.querySelector('#skip-tutorial'), playing);
+    climbing = createInput(stage, document.querySelector('#item-slots'), document.querySelector('#skip-tutorial'),
+        () => mode() === 'normal' || mode() === 'tutorial');
+    input = flightInput(stage, climbing, mode);
     menus = createMenus(document, dispatch);
     intro = createIntro(document, canvas, audio, dispatch);
 

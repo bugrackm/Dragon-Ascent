@@ -227,6 +227,64 @@ test('menu controls save immediately, isolate steering, and resume or retry with
     assert.equal(JSON.parse(storage.get('dragon-ascent.save')).stats.runs, 1);
 });
 
+test('boss input handles relative drags, swipes and keys, and clears them on pause and retry', async (t) =>
+{
+    let ui;
+    let stage;
+    let game;
+    let now;
+
+    function pointer(type, x, y, time)
+    {
+        let event;
+
+        event = Object.assign(new Event(type), {
+            pointerType: 'touch', button: 0, pointerId: 1, clientX: x, clientY: y,
+        });
+        Object.defineProperty(event, 'timeStamp', { value: time });
+        stage.dispatchEvent(event);
+    }
+
+    ui = await boot(t, '?bekci=meander&seed=valley&evre=3');
+    stage = ui.root.querySelector('#stage');
+    stage.getBoundingClientRect = () => ({ width: 270 });
+    stage.setPointerCapture = () => {};
+    ui.view.frame(0);
+    game = ui.view.game;
+    assert.equal(game.mode, 'boss');
+    assert.match(ui.root.querySelector('#speech-text').textContent, /A giant of stone/);
+    pointer('pointerdown', 10, 55, 0);
+    pointer('pointermove', 16, 47, 30);
+    ui.view.frame(100);
+    assert.ok(Math.abs(ui.view.game.player.x - game.player.x - 12) < 1e-8);
+    assert.ok(Math.abs(ui.view.game.player.y - game.player.y + 16) < 1e-8);
+    pointer('pointerup', 100, 47, 80);
+    ui.view.frame(200);
+    assert.equal(ui.view.game.player.dashReady, 157);
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyW' }));
+    ui.view.frame(300);
+    assert.ok(ui.view.game.player.rising);
+    ui.root.querySelector('#pause-run').dispatchEvent(new Event('click'));
+    game = ui.view.game;
+    ui.view.frame(400);
+    assert.equal(ui.view.game, game);
+    menuClick(ui.root, 'resume');
+    ui.view.frame(500);
+    assert.equal(ui.view.game.player.y, game.player.y);
+    for (now = 600; now <= 90000 && ui.view.game.state === 'running'; now += 100)
+        ui.view.frame(now);
+    assert.equal(ui.view.game.state, 'defeat');
+    assert.equal(ui.root.querySelector('#verdict').textContent, 'Defeated');
+    assert.match(ui.root.querySelector('#speech-text').textContent, /aim for the head/);
+    menuClick(ui.root, 'again');
+    assert.equal(ui.view.game.player.hearts, 3);
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowLeft' }));
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ShiftLeft' }));
+    ui.view.frame(now);
+    assert.equal(ui.view.game.player.facing, -1);
+    assert.equal(ui.view.game.player.dashReady, 145);
+});
+
 function mockIntro(t, ui)
 {
     let canvas;
