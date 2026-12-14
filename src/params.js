@@ -1,4 +1,4 @@
-import { DEFAULT_DRAGON_SKIN, DRAGON_SKINS } from './dragon-skins.js';
+import { DEFAULT_DRAGON_SKIN, DEFAULT_DRAGON_STAGE, DRAGON_SKINS } from './dragon-skins.js';
 import { floorAtHeight } from './height.js';
 import { LANGUAGES } from './i18n.js';
 
@@ -56,6 +56,7 @@ const tuning = {
   coinChance: 0.35,   // coin: 0–1
   seed: null,         // seed: any string, including the empty string
   skin: DEFAULT_DRAGON_SKIN,
+  dragonStage: DEFAULT_DRAGON_STAGE,
   lang: null,         // dil: tr or en
   resetSave: false,   // sifirla: 1
   debug: false,       // debug: 0 or 1
@@ -208,6 +209,7 @@ function readList(query, key, limits, defaults) {
 
 export function parseParams(searchString = '') {
   let lang;
+  let stage;
   const query = new URLSearchParams(searchString);
   const params = { ...tuning };
 
@@ -222,6 +224,9 @@ export function parseParams(searchString = '') {
   const skin = query.get('skin');
   if (Object.hasOwn(DRAGON_SKINS, skin))
     params.skin = skin;
+  stage = query.get('evre');
+  if (/^[0-3]$/.test(stage))
+    params.dragonStage = Number(stage);
   lang = query.get('dil');
   if (LANGUAGES.includes(lang))
     params.lang = lang;
@@ -252,7 +257,8 @@ export function tuningEntries(params) {
   const keys = [
     ...Object.entries(numbers).map(([key, [name]]) => [key, name]),
     ['duvar', 'walls'], ['kayma', 'scrollSpeeds'], ['sicrama', 'boost'],
-    ['skin', 'skin'], ['pk', 'pickupKind'], ['esya', 'startItem'], ['dusman', 'enemies'], ['seed', 'seed'],
+    ['skin', 'skin'], ['evre', 'dragonStage'], ['pk', 'pickupKind'], ['esya', 'startItem'],
+    ['dusman', 'enemies'], ['seed', 'seed'],
     ['dil', 'lang'], ['debug', 'debug'],
   ];
   const format = (value) => typeof value === 'boolean' ? String(Number(value)) : value?.toString() ?? 'auto';

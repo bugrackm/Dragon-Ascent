@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { dragonPose, dragonSpritePlacement } from '../src/dragon.js';
 import { DRAGON_FOOT_SPAN_EMERALD, DRAGON_FRAMES_EMERALD } from '../src/dragon-frames-emerald.js';
-import { DRAGON_SKINS } from '../src/dragon-skins.js';
+import { DRAGON_SKINS, DRAGON_STAGES } from '../src/dragon-skins.js';
 import { createGame, stepGame } from '../src/game.js';
 import { parseParams, wingThreshold } from '../src/params.js';
 
@@ -229,7 +229,7 @@ test('takeoff, tilt, immunity and death produce deterministic transforms', () =>
     assert.equal(dragonPose(game, p, takeoff_time).alpha, 0.6);
 });
 
-test('every atlas frame and its anchor fit within the PNG dimensions', async () =>
+async function checkAtlas(skin)
 {
     let png;
     let width;
@@ -239,21 +239,69 @@ test('every atlas frame and its anchor fit within the PNG dimensions', async () 
     let frame;
     let index;
 
-    png = await readFile(new URL('../assets/dragon/emerald.png', import.meta.url));
+    png = await readFile(new URL(`../${skin.atlas}`, import.meta.url));
     assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a');
     assert.equal(png.toString('ascii', 12, 16), 'IHDR');
     width = png.readUInt32BE(16);
     height = png.readUInt32BE(20);
-    assert.ok(DRAGON_FOOT_SPAN_EMERALD > 0);
-    names = Object.keys(DRAGON_FRAMES_EMERALD);
+    assert.ok(skin.foot_span > 0, skin.atlas);
+    names = ['stand', 'stand_wings', 'glide', 'rise_folded', 'apex_folded', 'fall_folded',
+        'rise_open', 'apex_open', 'fall_open', 'flap_1', 'flap_2', 'flap_3', 'flap_4', 'soar'];
+    assert.equal(Object.keys(skin.frames).length, names.length, skin.atlas);
     for (index = 0; index < names.length; index++)
     {
         name = names[index];
-        frame = DRAGON_FRAMES_EMERALD[name];
+        assert.ok(Object.hasOwn(skin.frames, name), `${skin.atlas} ${name}`);
+        frame = skin.frames[name];
         assert.ok(frame.x >= 0 && frame.y >= 0 && frame.w > 0 && frame.h > 0, name);
         assert.ok(frame.x + frame.w <= width && frame.y + frame.h <= height, name);
         assert.ok(frame.anchor_x > 0 && frame.anchor_x < frame.w, name);
-        assert.ok(frame.foot_y > 0, name);
+        assert.ok(Number.isFinite(frame.foot_y) && frame.foot_y > 0, name);
+    }
+}
+
+test('all four stages have every pose and valid anchors in their atlases', async () =>
+{
+    let stage;
+
+    assert.equal(DRAGON_STAGES.length, 4);
+    for (stage = 0; stage < DRAGON_STAGES.length; stage++)
+        await checkAtlas(DRAGON_STAGES[stage]);
+});
+
+test('standing sprites grow by stage around the same feet line and hitbox', () =>
+{
+    let adult;
+    let adult_height;
+    let rules;
+    let expected;
+    let stage;
+    let skin;
+    let stand;
+    let placement;
+    let height_ratio;
+
+    adult = DRAGON_STAGES[3];
+    assert.equal(adult, DRAGON_SKINS.emerald);
+    assert.deepEqual(adult, {
+        atlas: 'assets/dragon/emerald.png',
+        frames: DRAGON_FRAMES_EMERALD,
+        foot_span: DRAGON_FOOT_SPAN_EMERALD,
+        draw_scale: 1.15,
+    });
+    rules = parseParams().rules;
+    adult_height = dragonSpritePlacement(adult.frames.stand, adult, rules.playerWidth).h;
+    expected = [0.78, 0.88, 0.95];
+    for (stage = 0; stage < expected.length; stage++)
+    {
+        skin = DRAGON_STAGES[stage];
+        stand = skin.frames.stand;
+        placement = dragonSpritePlacement(stand, skin, rules.playerWidth);
+        height_ratio = placement.h / adult_height;
+        assert.ok(Math.abs(height_ratio - expected[stage]) < 0.01, `stage ${stage}: ${height_ratio}`);
+        assert.ok(skin.draw_scale < DRAGON_STAGES[stage + 1].draw_scale);
+        assert.ok(Math.abs(placement.y + stand.foot_y * placement.h / stand.h) < 1e-9);
+        assert.deepEqual(parseParams(`?evre=${stage}`).rules, rules);
     }
 });
 
@@ -310,4 +358,17 @@ test('emerald is the default skin and unknown skins fall back to it', () =>
     assert.equal(parseParams('?skin=emerald').skin, 'emerald');
     assert.equal(parseParams('?skin=jade').skin, 'emerald');
     assert.equal(parseParams('?skin=constructor').skin, 'emerald');
+});
+
+test('evre accepts stages zero through three and falls back to three', () =>
+{
+    let stage;
+    let value;
+
+    assert.equal(parseParams().dragonStage, 3);
+    for (stage = 0; stage < 4; stage++)
+        assert.equal(parseParams(`?evre=${stage}`).dragonStage, stage);
+    for (value of ['', '-1', '4', '1.5', '01', '0x1', 'true', 'constructor', '%202', '2%0A'])
+        assert.equal(parseParams(`?evre=${value}`).dragonStage, 3, value);
+    assert.equal(parseParams('?evre=3&skin=emerald').skin, 'emerald');
 });
