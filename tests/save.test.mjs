@@ -238,3 +238,35 @@ test('only normal deaths bank final scales and run floors, separate from session
     assert.equal(next.wallet.scales, 7);
     assert.deepEqual(next.stats, { bestFloor: 90, runs: 2, scalesEarned: 17 });
 });
+
+test('loading a pending run settles wallet and statistics exactly once', () =>
+{
+    let storage;
+    let save;
+    let restored;
+
+    storage = fakeStorage();
+    save = loadSave();
+    save.progress.pendingRun = { coins: 9, floor: 205 };
+    writeSave(storage, save);
+    restored = loadSave(storage);
+    assert.equal(restored.wallet.scales, 9);
+    assert.deepEqual(restored.stats, { bestFloor: 205, runs: 1, scalesEarned: 9 });
+    assert.equal(restored.progress.bossUnlocked, true);
+    assert.equal(restored.progress.pendingRun, undefined);
+    assert.deepEqual(loadSave(storage), restored);
+    assert.deepEqual(JSON.parse(storage.getItem(KEY)), restored);
+});
+
+test('banking a new run also collects an older pending run', () =>
+{
+    let save;
+    let banked;
+
+    save = loadSave();
+    save.progress.pendingRun = { coins: 9, floor: 205 };
+    banked = bankRun(save, { mode: 'normal', state: 'dead', coins: 4, floor: 18 });
+    assert.equal(banked.wallet.scales, 13);
+    assert.deepEqual(banked.stats, { bestFloor: 205, runs: 2, scalesEarned: 13 });
+    assert.equal(banked.progress.pendingRun, undefined);
+});

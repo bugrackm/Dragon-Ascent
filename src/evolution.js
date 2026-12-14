@@ -86,6 +86,20 @@ export function canBuyUpgrade(save, id)
     return (cost !== null && save.wallet.scales >= cost);
 }
 
+export function resultShopLabel(save)
+{
+    let id;
+
+    if (canEvolve(save))
+        return ('dragon.can_evolve');
+    for (id of Object.keys(UPGRADES))
+    {
+        if (canBuyUpgrade(save, id))
+            return ('over.shop');
+    }
+    return (null);
+}
+
 export function buyUpgrade(save, id)
 {
     let level;

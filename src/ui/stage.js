@@ -52,8 +52,8 @@ export function createStage(store, dispatch, get_flow)
     climbing = createInput(stage, document.querySelector('#item-slots'), document.querySelector('#skip-tutorial'),
         () => mode() === 'normal' || mode() === 'tutorial');
     input = flightInput(stage, climbing, mode);
-    menus = createMenus(document, dispatch);
-    intro = createIntro(document, canvas, audio, dispatch);
+    menus = createMenus(document, dispatch, audio);
+    intro = createIntro(document, canvas, audio, dispatch, !store.current.progress.introSeen);
 
     function updateUi(current, dt, events)
     {
@@ -66,7 +66,7 @@ export function createStage(store, dispatch, get_flow)
             return (false);
         game = current.game;
         paused = current.screen === 'pause' || (game.state === 'running' && current.screen !== 'play');
-        audio.update(game, events, paused);
+        audio.update(game, events, paused, current.screen === 'settings');
         speech(game, events, dt, paused, input.device(), store.current.dragon.stage);
         current.save = store.current;
         menus(current);

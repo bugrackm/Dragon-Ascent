@@ -146,7 +146,18 @@ function playCues(audio, previous, state)
     }
 }
 
-export function createIntro(root, world, audio, dispatch)
+function loadScenes()
+{
+    let scenes;
+    let scene;
+
+    scenes = [];
+    for (scene of SCENES)
+        scenes.push(loadAtlas('assets/intro/' + scene.image));
+    return (Promise.all(scenes).catch(() => null));
+}
+
+export function createIntro(root, world, audio, dispatch, preload = false)
 {
     let overlay;
     let title;
@@ -154,17 +165,18 @@ export function createIntro(root, world, audio, dispatch)
     let caption;
     let announcement;
     let session;
+    let pending;
 
     overlay = root.querySelector('#cutscene');
     title = overlay.querySelector('h2');
     skip = root.querySelector('#skip-intro');
     announcement = root.querySelector('#speech-text');
     caption = createCaption(root, announcement);
+    if (preload)
+        pending = loadScenes();
 
     async function start(lang)
     {
-        let pending;
-        let scene;
         let current;
         let images;
 
@@ -178,21 +190,17 @@ export function createIntro(root, world, audio, dispatch)
         overlay.focus({ preventScroll: true });
         title.style.opacity = 0;
         audio.intro(false);
-        pending = [];
-        for (scene of SCENES)
-            pending.push(loadAtlas('assets/intro/' + scene.image));
-        try
+        pending ??= loadScenes();
+        images = await pending;
+        if (session !== current)
+            return;
+        if (!images)
         {
-            images = await Promise.all(pending);
-        }
-        catch
-        {
-            if (session === current)
-                dispatch('skip');
+            pending = null;
+            dispatch('skip');
             return;
         }
-        if (session === current)
-            current.images = images;
+        current.images = images;
     }
 
     function show(time, revealed)
@@ -264,7 +272,7 @@ export function createIntro(root, world, audio, dispatch)
             show(0, false);
         else
         {
-            time = state.time + dt;
+            time = state.time + Math.min(dt, 0.1);
             show(time, session.revealed && time < state.next);
         }
         return (true);

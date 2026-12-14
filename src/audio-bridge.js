@@ -29,6 +29,17 @@ export function createAudioBridge(button, {
     engine.setVolumes?.({ music: music_volume });
   }
 
+  function previewVolume(key, value)
+  {
+    if (key === 'music')
+    {
+      setMusicVolume(value);
+      syncMusic();
+    }
+    else if (key === 'sfx')
+      engine.setVolumes?.({ sfx: value });
+  }
+
   store ??= createSaveStore(storage);
 
   function updateMute()
@@ -207,6 +218,7 @@ export function createAudioBridge(button, {
 
   return {
     setMusicVolume,
+    previewVolume,
     applySettings,
     intro(danger)
     {
@@ -222,7 +234,7 @@ export function createAudioBridge(button, {
       syncMusic();
     },
     play,
-    update(game, events, paused) {
+    update(game, events, paused, preview_music = false) {
       let music_playing;
 
       if (game.state === 'running' && previousState !== 'running') play('ui_start');
@@ -249,7 +261,7 @@ export function createAudioBridge(button, {
       if (game.state !== 'running') fireWanted = false;
       syncFire(!paused && game.state === 'running');
 
-      music_playing = updateScore(game, paused);
+      music_playing = updateScore(game, paused && !preview_music);
       if (paused || game.state !== 'running' || music_playing)
         stopDanger();
       else if (dangerLoop) engine.setLoopGain('danger', game.danger);

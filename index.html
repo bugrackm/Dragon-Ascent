@@ -6,6 +6,7 @@
   <title data-i18n="app.title">Dragon Ascent</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./menus.css">
+  <link rel="stylesheet" href="./intro.css">
 </head>
 <body>
   <main id="stage" aria-label="Dragon Ascent" data-i18n-label="app.title">
@@ -109,22 +110,24 @@
         <h1 id="game-title" data-i18n="app.title"></h1>
         <p class="divider" data-i18n="menu.subtitle"></p>
         <button class="primary" data-action="climb" data-i18n="menu.climb"></button>
-        <button data-action="dragon">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20C7 17 3 10 18 4l4-2-3 8-4 1 3 1-3 5-6 1-2 4M4 21l9-10"/></svg>
-          <span data-i18n="menu.dragon"></span>
-        </button>
-        <button data-action="settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M10 2h4l1 3 3 1 3-1 2 4-3 2v2l3 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 3-2v-2L1 9l2-4 3 1 3-1z"/></svg>
-          <span data-i18n="menu.settings"></span>
-        </button>
-        <button data-action="tutorial">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v14"/></svg>
-          <span data-i18n="menu.tutorial"></span>
-        </button>
-        <button id="intro" data-action="intro" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 7.5v9l7-4.5z"/></svg>
-          <span data-i18n="menu.intro"></span>
-        </button>
+        <div class="menu-grid">
+          <button data-action="dragon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20C7 17 3 10 18 4l4-2-3 8-4 1 3 1-3 5-6 1-2 4M4 21l9-10"/></svg>
+            <span data-i18n="menu.dragon"></span>
+          </button>
+          <button data-action="settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M10 2h4l1 3 3 1 3-1 2 4-3 2v2l3 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 3-2v-2L1 9l2-4 3 1 3-1z"/></svg>
+            <span data-i18n="menu.settings"></span>
+          </button>
+          <button data-action="tutorial">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v14"/></svg>
+            <span data-i18n="menu.tutorial"></span>
+          </button>
+          <button id="intro" data-action="intro" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 7.5v9l7-4.5z"/></svg>
+            <span data-i18n="menu.intro"></span>
+          </button>
+        </div>
         <button id="wardens" data-action="wardens" hidden>
           <span data-i18n="menu.wardens"></span>
           <small data-i18n="menu.wardens_locked"></small>
@@ -180,7 +183,7 @@
         <label><span class="pair"><span data-i18n="settings.effects"></span><span id="sfx-value"></span></span>
           <input type="range" min="0" max="100" id="sfx">
         </label>
-        <div class="pair"><span data-i18n="settings.sound"></span><button data-action="sound"></button></div>
+        <div class="pair"><span data-i18n="settings.sound"></span><button data-action="sound" role="switch" aria-checked="true" data-i18n-label="settings.sound"></button></div>
         <button class="danger" data-action="reset" data-i18n="settings.reset"></button>
         <button data-action="back" data-i18n="common.back"></button>
       </section>
@@ -206,7 +209,7 @@
           <small id="total"></small>
         </div>
         <button class="primary" data-action="again" data-i18n="over.again"></button>
-        <button class="highlight" data-action="dragon" data-i18n="dragon.can_evolve" hidden></button>
+        <button class="highlight" data-action="dragon" hidden></button>
         <button data-action="menu" data-i18n="over.menu"></button>
       </section>
     </div>
