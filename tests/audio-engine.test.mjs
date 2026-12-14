@@ -77,7 +77,7 @@ test('builds the requested buses and schedules fast ducking with a slow recovery
   mock.gesture();
   await engine.unlock();
   const [master, sfx, music, duck, lowpass, limiter, ceiling] = mock.nodes;
-  assert.deepEqual([master.gain.value, sfx.gain.value, music.gain.value], [0.8, 0.9, 0.38]);
+  assert.deepEqual([master.gain.value, sfx.gain.value, music.gain.value], [0.8, 0.9, 0.7]);
   assert.equal(engine.musicBus, music);
   assert.deepEqual(sfx.outputs, [master]);
   assert.deepEqual(music.outputs, [duck]);
@@ -95,11 +95,14 @@ test('builds the requested buses and schedules fast ducking with a slow recovery
   assert.deepEqual([limiter.threshold.value, limiter.knee.value, limiter.ratio.value,
     limiter.attack.value, limiter.release.value], [-8, 4, 20, 0.002, 0.2]);
   assert.equal(engine.play('death'), true);
+  assert.deepEqual(duck.gain.events, []);
+  assert.equal(engine.play('boost'), true);
   assert.deepEqual(duck.gain.events, [
     ['hold', 2],
-    ['target', 0.03, 2, 0.04],
-    ['target', 1, 3.3, 0.45],
+    ['target', 0.22, 2, 0.04],
+    ['target', 1, 3.05, 0.45],
   ]);
+  assert.deepEqual(engine.musicGraph.wetDuck.gain.events, duck.gain.events);
   engine.duck(0.5, 100);
   assert.equal(duck.gain.events.length, 3);
 });
@@ -137,12 +140,13 @@ test('debug chain bypass preserves bus volumes and omits both limiting stages', 
   mock = mockBrowser(t);
   context = new globalThis.AudioContext();
   graph = createGraph(context, undefined, false, false);
-  assert.equal(mock.nodes.length, 6);
+  for (const node of mock.nodes)
+    assert.ok(node.kind !== 'compressor' && node.kind !== 'shaper');
   assert.deepEqual(graph.sfx.outputs, [graph.master]);
   assert.deepEqual(graph.master.outputs, [context.destination]);
   assert.equal(graph.sfx.gain.value, 0.9);
   assert.equal(graph.master.gain.value, 0.8);
-  assert.equal(graph.music.gain.value, 0.38);
+  assert.equal(graph.music.gain.value, 0.7);
 });
 
 test('debug layers use the same pickup recipe, timing and catalogue gain', () =>

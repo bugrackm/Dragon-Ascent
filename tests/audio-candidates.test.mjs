@@ -198,11 +198,12 @@ test('one reverb serves all wet voices and heartbeat gain changes preserve phase
     reverb = mock.nodes.find((node) => node.kind === 'convolver');
     assert.equal(reverb.buffer.channels, 2);
     assert.equal(reverb.normalize, false);
-    assert.equal(reverb.outputs[0], mock.nodes[1]);
+    assert.equal(reverb.outputs[0], mock.nodes[0]);
+    assert.ok(engine.musicGraph.sends.sfx.outputs.includes(reverb));
     count = 0;
     for (const node of mock.nodes)
     {
-        if (node.outputs.includes(reverb))
+        if (node.outputs.includes(engine.musicGraph.sends.sfx))
             count++;
     }
     assert.equal(count, 2);

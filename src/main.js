@@ -36,7 +36,7 @@ document.documentElement.lang = lang;
 applyStaticText(document, lang);
 const stage = document.querySelector('#stage');
 const canvas = document.querySelector('#world');
-const audio = createAudioBridge(document.querySelector('#mute-sound'));
+const audio = createAudioBridge(document.querySelector('#mute-sound'), { settings: save.settings });
 const input = createInput(stage, document.querySelector('#item-slots'));
 
 function randomSeed() {

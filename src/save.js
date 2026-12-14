@@ -47,6 +47,8 @@ export function loadSave(storage)
             progress = data.progress;
             if (LANGUAGES.includes(data.settings?.lang))
                 save.settings.lang = data.settings.lang;
+            if (Number.isFinite(data.settings?.music))
+                save.settings.music = Math.min(1, Math.max(0, data.settings.music));
             save.progress.tutorialDone = progress?.tutorialDone === true;
             save.progress.lapSeen = progress?.lapSeen === true;
             save.progress.seenItems = seenIds(progress?.seenItems);
