@@ -7,7 +7,7 @@ import { clamp, parseParams } from './params.js';
 import { bankRun, bankVictory, resetProgress } from './save.js';
 import { canRetry } from './status.js';
 
-const features = Object.freeze({ intro: false, boss: true });
+const features = Object.freeze({ intro: true, boss: true });
 
 export function menuOptions(save, flags = features)
 {
@@ -40,6 +40,8 @@ export function createFlow(query, save, lang, seed, height)
         screen = 'play';
     }
     game = createGame(params.seed ?? seed, params, height, mode);
+    if (params.intro || !save.progress.introSeen)
+        screen = 'intro';
     return ({ query, save, lang, game, screen, replay: false });
 }
 
@@ -170,6 +172,16 @@ export function transition(flow, action, value)
         if (save.progress.bossUnlocked)
             return ({ ...flow, screen: 'selection' });
         return (flow);
+    }
+    if (screen === 'main' && action === 'intro' && features.intro)
+        return ({ ...flow, screen: 'intro' });
+    if (screen === 'intro')
+    {
+        if (action !== 'introEnd' && action !== 'skip' && action !== 'escape')
+            return (flow);
+        if (!save.progress.introSeen)
+            save = { ...save, progress: { ...save.progress, introSeen: true } };
+        return ({ ...flow, save, screen: game.tutorial ? 'play' : 'main' });
     }
     if (screen === 'play')
     {

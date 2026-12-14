@@ -163,6 +163,8 @@ export function createAudioBridge(button, {
   {
     let zone;
 
+    if (score.mode === 'intro')
+      setMusicVolume(store.current.settings.music);
     music_paused = paused;
     if (game.mode === 'boss')
     {
@@ -206,6 +208,20 @@ export function createAudioBridge(button, {
   return {
     setMusicVolume,
     applySettings,
+    intro(danger)
+    {
+      if (score.mode !== 'intro')
+        setMusicVolume(store.current.settings.music * 0.55);
+      music_paused = false;
+      score.mode = 'intro';
+      score.state = danger ? 'intro' : 'menu';
+      score.zone = 'valley';
+      score.lap = 1;
+      score.fill = false;
+      score.danger = danger ? 1 : 0;
+      syncMusic();
+    },
+    play,
     update(game, events, paused) {
       let music_playing;
 

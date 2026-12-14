@@ -139,7 +139,7 @@ body {
 
 .readouts { align-items: center; }
 
-#skip-tutorial {
+#skip-tutorial, #skip-intro {
   margin-left: auto;
   min-height: 44px;
   padding: 5px 17px;
@@ -160,7 +160,7 @@ body {
   color: var(--fast);
 }
 
-#speech {
+#speech, #caption.zeryn {
   appearance: none;
   display: flex;
   align-items: center;
@@ -186,8 +186,8 @@ body {
 }
 
 #speech:focus-visible { outline: 2px solid var(--brass); }
-#speech img { flex: none; }
-#speech .remaining { visibility: hidden; }
+#speech img, #caption img { flex: none; }
+#speech .remaining, #caption .remaining { visibility: hidden; }
 
 #speech-text {
   position: absolute;

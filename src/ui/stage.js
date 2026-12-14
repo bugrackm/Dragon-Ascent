@@ -2,6 +2,7 @@ import { flightInput } from './flight-input.js';
 import { createAudioBridge } from '../audio-bridge.js';
 import { createInput } from '../input.js';
 import { HUD } from '../theme.js';
+import { createIntro } from './intro.js';
 import { createMenus } from './menus.js';
 import { createSpeech } from './speech.js';
 
@@ -17,7 +18,7 @@ export function browserStorage()
     }
 }
 
-export function createStage(store, dispatch, current)
+export function createStage(store, dispatch, get_flow)
 {
     let flow;
     let name;
@@ -29,18 +30,19 @@ export function createStage(store, dispatch, current)
     let input;
     let menus;
     let climbing;
+    let intro;
 
     function mode()
     {
         let active;
 
-        active = current();
+        active = get_flow();
         if (active.screen === 'play')
             return (active.game.mode);
         return (null);
     }
 
-    flow = current();
+    flow = get_flow();
     for ([name, color] of Object.entries(HUD))
         document.documentElement.style.setProperty('--' + name, color);
     stage = document.querySelector('#stage');
@@ -51,6 +53,25 @@ export function createStage(store, dispatch, current)
         () => mode() === 'normal' || mode() === 'tutorial');
     input = flightInput(stage, climbing, mode);
     menus = createMenus(document, dispatch);
+    intro = createIntro(document, canvas, audio, dispatch);
+
+    function updateUi(current, dt, events)
+    {
+        let game;
+        let paused;
+
+        if (current.screen === 'intro')
+            menus(current);
+        if (intro(current, dt))
+            return (false);
+        game = current.game;
+        paused = current.screen === 'pause' || (game.state === 'running' && current.screen !== 'play');
+        audio.update(game, events, paused);
+        speech(game, events, dt, paused, input.device(), store.current.dragon.stage);
+        current.save = store.current;
+        menus(current);
+        return (true);
+    }
 
     function fit(rules)
     {
@@ -72,5 +93,5 @@ export function createStage(store, dispatch, current)
         return (Math.max(rules.minViewHeight, rules.width * height / css_width));
     }
 
-    return ({ canvas, audio, speech, input, menus, fit });
+    return ({ canvas, audio, speech, input, updateUi, fit });
 }

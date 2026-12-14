@@ -12,6 +12,7 @@ function returning(scales = 0)
     let save;
 
     save = loadSave();
+    save.progress.introSeen = true;
     save.progress.tutorialDone = true;
     save.wallet.scales = scales;
     return (createFlow('', save, 'en', 'menu'));
@@ -33,11 +34,13 @@ function die(scales, coins)
     return (afterStep(flow, { ...flow.game, state: 'dead', coins, floor: 15 }));
 }
 
-test('first visit opens the tutorial, finish leaves a ready normal run and one tap starts it', () =>
+test('first visit opens the intro then the tutorial, finish leaves a ready normal run and one tap starts it', () =>
 {
     let flow;
 
     flow = createFlow('', loadSave(), 'tr', 'first');
+    assert.equal(flow.screen, 'intro');
+    flow = transition(flow, 'introEnd');
     assert.equal(flow.screen, 'play');
     assert.equal(flow.game.mode, 'tutorial');
     assert.equal(flow.game.state, 'ready');
@@ -188,7 +191,11 @@ test('subscreens close on Back or Escape and feature gates respect saved Wardens
         assert.equal(transition(flow, 'escape').screen, 'main');
         assert.equal(transition(flow, 'back').screen, 'main');
     }
-    assert.deepEqual(menuOptions(menu.save), { intro: false, wardens: true, locked: true });
+    assert.deepEqual(menuOptions(menu.save), { intro: true, wardens: true, locked: true });
+    flags = { intro: false, boss: true };
+    assert.deepEqual(menuOptions(menu.save, flags), { intro: false, wardens: true, locked: true });
+    flags = { intro: true, boss: false };
+    assert.deepEqual(menuOptions(menu.save, flags), { intro: true, wardens: false, locked: false });
     flags = { intro: true, boss: true };
     assert.deepEqual(menuOptions(menu.save, flags), { intro: true, wardens: true, locked: true });
     unlocked = loadSave({ getItem: () => '{"version":1,"progress":{"bossUnlocked":true}}' });
@@ -292,7 +299,7 @@ test('settings persist the resolved language and clamp both sliders, reset requi
     assert.equal(transition(confirm, 'cancel').screen, 'settings');
     assert.equal(transition(confirm, 'escape').save, flow.save);
     flow = transition(confirm, 'confirm', 'fresh');
-    assert.equal(flow.screen, 'play');
+    assert.equal(flow.screen, 'intro');
     assert.equal(flow.game.mode, 'tutorial');
     assert.deepEqual(flow.save, { ...loadSave(), settings: restored.settings });
 });

@@ -10,7 +10,7 @@
 <body>
   <main id="stage" aria-label="Dragon Ascent" data-i18n-label="app.title">
     <canvas id="world" aria-label="Tower playfield" data-i18n-label="aria.playfield"></canvas>
-    <header id="hud">
+    <header id="hud" hidden>
       <div id="boss-health" hidden>
         <label for="boss-hp"></label>
         <div class="speed-track"><progress id="boss-hp"></progress></div>
@@ -62,7 +62,6 @@
           <img width="44" height="48" alt="" draggable="false">
           <span aria-hidden="true"><span class="spoken"></span><span class="remaining"></span><span class="hint"></span></span>
         </button>
-        <span id="speech-text" aria-live="polite" aria-atomic="true"></span>
         <aside id="debug" hidden>
           <pre id="stats"></pre>
           <div id="tuning"></div>
@@ -122,7 +121,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v14"/></svg>
           <span data-i18n="menu.tutorial"></span>
         </button>
-        <button id="intro" data-action="intro" data-i18n="menu.intro" hidden></button>
+        <button id="intro" data-action="intro" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 7.5v9l7-4.5z"/></svg>
+          <span data-i18n="menu.intro"></span>
+        </button>
         <button id="wardens" data-action="wardens" hidden>
           <span data-i18n="menu.wardens"></span>
           <small data-i18n="menu.wardens_locked"></small>
@@ -208,6 +210,16 @@
         <button data-action="menu" data-i18n="over.menu"></button>
       </section>
     </div>
+    <section id="cutscene" tabindex="-1" data-i18n-label="menu.intro" hidden>
+      <canvas aria-hidden="true"></canvas>
+      <h2 data-i18n="app.title"></h2>
+      <div id="caption" aria-hidden="true">
+        <img width="44" height="48" alt="" draggable="false" hidden>
+        <span><span class="spoken"></span><span class="remaining"></span></span>
+      </div>
+      <button id="skip-intro" type="button" data-i18n="tut.skip"></button>
+    </section>
+    <span id="speech-text" aria-live="polite" aria-atomic="true"></span>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>
