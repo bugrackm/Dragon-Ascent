@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createAudioBridge } from '../src/audio-bridge.js';
 import { VARIANT_KEY, variationFor } from '../src/audio/variants.js';
+import { loadSave } from '../src/save.js';
 
 function mockStorage(values = {}) {
   return {
@@ -198,12 +199,14 @@ test('mute persists and consumes the pointer and activation keys for the button'
   gesture(button, 'click');
   assert.deepEqual(calls, [['mute', false], ['mute', true]]);
   assert.equal(attrs.get('aria-pressed'), 'true');
-  assert.equal(storage.getItem('dj2-muted'), 'true');
+  assert.equal(loadSave(storage).settings.muted, true);
+  assert.equal(storage.getItem('dj2-muted'), null);
   const reloaded = setup({ storage });
   assert.deepEqual(reloaded.calls, [['mute', true]]);
   assert.equal(reloaded.attrs.get('aria-pressed'), 'true');
   gesture(reloaded.button, 'click');
-  assert.equal(storage.getItem('dj2-muted'), 'false');
+  assert.equal(loadSave(storage).settings.muted, false);
+  assert.equal(storage.getItem('dj2-muted'), null);
   assert.equal(reloaded.attrs.get('aria-pressed'), 'false');
 });
 

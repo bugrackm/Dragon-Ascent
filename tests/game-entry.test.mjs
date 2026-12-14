@@ -2,18 +2,20 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 
-test('a start press resumes the paused game after clicking Skip', async (t) =>
+async function boot(t, search, storage)
 {
     let entry;
-    let next_frame;
-    let paused;
+    let view;
     let events;
     let root;
     let button;
     let hooks;
     let skip;
+    let mute;
 
     entry = new URL('../src/main.js', import.meta.url);
+    entry.search = search;
+    view = {};
     events = new EventTarget();
     button = Object.assign(new EventTarget(), { querySelector: () => ({}) });
     root = Object.assign(new EventTarget(), {
@@ -22,27 +24,31 @@ test('a start press resumes the paused game after clicking Skip', async (t) =>
         querySelectorAll: () => [],
     });
     skip = new EventTarget();
+    mute = Object.assign(new EventTarget(), { setAttribute() {} });
     root.querySelector = (selector) =>
     {
         if (selector === '#skip-tutorial')
             return (skip);
+        if (selector === '#mute-sound')
+            return (mute);
         return (button);
     };
     globalThis.document = root;
-    globalThis.window = Object.assign(events, { location: { search: '?egitim=1&seed=pause' } });
+    globalThis.window = Object.assign(events, { location: { search }, localStorage: storage });
     globalThis.requestAnimationFrame = (callback) =>
     {
-        next_frame = callback;
+        view.frame = callback;
     };
-    globalThis.testPauseRender = (game, alpha, dt, is_paused) =>
+    globalThis.testRender = (game, alpha, dt, is_paused) =>
     {
-        paused = is_paused;
+        view.paused = is_paused;
+        view.game = game;
     };
     hooks = registerHooks({
         resolve(specifier, context, next_resolve)
         {
             if (context.parentURL === entry.href && specifier === './render/index.js')
-                return ({ url: 'data:text/javascript,export const createRenderer = () => globalThis.testPauseRender', shortCircuit: true });
+                return ({ url: 'data:text/javascript,export const createRenderer = () => globalThis.testRender', shortCircuit: true });
             return (next_resolve(specifier, context));
         },
     });
@@ -52,17 +58,83 @@ test('a start press resumes the paused game after clicking Skip', async (t) =>
         delete globalThis.document;
         delete globalThis.window;
         delete globalThis.requestAnimationFrame;
-        delete globalThis.testPauseRender;
+        delete globalThis.testRender;
     });
     button.setAttribute = () => {};
     await import(entry.href);
+    return ({ root, skip, mute, events, view });
+}
+
+test('a start press resumes the paused game after clicking Skip', async (t) =>
+{
+    let root;
+    let skip;
+    let events;
+    let view;
+
+    ({ root, skip, events, view } = await boot(t, '?egitim=1&seed=pause'));
     root.dispatchEvent(new Event('visibilitychange'));
     skip.dispatchEvent(new Event('click'));
-    next_frame(10);
-    assert.equal(paused, true);
+    view.frame(10);
+    assert.equal(view.paused, true);
+    assert.equal(view.game.params.dragonStage, 0);
     events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Enter' }));
-    next_frame(30);
-    assert.equal(paused, false);
-    next_frame(50);
+    view.frame(30);
+    assert.equal(view.paused, false);
+    view.frame(50);
     assert.equal(skip.hidden, true);
+});
+
+test('a normal run banks once and shares the latest save with speech and mute', async (t) =>
+{
+    let storage;
+    let saved;
+    let writes;
+    let ui;
+    let now;
+    let game;
+
+    saved = {
+        version: 1, progress: { tutorialDone: true }, dragon: { stage: 2 },
+        upgrades: { magnetTime: 3, magnetRadius: 4 }, wallet: { scales: 44 },
+        stats: { bestFloor: 88, runs: 1, scalesEarned: 65 },
+    };
+    writes = 0;
+    storage = {
+        getItem(key)
+        {
+            if (key === 'dragon-ascent.save')
+                return (JSON.stringify(saved));
+            return (null);
+        },
+        setItem(key, raw)
+        {
+            assert.equal(key, 'dragon-ascent.save');
+            saved = JSON.parse(raw);
+            writes++;
+        },
+    };
+    ui = await boot(t, '?seed=m-0&coin=1&kayma0=500', storage);
+    ui.view.frame(0);
+    assert.equal(ui.view.game.params.dragonStage, 2);
+    assert.equal(ui.view.game.params.wingLaunch, 1890);
+    assert.equal(ui.view.game.params.magnetTime, 9);
+    assert.equal(ui.view.game.params.rules.magnetRadius, 420);
+    ui.mute.dispatchEvent(new Event('click'));
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowRight' }));
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Enter' }));
+    for (now = 100; now <= 7000; now += 100)
+        ui.view.frame(now);
+    game = ui.view.game;
+    assert.equal(game.state, 'dead');
+    assert.ok(game.coins > 0);
+    assert.equal(game.best, game.floor);
+    assert.equal(writes, 2);
+    assert.equal(saved.settings.muted, true);
+    assert.equal(saved.wallet.scales, 44 + game.coins);
+    assert.deepEqual(saved.stats, { bestFloor: 88, runs: 2, scalesEarned: 65 + game.coins });
+    ui.mute.dispatchEvent(new Event('click'));
+    assert.equal(saved.settings.muted, false);
+    assert.equal(saved.wallet.scales, 44 + game.coins);
+    assert.equal(saved.stats.runs, 2);
 });

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createGame, stepGame } from '../src/game.js';
 import { translate } from '../src/i18n.js';
 import { parseParams } from '../src/params.js';
-import { loadSave } from '../src/save.js';
+import { createSaveStore } from '../src/save.js';
 import { createSpeech } from '../src/ui/speech.js';
 
 const READY = createGame('speech', parseParams());
@@ -60,7 +60,7 @@ function setup()
             writes.push(JSON.parse(raw));
         },
     };
-    update = createSpeech(root, audio, storage, loadSave(null), 'en', READY.seed);
+    update = createSpeech(root, audio, createSaveStore(storage), 'en', READY.seed);
     return ({ button, parts, announcements, blips, writes, update });
 }
 

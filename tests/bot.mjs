@@ -154,5 +154,5 @@ export function runBot(seed, p, mode) {
     }
     game = next;
   }
-  return { floor: game.floor, state: game.state, tick: game.tick, launches, landedHigher, maxSpeed, bumps };
+  return ({ floor: game.floor, coins: game.coins, state: game.state, tick: game.tick, launches, landedHigher, maxSpeed, bumps });
 }

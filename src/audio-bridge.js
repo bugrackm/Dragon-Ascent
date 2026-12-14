@@ -1,24 +1,21 @@
 import { createAudioEngine } from './audio/engine.js';
 import { parseVariants, VARIANT_KEY, variationFor } from './audio/variants.js';
-import { DEFAULT_VOLUMES } from './audio/graph.js';
 import { createMusicPlayer } from './audio/music/player.js';
-import { loadSave } from './save.js';
+import { createSaveStore } from './save.js';
 import { zoneAtCamera, zoneId } from './theme.js';
 
-const MUTE_KEY = 'dj2-muted';
 const FIRE_LOOP = 'fire_breath';
 
 export function createAudioBridge(button, {
-  engine = createAudioEngine(), gestures = globalThis.document, storage, settings,
-} = {}) {
+  engine = createAudioEngine(), gestures = globalThis.document, storage, store,
+} = {})
+{
   let music, music_volume, opening_y, music_paused, failed;
   const score = { zone: 'valley', lap: 1, danger: 0, state: 'ready', fill: false };
-  let muted = false;
   let picks = {};
   let counter = 0;
   try {
     storage ??= globalThis.localStorage;
-    muted = storage?.getItem(MUTE_KEY) === 'true';
     picks = parseVariants(storage?.getItem(VARIANT_KEY));
   } catch {
     // The toggle still works when browser storage is blocked.
@@ -32,9 +29,15 @@ export function createAudioBridge(button, {
     engine.setVolumes?.({ music: music_volume });
   }
 
-  setMusicVolume((settings ?? loadSave(storage).settings).music ?? DEFAULT_VOLUMES.music);
+  store ??= createSaveStore(storage);
+  setMusicVolume(store.current.settings.music);
+  engine.setVolumes?.({ sfx: store.current.settings.sfx });
 
-  function updateMute() {
+  function updateMute()
+  {
+    let muted;
+
+    muted = store.current.settings.muted;
     engine.mute(muted);
     button.setAttribute('aria-pressed', String(muted));
   }
@@ -44,10 +47,13 @@ export function createAudioBridge(button, {
   button.addEventListener('keydown', (event) => {
     if (event.code === 'Space' || event.code === 'Enter') event.stopPropagation();
   });
-  button.addEventListener('click', () => {
-    muted = !muted;
+  button.addEventListener('click', () =>
+  {
+    let save;
+
+    save = store.current;
+    store.update({ ...save, settings: { ...save.settings, muted: !save.settings.muted } });
     updateMute();
-    try { storage?.setItem(MUTE_KEY, String(muted)); } catch {}
   });
 
   const touches = new Set();
@@ -126,7 +132,7 @@ export function createAudioBridge(button, {
   {
     if (!unlocked || failed || !engine.musicGraph)
       return (false);
-    if (music_paused || muted || music_volume === 0)
+    if (music_paused || store.current.settings.muted || music_volume === 0)
     {
       music?.pause();
       return (false);

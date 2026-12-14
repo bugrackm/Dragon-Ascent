@@ -1,14 +1,20 @@
+import { STAGES, UPGRADES } from './evolution.js';
 import { LANGUAGES } from './i18n.js';
 
 const SAVE_KEY = 'dragon-ascent.save';
 const BACKUP_KEY = SAVE_KEY + '.bak';
+const LEGACY_MUTE_KEY = 'dj2-muted';
 const read_only_storage = new WeakSet();
 
 function defaults()
 {
     return ({
         version: 1,
-        settings: { lang: null },
+        settings: { lang: null, music: 0.7, sfx: 1, muted: false },
+        wallet: { scales: 0 },
+        dragon: { stage: 0 },
+        upgrades: { magnetTime: 0, magnetRadius: 0 },
+        stats: { bestFloor: 0, runs: 0, scalesEarned: 0 },
         progress: { tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
     });
 }
@@ -30,38 +36,80 @@ function seenIds(values)
     return ([...ids]);
 }
 
+function count(value, max = Number.MAX_SAFE_INTEGER)
+{
+    if (!Number.isFinite(value))
+        return (0);
+    return (Math.min(max, Math.max(0, Math.floor(value))));
+}
+
+function restore(save, data)
+{
+    let settings;
+    let progress;
+    let key;
+
+    settings = data.settings;
+    if (LANGUAGES.includes(settings?.lang))
+        save.settings.lang = settings.lang;
+    for (key of ['music', 'sfx'])
+    {
+        if (Number.isFinite(settings?.[key]))
+            save.settings[key] = Math.min(1, Math.max(0, settings[key]));
+    }
+    save.settings.muted = settings?.muted === true;
+    save.wallet.scales = count(data.wallet?.scales);
+    save.dragon.stage = count(data.dragon?.stage, STAGES.length - 1);
+    for (key of Object.keys(UPGRADES))
+        save.upgrades[key] = count(data.upgrades?.[key], UPGRADES[key].values.length - 1);
+    for (key of Object.keys(save.stats))
+        save.stats[key] = count(data.stats?.[key]);
+    progress = data.progress;
+    save.progress.tutorialDone = progress?.tutorialDone === true;
+    save.progress.lapSeen = progress?.lapSeen === true;
+    save.progress.seenItems = seenIds(progress?.seenItems);
+    save.progress.seenZones = seenIds(progress?.seenZones);
+}
+
+function migrateMute(storage, save, settings)
+{
+    let legacy;
+
+    legacy = storage?.getItem(LEGACY_MUTE_KEY);
+    if (legacy == null || read_only_storage.has(storage))
+        return;
+    if (typeof settings?.muted !== 'boolean')
+    {
+        save.settings.muted = legacy === 'true';
+        if (!writeSave(storage, save))
+            return;
+    }
+    storage.removeItem?.(LEGACY_MUTE_KEY);
+}
+
 export function loadSave(storage)
 {
     let raw;
     let data;
     let save;
-    let progress;
 
     save = defaults();
     try
     {
         raw = storage?.getItem(SAVE_KEY);
-        if (raw == null)
-            return (save);
-        data = JSON.parse(raw);
+        if (raw != null)
+            data = JSON.parse(raw);
         if (typeof data?.version === 'number' && data.version > save.version)
             read_only_storage.add(storage);
         if (data?.version === save.version)
-        {
-            progress = data.progress;
-            if (LANGUAGES.includes(data.settings?.lang))
-                save.settings.lang = data.settings.lang;
-            if (Number.isFinite(data.settings?.music))
-                save.settings.music = Math.min(1, Math.max(0, data.settings.music));
-            save.progress.tutorialDone = progress?.tutorialDone === true;
-            save.progress.lapSeen = progress?.lapSeen === true;
-            save.progress.seenItems = seenIds(progress?.seenItems);
-            save.progress.seenZones = seenIds(progress?.seenZones);
-            return (save);
-        }
+            restore(save, data);
     }
-    catch {}
-    if (typeof raw === 'string')
+    catch
+    {
+        if (raw == null)
+            return (save);
+    }
+    if (typeof raw === 'string' && data?.version !== save.version)
     {
         try
         {
@@ -69,19 +117,68 @@ export function loadSave(storage)
                 storage.setItem(BACKUP_KEY, raw);
         }
         catch {}
+        return (save);
     }
+    try
+    {
+        migrateMute(storage, save, data?.settings);
+    }
+    catch {}
     return (save);
 }
 
 export function writeSave(storage, save)
 {
-    if (read_only_storage.has(storage))
-        return;
+    if (!storage || read_only_storage.has(storage))
+        return (false);
     try
     {
-        storage?.setItem(SAVE_KEY, JSON.stringify(save));
+        storage.setItem(SAVE_KEY, JSON.stringify(save));
+        return (true);
     }
     catch {}
+    return (false);
+}
+
+export function createSaveStore(storage)
+{
+    let current;
+
+    current = loadSave(storage);
+    return ({
+        get current()
+        {
+            return (current);
+        },
+        update(next)
+        {
+            if (current === next)
+                return;
+            current = next;
+            writeSave(storage, current);
+        },
+    });
+}
+
+export function bankRun(save, game)
+{
+    let stats;
+    let scales;
+
+    if (game.mode !== 'normal' || game.state !== 'dead')
+        return (save);
+    stats = save.stats;
+    scales = count(save.wallet.scales + game.coins);
+    return ({
+        ...save,
+        wallet: { ...save.wallet, scales },
+        stats: {
+            ...stats,
+            bestFloor: Math.max(stats.bestFloor, game.floor),
+            runs: count(stats.runs + 1),
+            scalesEarned: count(stats.scalesEarned + game.coins),
+        },
+    });
 }
 
 export function clearSave(storage)

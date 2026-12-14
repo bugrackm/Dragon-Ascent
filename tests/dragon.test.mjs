@@ -280,6 +280,7 @@ test('standing sprites grow by stage around the same feet line and hitbox', () =
     let stand;
     let placement;
     let height_ratio;
+    let stage_rules;
 
     adult = DRAGON_STAGES[3];
     assert.equal(adult, DRAGON_SKINS.emerald);
@@ -301,7 +302,8 @@ test('standing sprites grow by stage around the same feet line and hitbox', () =
         assert.ok(Math.abs(height_ratio - expected[stage]) < 0.01, `stage ${stage}: ${height_ratio}`);
         assert.ok(skin.draw_scale < DRAGON_STAGES[stage + 1].draw_scale);
         assert.ok(Math.abs(placement.y + stand.foot_y * placement.h / stand.h) < 1e-9);
-        assert.deepEqual(parseParams(`?evre=${stage}`).rules, rules);
+        stage_rules = parseParams(`?evre=${stage}`).rules;
+        assert.deepEqual(stage_rules, { ...rules, fireAura: rules.fireAura * [0.7, 0.8, 0.9][stage] });
     }
 });
 

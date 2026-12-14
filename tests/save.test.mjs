@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseParams } from '../src/params.js';
-import { clearSave, loadSave, markItemSeen, markZoneSeen, writeSave } from '../src/save.js';
+import { bankRun, clearSave, loadSave, markItemSeen, markZoneSeen, writeSave } from '../src/save.js';
 
 const KEY = 'dragon-ascent.save';
 const EMPTY = {
     version: 1,
-    settings: { lang: null },
+    settings: { lang: null, music: 0.7, sfx: 1, muted: false },
+    wallet: { scales: 0 },
+    dragon: { stage: 0 },
+    upgrades: { magnetTime: 0, magnetRadius: 0 },
+    stats: { bestFloor: 0, runs: 0, scalesEarned: 0 },
     progress: { tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
 };
 
@@ -149,5 +153,87 @@ test('saved music survives loading and clamps to the volume range', () =>
         assert.equal(loadSave(storage).settings.music, Math.max(0, Math.min(1, value)));
     }
     writeSave(storage, { ...EMPTY, settings: { music: '0.7' } });
-    assert.equal(loadSave(storage).settings.music, undefined);
+    assert.equal(loadSave(storage).settings.music, 0.7);
+});
+
+test('v1 progress survives new defaults and economy fields clamp independently', () =>
+{
+    let storage;
+    let save;
+
+    storage = fakeStorage();
+    writeSave(storage, { version: 1, settings: { lang: 'tr' }, progress: { tutorialDone: true } });
+    assert.deepEqual(loadSave(storage), {
+        ...EMPTY,
+        settings: { ...EMPTY.settings, lang: 'tr' },
+        progress: { ...EMPTY.progress, tutorialDone: true },
+    });
+    writeSave(storage, {
+        version: 1,
+        settings: { music: -1, sfx: 4, muted: 'true' },
+        wallet: { scales: -8 },
+        dragon: { stage: 9 },
+        upgrades: { magnetTime: 6, magnetRadius: -1 },
+        stats: { runs: 2.9, bestFloor: '70', scalesEarned: 1e30 },
+    });
+    save = loadSave(storage);
+    assert.deepEqual(save.settings, { lang: null, music: 0, sfx: 1, muted: false });
+    assert.equal(save.wallet.scales, 0);
+    assert.equal(save.dragon.stage, 3);
+    assert.deepEqual(save.upgrades, { magnetTime: 5, magnetRadius: 0 });
+    assert.deepEqual(save.stats, { runs: 2, bestFloor: 0, scalesEarned: Number.MAX_SAFE_INTEGER });
+});
+
+test('legacy mute migrates once, keeping v1 settings and respecting subsequent changes', () =>
+{
+    let storage;
+    let save;
+
+    storage = fakeStorage();
+    writeSave(storage, { version: 1, settings: { music: 0.35 }, wallet: { scales: 17 } });
+    storage.setItem('dj2-muted', 'true');
+    save = loadSave(storage);
+    assert.equal(storage.getItem('dj2-muted'), undefined);
+    assert.equal(save.settings.muted, true);
+    assert.equal(save.settings.music, 0.35);
+    assert.equal(save.wallet.scales, 17);
+    assert.deepEqual(loadSave(storage), save);
+    save.settings.muted = false;
+    writeSave(storage, save);
+    storage.setItem('dj2-muted', 'true');
+    assert.equal(loadSave(storage).settings.muted, false);
+    assert.equal(storage.getItem('dj2-muted'), undefined);
+});
+
+test('a blocked migration keeps legacy mute for the next load', () =>
+{
+    let storage;
+
+    storage = fakeStorage();
+    storage.setItem('dj2-muted', 'true');
+    storage.setItem = () =>
+    {
+        throw new Error('denied');
+    };
+    assert.equal(loadSave(storage).settings.muted, true);
+    assert.equal(storage.getItem('dj2-muted'), 'true');
+});
+
+test('only normal deaths bank final scales and run floors, separate from session best', () =>
+{
+    let game;
+    let save;
+    let next;
+
+    game = { mode: 'normal', state: 'dead', floor: 90, best: 105, coins: 12 };
+    save = loadSave(null);
+    assert.equal(bankRun(save, { ...game, mode: 'tutorial' }), save);
+    assert.equal(bankRun(save, { ...game, state: 'running' }), save);
+    next = bankRun(save, game);
+    assert.deepEqual(save, EMPTY);
+    assert.equal(next.wallet.scales, 12);
+    assert.deepEqual(next.stats, { bestFloor: 90, runs: 1, scalesEarned: 12 });
+    next = bankRun({ ...next, wallet: { scales: 2 } }, { ...game, floor: 40, coins: 5 });
+    assert.equal(next.wallet.scales, 7);
+    assert.deepEqual(next.stats, { bestFloor: 90, runs: 2, scalesEarned: 17 });
 });
