@@ -62,6 +62,8 @@ export function trackDeathHistory(game, player, landing, landing_x, events, tick
     // Each landing auto-bounces. Keep that platform as support while it stays under the dragon.
     if (landing)
     {
+        if (platform && (platform.index !== landing.index || platform.backbone !== landing.backbone))
+            platform = null;
         support = null;
         if (landing.type === 'crumbling' || landing.type === 'vanishing')
             support = recordLanding(landing, end_time);
@@ -72,7 +74,10 @@ export function trackDeathHistory(game, player, landing, landing_x, events, tick
         support = null;
     if (support && isLandable(support, (tick - 1) * dt) && !isLandable(support, end_time))
     {
-        platform = { kind: support.type === 'crumbling' ? 'crumble' : 'vanish', tick };
+        platform = {
+            kind: support.type === 'crumbling' ? 'crumble' : 'vanish',
+            tick, index: support.index, backbone: support.backbone,
+        };
         support = null;
     }
     return ({ enemy, platform, support, peaks: recentPeaks(game.deathHistory.peaks, tick, player.y, dt) });

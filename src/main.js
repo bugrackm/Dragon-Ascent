@@ -94,7 +94,11 @@ function frame(now) {
       audio.resume();
       // Clear steering and item use from the resume gesture.
       input.clear();
-    } else if (!paused) {
+    }
+    else if (paused && controls.skip)
+      input.consumePresses();
+    else if (!paused)
+    {
       if (controls.start && p.seed === null && canRetry(game))
         controls.seed = randomSeed();
       const next = advance(game, frameDt, controls, p, death_log?.record);

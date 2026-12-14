@@ -24,6 +24,10 @@ function setup()
 
     button = new EventTarget();
     button.disabled = false;
+    button.blur = () =>
+    {
+        button.focused = false;
+    };
     parts = { img: {}, '.spoken': {}, '.remaining': {}, '.hint': {} };
     button.querySelector = (selector) => parts[selector];
     announcements = [];
@@ -127,6 +131,36 @@ test('running disables skips, one pickup writes once, death interrupts and retry
     assert.match(ui.parts['.spoken'].textContent, /^(Again|Ember food|Get up)/);
     ui.update(RUN, [], 0, false);
     assert.equal(ui.button.hidden, true);
+});
+
+test('a pointer click reveals the balloon line and releases keyboard focus', () =>
+{
+    let ui;
+    let click;
+
+    ui = setup();
+    ui.update(READY, [], 0, false);
+    ui.button.focused = true;
+    click = Object.assign(new Event('click', { bubbles: true }), { detail: 1 });
+    ui.button.dispatchEvent(click);
+    assert.equal(ui.parts['.remaining'].textContent, '');
+    assert.equal(ui.button.focused, false);
+});
+
+test('a full dialogue queue still records the pickup and consumes the hurry reaction', () =>
+{
+    let ui;
+    let kind;
+
+    ui = setup();
+    for (kind of ['wings', 'fire', 'dash', 'magnet'])
+        ui.update(RUN, [{ type: 'pickup', kind }], 0, false);
+    assert.deepEqual(ui.writes.at(-1).progress.seenItems, ['wings', 'fire', 'dash', 'magnet']);
+    ui.update(RUN, [{ type: 'speed_up' }], 0, false);
+    ui.update(RUN, [], 100, false);
+    ui.update(RUN, [{ type: 'pickup', kind: 'magnet' }], 0, false);
+    assert.equal(ui.button.hidden, true);
+    assert.equal(ui.writes.length, 4);
 });
 
 test('tutorial hints follow the last input silently and skip saves once before normal play', () =>

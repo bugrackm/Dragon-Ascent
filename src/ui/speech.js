@@ -48,8 +48,11 @@ function createBalloon(root, lang, skip)
     button.addEventListener('click', (event) =>
     {
         event.stopPropagation();
-        if (!button.disabled)
-            skip();
+        if (button.disabled)
+            return;
+        skip();
+        if (event.detail > 0)
+            button.blur();
     });
 
     return (function render(dialogue, disabled, device = last_device)
@@ -105,7 +108,6 @@ export function createSpeech(root, audio, storage, save, lang, seed)
     function react(game, events)
     {
         let reaction;
-        let queued;
         let line;
 
         reaction = stepZeryn(session, game, events, save, lang, choose);
@@ -126,10 +128,7 @@ export function createSpeech(root, audio, storage, save, lang, seed)
         {
             if (dialogue.current?.key.startsWith('zeryn.welcome.'))
                 dialogue = createDialogue();
-            queued = queueLine(dialogue, reaction.line);
-            if (queued === dialogue)
-                return;
-            dialogue = queued;
+            dialogue = queueLine(dialogue, reaction.line);
         }
         session = reaction.session;
         if (save !== reaction.save)

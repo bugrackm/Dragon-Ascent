@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 import { createGame } from '../src/game.js';
@@ -9,6 +10,16 @@ const params = parseParams();
 const game = createGame('status', params);
 const retry_ticks = Math.ceil(params.rules.retryDelay / params.rules.step);
 const dead = { ...game, state: 'dead', floor: 7, best: 12 };
+
+test('speech is the only live region in the game markup', async () =>
+{
+    let html;
+    let regions;
+
+    html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+    regions = html.match(/<[^>]+\b(?:aria-live="[^"]+"|role="(?:alert|log|status)")[^>]*>/g);
+    assert.deepEqual(regions, ['<span id="speech-text" aria-live="polite" aria-atomic="true">']);
+});
 
 test('death status shows the retry prompt at and after the retry boundary', () =>
 {
