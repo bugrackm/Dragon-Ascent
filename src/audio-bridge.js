@@ -262,7 +262,7 @@ export function createAudioBridge(button, {
       syncFire(!paused && game.state === 'running');
 
       music_playing = updateScore(game, paused && !preview_music);
-      if (paused || game.state !== 'running' || music_playing)
+      if (game.mode === 'boss' || paused || game.state !== 'running' || music_playing)
         stopDanger();
       else if (dangerLoop) engine.setLoopGain('danger', game.danger);
       else if (!unlocking && !touches.size && game.danger > 0.05) {

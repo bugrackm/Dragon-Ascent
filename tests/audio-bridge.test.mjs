@@ -275,7 +275,7 @@ test('live settings update the two buses and share mute state with the HUD', () 
   assert.equal(pressed, 'false');
 });
 
-test('Warden events use the existing effects and stop the danger fallback after combat', () =>
+test('Warden events use the existing effects without the tower danger loop', () =>
 {
   let bridge;
   let calls;
@@ -292,7 +292,22 @@ test('Warden events use the existing effects and stop the danger fallback after 
   assert.deepEqual(calls, [
     ['mute', false], ['play', 'ui_start', {}], ['play', 'enemy_bump', {}],
     ['play', 'crumble', {}], ['play', 'dash', { direction: -1 }],
-    ['startLoop', 'danger', { danger: 1 }], ['play', 'milestone', { floor: 200 }],
-    ['stopLoop', 'danger'], ['play', 'death', {}],
+    ['play', 'milestone', { floor: 200 }], ['play', 'death', {}],
   ]);
+});
+
+test('boss mode stops and suppresses tower danger with music at zero', () =>
+{
+  let bridge;
+  let calls;
+  let boss;
+
+  ({ bridge, calls } = setup());
+  bridge.setMusicVolume(0);
+  boss = { ...running(1), mode: 'boss', id: 'meander', zone: 0 };
+  bridge.update(running(0.8), [], false);
+  calls.length = 0;
+  bridge.update(boss, [], false);
+  bridge.update(boss, [], false);
+  assert.deepEqual(calls, [['stopLoop', 'danger']]);
 });

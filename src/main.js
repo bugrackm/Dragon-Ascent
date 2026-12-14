@@ -51,11 +51,11 @@ function dispatch(action, value)
   let events;
   let stage;
 
-  if (action === 'menu' || action === 'again' || action === 'tap' || action === 'confirm')
+  if (action === 'menu' || action === 'tap' || action === 'confirm' || (action === 'again' && flow.screen === 'over'))
     value = query.get('seed') ?? randomSeed();
   flow.save = store.current;
   previous = flow;
-  flow = transition(flow, action, value);
+  flow = transition(flow, action, value, randomSeed);
   if (previous === flow)
     return;
   events = [];

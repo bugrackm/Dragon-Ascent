@@ -133,3 +133,73 @@ test('bekci skips the lock and tutorial only for live patterns, hide pauses and 
         assert.equal(createFlow('?bekci=' + id, save, 'tr', 'demo').game.id, id);
     assert.equal(createFlow('?bekci=unknown', save, 'tr', 'demo').game.mode, 'tutorial');
 });
+
+test('bekci wins require both unlocks to pay or record a clear', () =>
+{
+    let fresh;
+    let unlocked;
+    let save;
+    let fight;
+    let win;
+    let id;
+
+    fresh = loadSave();
+    unlocked = menu(200).save;
+    for ([save, id] of [[fresh, 'thunderanvil'], [fresh, 'meander'], [unlocked, 'thunderanvil']])
+    {
+        fight = createFlow('?bekci=' + id, save, 'en', 'trial');
+        assert.equal(fight.game.id, id);
+        win = finish(fight, 70);
+        assert.equal(win.screen, 'boss-result');
+        assert.equal(win.save.wallet.scales, 0);
+        assert.equal(win.save.progress.wardens?.[id], undefined);
+        assert.equal(win.reward, 0);
+        assert.equal(win.save, save);
+    }
+    fight = createFlow('?bekci=meander', unlocked, 'en', 'trial');
+    assert.equal(finish(fight, 70).reward, 150);
+});
+
+test('Fight, Back then Fight and Again each draw a new seed', () =>
+{
+    let flow;
+    let seeds;
+
+    function nextSeed()
+    {
+        return (seeds.shift());
+    }
+
+    seeds = ['one', 'two', 'three'];
+    flow = transition(menu(200), 'wardens');
+    flow = transition(flow, 'fight', 'meander', nextSeed);
+    assert.equal(flow.game.seed, 'one');
+    flow = transition(finish(flow, 10, 'defeat'), 'back');
+    flow = transition(flow, 'fight', 'meander', nextSeed);
+    assert.equal(flow.game.seed, 'two');
+    flow = transition(finish(flow, 50), 'again', undefined, nextSeed);
+    assert.equal(flow.game.seed, 'three');
+    flow = createFlow('?seed=fixed&bekci=meander', flow.save, 'en', 'unused');
+    assert.equal(transition(finish(flow, 50), 'again', undefined, nextSeed).game.seed, 'fixed');
+    flow = transition(finish(flow, 50), 'back');
+    assert.equal(transition(flow, 'fight', 'meander', nextSeed).game.seed, 'fixed');
+});
+
+test('a floor 200 checkpoint unlocks Wardens before banking the run', () =>
+{
+    let run;
+    let paused;
+    let floor;
+
+    run = transition(menu(199), 'climb');
+    for (floor of [199, 200, 201])
+    {
+        run.game = { ...run.game, floor, coins: 7 };
+        paused = transition(run, 'hidden');
+        assert.equal(menuOptions(paused.save).locked, floor < 200);
+        assert.equal(paused.save.wallet.scales, 0);
+        assert.equal(paused.save.stats, run.save.stats);
+        assert.equal(transition(paused, 'hidden'), paused);
+        assert.equal(menuOptions(transition(paused, 'resume').save).locked, floor < 200);
+    }
+});

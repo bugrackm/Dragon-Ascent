@@ -1,4 +1,5 @@
 import { DASH_COOLDOWN } from '../../boss/fight.js';
+import { holdingThrow } from '../../boss/patterns.js';
 import { PROJECTILE_FRAMES, WARDEN_FRAMES } from '../../boss-frames.js';
 import { translate } from '../../i18n.js';
 import { clamp } from '../../params.js';
@@ -11,11 +12,57 @@ import { drawProjectiles } from './hazards.js';
 let loading;
 let art;
 
+async function optionalAtlas(path)
+{
+    try
+    {
+        return (await loadAtlas(path));
+    }
+    catch
+    {
+        return (null);
+    }
+}
+
 export async function loadBossArt()
 {
-    loading ??= Promise.all([loadAtlas('assets/boss/wardens.png'), loadAtlas('assets/boss/projectiles.png')]);
+    loading ??= Promise.all([optionalAtlas('assets/boss/wardens.png'), optionalAtlas('assets/boss/projectiles.png')]);
     art = await loading;
     return (art[0]);
+}
+
+function fallbackAtlas(frames)
+{
+    let canvas;
+    let ctx;
+    let frame;
+    let name;
+    let width;
+    let height;
+
+    width = 0;
+    height = 0;
+    for (frame of Object.values(frames))
+    {
+        width = Math.max(width, frame.x + frame.w);
+        height = Math.max(height, frame.y + frame.h);
+    }
+    canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    ctx = canvas.getContext('2d');
+    ctx.strokeStyle = HUD.ink;
+    ctx.lineWidth = 4;
+    for ([name, frame] of Object.entries(frames))
+    {
+        ctx.fillStyle = name === 'fireball' ? '#ffda51' : '#f45d43';
+        ctx.beginPath();
+        ctx.ellipse(frame.x + frame.w / 2, frame.y + frame.h / 2,
+            frame.w / 2 - 2, frame.h / 2 - 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
+    return (canvas);
 }
 
 function tinted(atlas, colors)
@@ -43,7 +90,7 @@ function tinted(atlas, colors)
     return (canvas);
 }
 
-function drawWarden(ctx, game, atlas, flash, motion)
+export function drawWarden(ctx, game, atlas, flash, motion)
 {
     let boss;
     let pose;
@@ -66,7 +113,7 @@ function drawWarden(ctx, game, atlas, flash, motion)
     y = boss.y - (box.y + box.h / 2) * boss.scale;
     w = frame.w * boss.scale;
     h = frame.h * boss.scale;
-    if (motion && game.tick - boss.phaseTick < 36)
+    if (motion && game.tick - boss.phaseTick < 36 && !holdingThrow(game))
         x += 6 * Math.sin(game.tick * 0.8);
     drawFrame(ctx, atlas, frame, x, y, w, h);
     if (game.tick - boss.hitTick < 7)
@@ -162,6 +209,8 @@ export function createBossPainter(ctx, cache, items)
     let motion;
 
     [wardens, projectiles] = art;
+    wardens ??= fallbackAtlas(WARDEN_FRAMES);
+    projectiles ??= fallbackAtlas(PROJECTILE_FRAMES);
     sky = createArenaSky(ctx, cache);
     flash = tinted(wardens, { all: '#fff' });
     warm = tinted(projectiles, { rock: '#ff5b172e', fist: '#ed5c203f', fireball: '#ffed4994' });
