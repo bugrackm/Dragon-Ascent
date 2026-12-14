@@ -19,7 +19,7 @@ import { drawPlatform } from './platforms.js';
 import { createSky } from './sky.js';
 import { createBackdropCache } from './backdrop-cache.js';
 
-function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, item_atlas)
+function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas)
 {
   const p = game.params;
   const { width, playerHeight } = p.rules;
@@ -34,7 +34,7 @@ function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, item_at
   for (const platform of game.tower.platforms) {
     const y = platform.y - cameraY;
     if (y < -48 || y > viewHeight + p.rules.pickupHeight + PICKUP_DRAW_SIZE) continue;
-    drawPlatform(ctx, atlas, item_atlas, platform, cameraY, time, p);
+    drawPlatform(ctx, atlas, region_atlas, item_atlas, platform, cameraY, time, p);
   }
 
   drawFlyingCoins(ctx, atlas, game.flyingCoins, cameraY, time, p);
@@ -101,9 +101,9 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
   const skin = DRAGON_SKINS[p.skin] ?? DRAGON_SKINS[DEFAULT_DRAGON_SKIN];
   const cache = createBackdropCache();
   const opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
-  const [atlas, dragon_atlas, item_atlas, fire_atlas] = await Promise.all([
+  const [atlas, dragon_atlas, item_atlas, fire_atlas, region_atlas] = await Promise.all([
     loadAtlas('assets/world/world.png'), loadAtlas(skin.atlas), loadAtlas('assets/items/items.png'),
-    loadAtlas('assets/fire/fire.png'),
+    loadAtlas('assets/fire/fire.png'), loadAtlas('assets/world/regions.png'),
     cache.get(opening_zone, false).ready, document.fonts.load(hudFont(20)),
   ]);
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -150,7 +150,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
     const speed = Math.abs(game.player.vx);
     const fast = speed >= threshold;
     time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;
-    drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, item_atlas);
+    drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas);
     if (!paused)
       fire_time += clamp(frameDt, 0, p.rules.maxFrameDt);
     death_line_y = deathLineAt(game.cameraY, game.viewHeight) - game.cameraY;

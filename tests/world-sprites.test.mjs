@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { parseParams } from '../src/params.js';
+import { zoneIdAtFloor } from '../src/theme.js';
 import { SLABS, WORLD_FRAMES } from '../src/world-frames.js';
 import { coinPose, enemyPose, platformPose, slabSlices, springPlacement } from '../src/world-sprites.js';
 import { CRUMBLE_DELAY, CRUMBLE_FALL, SPRING_ANIMATION, VANISH_CYCLE, VANISH_SOLID,
@@ -10,6 +11,7 @@ import { CRUMBLE_DELAY, CRUMBLE_FALL, SPRING_ANIMATION, VANISH_CYCLE, VANISH_SOL
 test('three-slice slabs cover every width with natural cap widths and contiguous blocks', () =>
 {
     let slab;
+    let name;
     let width;
     let height;
     let scale;
@@ -19,10 +21,11 @@ test('three-slice slabs cover every width with natural cap widths and contiguous
     let x;
 
     x = 37.125;
-    for (slab of Object.values(SLABS))
+    for (name of Object.keys(SLABS))
     {
+        slab = SLABS[name];
         height = 20;
-        if (slab === SLABS.slate_tall)
+        if (name.endsWith('_tall'))
             height = 36;
         scale = height / slab.block.h;
         for (width = 90; width <= 240; width++)
@@ -138,42 +141,113 @@ test('platform sprites follow the landing, crumble and vanish timers', () =>
     assert.equal(platformPose(stone, CRUMBLE_DELAY + CRUMBLE_FALL), null);
 });
 
-test('all world frames and the measured landing strips lie inside the shipped PNG', async () =>
+test('all world frames and the measured landing strips lie inside their shipped PNGs', async () =>
 {
     let png;
-    let width;
-    let height;
+    let size;
     let frame;
     let name;
-    let type;
-    let material;
+    let part;
     let slab;
+    let sizes;
 
-    png = await readFile(new URL('../assets/world/world.png', import.meta.url));
-    assert.equal(png.toString('ascii', 12, 16), 'IHDR');
-    width = png.readUInt32BE(16);
-    height = png.readUInt32BE(20);
+    sizes = {};
+    for (name of ['world', 'regions'])
+    {
+        png = await readFile(new URL(`../assets/world/${name}.png`, import.meta.url));
+        assert.equal(png.toString('ascii', 12, 16), 'IHDR');
+        sizes[name] = { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+    }
     for (name of Object.keys(WORLD_FRAMES))
     {
         frame = WORLD_FRAMES[name];
+        size = sizes.world;
+        if (frame.region)
+            size = sizes.regions;
         assert.ok(frame.x >= 0 && frame.y >= 0 && frame.w > 0 && frame.h > 0, name);
-        assert.ok(frame.x + frame.w <= width && frame.y + frame.h <= height, name);
+        assert.ok(frame.x + frame.w <= size.width && frame.y + frame.h <= size.height, name);
     }
     for (name of ['coin_front', 'coin_turn', 'coin_edge', 'sparkle', 'spring_up', 'spring_down'])
         assert.ok(WORLD_FRAMES[name], name);
-    for ([type, material] of Object.entries({ solid: 'slate', moving: 'slate_brass',
-        crumbling: 'sandstone', vanishing: 'crystal', spring: 'slate', milestone: 'slate_tall' }))
+    for (name of Object.keys(SLABS))
     {
-        slab = SLABS[material];
-        assert.ok(slab);
-        assert.equal(platformPose({ type, milestone: type === 'milestone' }, 0).slab, slab);
-        for (name of ['left', 'block', 'right'])
+        slab = SLABS[name];
+        for (part of ['left', 'block', 'right'])
         {
-            frame = WORLD_FRAMES[material + '_' + name];
+            frame = WORLD_FRAMES[name + '_' + part];
             assert.ok(frame);
-            assert.equal(slab[name], frame);
+            assert.equal(slab[part], frame);
             assert.ok(slab.top >= frame.y && slab.top < frame.y + frame.h);
         }
+    }
+});
+
+test('all eight zones choose the same type markers and heights as valley', () =>
+{
+    let zone_id;
+    let type;
+    let milestone;
+    let valley;
+    let suffix;
+    let material;
+    let platform;
+    let pose;
+    let valley_pose;
+    let part;
+    let coils;
+
+    for (zone_id of ['valley', 'clouds', 'sunset', 'storm', 'night', 'aurora', 'space', 'nebula'])
+    {
+        for ([type, milestone, valley, suffix] of [
+            ['solid', false, 'slate', ''], ['spring', false, 'slate', ''],
+            ['moving', false, 'slate_brass', '_brass'], ['crumbling', false, 'sandstone', '_cracked'],
+            ['vanishing', false, 'crystal', ''], ['solid', true, 'slate_tall', '_tall'],
+        ])
+        {
+            platform = { type, milestone, x: 0, amplitude: 8, period: 2, phase: 0 };
+            material = valley;
+            if (zone_id !== 'valley' && type !== 'vanishing')
+                material = zone_id + suffix;
+            pose = platformPose(platform, 0, zone_id);
+            valley_pose = platformPose(platform, 0);
+            assert.ok(SLABS[material], material);
+            assert.equal(pose.slab, SLABS[material]);
+            assert.equal(valley_pose.slab, SLABS[valley]);
+            assert.equal(pose.height, valley_pose.height);
+            for (part of ['left', 'block', 'right'])
+            {
+                assert.equal(pose.slab[part].h, valley_pose.slab[part].h, material);
+                assert.equal(Boolean(pose.slab[part].region), material !== valley, material);
+            }
+            if (type === 'spring')
+            {
+                assert.equal(pose.spring, WORLD_FRAMES.spring_up);
+                coils = springPlacement(pose, 90);
+                assert.ok(coils.left >= 0 && coils.right + coils.w <= 90, zone_id);
+            }
+        }
+    }
+});
+
+test('platform materials follow the floor boundaries, laps and preview offset', () =>
+{
+    let query;
+    let floor;
+    let material;
+    let p;
+    let platform;
+    let zone_id;
+
+    for ([query, floor, material] of [
+        ['', 0, 'slate'], ['', 99, 'slate'], ['', 100, 'clouds'], ['', 1750, 'nebula'],
+        ['', 2199, 'nebula'], ['', 2200, 'clouds'], ['?bolge=3', 0, 'storm'], ['?bolge=15', 0, 'clouds'],
+        ['?bolge=3&bolgehiz=10', 24, 'storm'], ['?bolge=3&bolgehiz=10', 25, 'night'],
+    ])
+    {
+        p = parseParams(query);
+        platform = { type: 'solid', index: floor };
+        zone_id = zoneIdAtFloor(platform.index, p);
+        assert.equal(platformPose(platform, 0, zone_id).slab, SLABS[material]);
     }
 });
 
