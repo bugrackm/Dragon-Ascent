@@ -1,0 +1,113 @@
+import { STRINGS, translate } from './i18n.js';
+import { hashString } from './rng.js';
+import { markItemSeen, markZoneSeen } from './save.js';
+import { zoneAtCamera, zoneId } from './theme.js';
+
+export function variantChooser(seed)
+{
+    return (function choose(index)
+    {
+        return (1 + hashString(seed + ':zeryn:' + index) % 3);
+    });
+}
+
+export function createZeryn()
+{
+    return ({ welcomed: false, hurry: 'waiting', variant: 0, openingY: null, zone: 0 });
+}
+
+function zoneReaction(session, game, save)
+{
+    let zone;
+    let id;
+    let key;
+
+    zone = zoneAtCamera(game.cameraY, session.openingY, game.params).zone;
+    key = null;
+    if (zone !== session.zone)
+    {
+        id = zoneId(zone);
+        if (zoneId(session.zone) === 'nebula' && id === 'clouds' && !save.progress.lapSeen)
+        {
+            key = 'zeryn.lap';
+            save = { ...save, progress: { ...save.progress, lapSeen: true } };
+        }
+        else if (zone > 0 && !save.progress.seenZones.includes(id))
+        {
+            key = 'zeryn.zone.' + id;
+            save = markZoneSeen(save, id);
+        }
+        session = { ...session, zone };
+    }
+    return ({ session, save, key });
+}
+
+function runReaction(session, game, events, save)
+{
+    let event;
+    let kind;
+    let item;
+
+    for (event of events)
+    {
+        if (event.type === 'speed_up' && session.hurry === 'waiting')
+            session = { ...session, hurry: 'pending' };
+        kind = event.type;
+        if (event.type === 'pickup')
+            kind = event.kind;
+        else if (kind !== 'boost' && kind !== 'magnet')
+            continue;
+        if (!item && Object.hasOwn(STRINGS.en, 'zeryn.item.' + kind) && !save.progress.seenItems.includes(kind))
+            item = kind;
+    }
+    // A pickup is transient. A simultaneous warning or zone can follow next frame.
+    if (item)
+        return ({ session, save: markItemSeen(save, item), key: 'zeryn.item.' + item });
+    if (session.hurry === 'pending')
+        return ({ session: { ...session, hurry: 'seen' }, save, key: 'zeryn.hurry' });
+    return (zoneReaction(session, game, save));
+}
+
+export function stepZeryn(session, game, events, save, lang, choose, portrait = 3)
+{
+    let key;
+    let line;
+    let opening_y;
+    let event;
+
+    line = null;
+    if (game.state === 'ready' && !session.welcomed)
+    {
+        session = { ...session, welcomed: true };
+        key = 'zeryn.welcome.first';
+        if (save.progress.tutorialDone)
+        {
+            key = 'zeryn.welcome.again.' + choose(session.variant);
+            session = { ...session, variant: session.variant + 1 };
+        }
+    }
+    else if (game.state === 'running')
+    {
+        if (session.openingY === null)
+        {
+            opening_y = -game.params.rules.groundScreenFraction * game.viewHeight;
+            session = { ...session, openingY: opening_y };
+        }
+        ({ session, save, key } = runReaction(session, game, events, save));
+    }
+    else if (game.state === 'dead')
+    {
+        for (event of events)
+        {
+            if (event.type === 'death')
+            {
+                key = 'zeryn.death.' + choose(session.variant);
+                session = { ...session, variant: session.variant + 1, openingY: null, zone: 0 };
+                break;
+            }
+        }
+    }
+    if (key)
+        line = { key, text: translate(lang, key), portrait };
+    return ({ session, save, line });
+}

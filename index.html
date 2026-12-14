@@ -47,6 +47,11 @@
             </span>
           </div>
         </div>
+        <button id="speech" type="button" aria-labelledby="speech-text" hidden>
+          <img width="44" height="48" alt="" draggable="false">
+          <span aria-hidden="true"><span class="spoken"></span><span class="remaining"></span></span>
+        </button>
+        <span id="speech-text" aria-live="polite" aria-atomic="true"></span>
         <aside id="debug" hidden>
           <pre id="stats"></pre>
           <div id="tuning"></div>

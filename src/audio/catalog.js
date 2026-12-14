@@ -42,4 +42,5 @@ export const CATALOG = Object.freeze({
   death: sound(3, 'danger', 15, { minInterval: 150, maxVoices: 1, duck: [0.03, 1300] }),
   ui_tap: sound(0, 'ui', 32, { maxVoices: 1 }),
   ui_start: sound(2, 'ui', 15, { maxVoices: 1 }),
+  talk_blip: sound(0, 'ui', 14),
 });

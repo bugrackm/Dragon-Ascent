@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CATALOG } from '../src/audio/catalog.js';
+import { recipe } from '../src/audio/recipes.js';
 import { readOptions } from '../tools/audio-levels-render.js';
 
 test('audio level debug URLs select catalogue sounds, zero-based layers and the raw chain', () =>
@@ -20,4 +22,25 @@ test('audio level debug URLs reject unknown sounds and invalid layer or chain se
         '?sound=pickup&layer=9007199254740992', '?sound=pickup&chain=2',
     ])
         assert.throws(() => readOptions(search), RangeError, search);
+});
+
+test('talk blips are short pitched UI sounds with no ducking', () =>
+{
+    let sound;
+    let tone;
+    let pitch;
+
+    sound = CATALOG.talk_blip;
+    assert.equal(sound.class, 'ui');
+    assert.equal(sound.minInterval, 40);
+    assert.equal(sound.maxVoices, 2);
+    assert.equal(sound.duck, undefined);
+    assert.equal(readOptions('?sound=talk_blip&layer=0').sound, 'talk_blip');
+    for (pitch of [0.9, 1, 1.12])
+    {
+        [tone] = recipe('talk_blip', { pitch });
+        assert.equal(tone.wave, 'triangle');
+        assert.ok(tone.dur >= 0.035 && tone.dur <= 0.055);
+        assert.equal(tone.f0, recipe('talk_blip')[0].f0 * pitch);
+    }
 });

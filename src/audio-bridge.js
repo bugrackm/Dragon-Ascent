@@ -109,6 +109,10 @@ export function createAudioBridge(button, {
         dangerLoop = engine.startLoop('danger', { danger: game.danger });
       }
     },
+    blip(pitch)
+    {
+      play('talk_blip', { pitch });
+    },
     resume() { play('ui_tap'); },
     pause() {
       // A browser can suspend audio while the game is in the background.
