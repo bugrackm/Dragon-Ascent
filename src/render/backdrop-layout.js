@@ -43,9 +43,7 @@ export const BACKDROP_LAYERS = {
 
 export function backdropKey(art)
 {
-    if (art.name === 'Edge of Space')
-        return ('space');
-    return (art.name.toLowerCase());
+    return (art.id);
 }
 
 export function backdropLayout(key, points)

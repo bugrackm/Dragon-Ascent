@@ -1,6 +1,6 @@
 import { zoneAtCamera, zoneName } from './theme.js';
 
-export function rulerMarks(top_y, bottom_y, p, opening_y = 0)
+export function rulerMarks(top_y, bottom_y, p, opening_y = 0, lang)
 {
     let marks;
     let first;
@@ -28,7 +28,7 @@ export function rulerMarks(top_y, bottom_y, p, opening_y = 0)
             if (floor === 0 || zone !== previous_zone)
             {
                 kind = 'zone';
-                label = zoneName(zone) + ' ' + floor;
+                label = zoneName(zone, lang) + ' ' + floor;
             }
             else if (floor % 10 === 0)
             {

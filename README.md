@@ -15,6 +15,8 @@ python3 tools/serve.py
 ```
 
 Then open `http://localhost:8642/` (or your computer's LAN address on a phone).
+Use `?dil=tr` for Turkish or `?dil=en` for English. By default, the game uses
+Turkish when the browser's first preferred language starts with `tr`, and English otherwise.
 
 ## Controls
 

@@ -1,5 +1,6 @@
 import { DEFAULT_DRAGON_SKIN, DRAGON_SKINS } from './dragon-skins.js';
 import { floorAtHeight } from './height.js';
+import { LANGUAGES } from './i18n.js';
 
 export const REFERENCE_FLOOR_GAP = 120;
 const default_gap = 150;
@@ -55,6 +56,7 @@ const tuning = {
   coinChance: 0.35,   // coin: 0–1
   seed: null,         // seed: any string, including the empty string
   skin: DEFAULT_DRAGON_SKIN,
+  lang: null,         // dil: tr or en
   debug: false,       // debug: 0 or 1
   rules: Object.freeze({
     width: 540,
@@ -204,6 +206,7 @@ function readList(query, key, limits, defaults) {
 }
 
 export function parseParams(searchString = '') {
+  let lang;
   const query = new URLSearchParams(searchString);
   const params = { ...tuning };
 
@@ -218,6 +221,9 @@ export function parseParams(searchString = '') {
   const skin = query.get('skin');
   if (Object.hasOwn(DRAGON_SKINS, skin))
     params.skin = skin;
+  lang = query.get('dil');
+  if (LANGUAGES.includes(lang))
+    params.lang = lang;
   params.zoneOffset = Math.round(params.zoneOffset);
   params.pickupEvery = Math.round(params.pickupEvery);
   const pickupKind = query.get('pk');
@@ -244,7 +250,8 @@ export function tuningEntries(params) {
   const keys = [
     ...Object.entries(numbers).map(([key, [name]]) => [key, name]),
     ['duvar', 'walls'], ['kayma', 'scrollSpeeds'], ['sicrama', 'boost'],
-    ['skin', 'skin'], ['pk', 'pickupKind'], ['esya', 'startItem'], ['dusman', 'enemies'], ['seed', 'seed'], ['debug', 'debug'],
+    ['skin', 'skin'], ['pk', 'pickupKind'], ['esya', 'startItem'], ['dusman', 'enemies'], ['seed', 'seed'],
+    ['dil', 'lang'], ['debug', 'debug'],
   ];
   const format = (value) => typeof value === 'boolean' ? String(Number(value)) : value?.toString() ?? 'auto';
   return keys.map(([key, name]) => ({

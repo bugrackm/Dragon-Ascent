@@ -1,3 +1,4 @@
+import { translate } from '../i18n.js';
 import { drawItemIcon } from './items.js';
 
 const ICON_SIZE = 48;
@@ -33,7 +34,7 @@ function drawSlot(button, atlas, kind)
         drawItemIcon(ctx, atlas, kind, ICON_SIZE / 2, ICON_SIZE / 2, ICON_SIZE);
 }
 
-export function createInventoryHud(group, atlas, slot_count)
+export function createInventoryHud(group, atlas, slot_count, lang)
 {
     let previous;
     let i;
@@ -44,6 +45,7 @@ export function createInventoryHud(group, atlas, slot_count)
     return (function renderInventory(inventory, visible)
     {
         let button;
+        let item_key;
         let kind;
         let slot;
 
@@ -58,7 +60,12 @@ export function createInventoryHud(group, atlas, slot_count)
             if (kind !== previous?.slots[slot])
             {
                 drawSlot(button, atlas, kind);
-                button.setAttribute('aria-label', `Slot ${slot + 1}, ${kind ?? 'empty'}`);
+                item_key = 'aria.slot_empty';
+                if (kind)
+                    item_key = 'item.' + kind;
+                button.setAttribute('aria-label', translate(lang, 'aria.slot', {
+                    n: slot + 1, item: translate(lang, item_key),
+                }));
             }
         }
         previous = inventory;

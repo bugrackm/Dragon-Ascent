@@ -56,7 +56,7 @@ test('each slab reaches 3:1 against every sky stop throughout every transition',
                 for (name of Object.keys(SLABS))
                 {
                     ratio = slabContrast(SLABS[name], sky);
-                    assert.ok(ratio >= 3, `${name}, ${from.name} → ${to.name}, zone ${zone}, stop ${stop}, ${sky}: ${ratio}:1`);
+                    assert.ok(ratio >= 3, `${name}, ${from.id} → ${to.id}, zone ${zone}, stop ${stop}, ${sky}: ${ratio}:1`);
                 }
             }
         }
@@ -84,7 +84,7 @@ test('ruler lettering or its outline stays visible against the sky through every
             halo_ratio = contrast(luminance(HUD.ink), luminance(sky));
             assert.ok(Math.max(text_ratio, halo_ratio) >= 3);
             if (step === 0)
-                assert.ok(Math.max(text_ratio, halo_ratio) >= 4.5, zonePalette(zone).name);
+                assert.ok(Math.max(text_ratio, halo_ratio) >= 4.5, zonePalette(zone).id);
         }
     }
 });

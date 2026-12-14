@@ -46,6 +46,20 @@ test('item tuning clamps launch and fire duration and lists the starting item', 
   ]);
 });
 
+test('the dil flag accepts supported language codes and appears in tuning', () =>
+{
+  let params;
+
+  params = parseParams('?dil=tr');
+  assert.equal(params.lang, 'tr');
+  assert.equal(parseParams('?dil=en').lang, 'en');
+  assert.equal(parseParams('?dil=tr-TR').lang, null);
+  assert.equal(parseParams('?dil=').lang, null);
+  assert.equal(p.lang, null);
+  assert.deepEqual(tuningEntries(params).find(({ key }) => key === 'dil'),
+    { key: 'dil', value: 'tr', changed: true });
+});
+
 test('magnet and dash tuning clamp numeric values and list the new kinds', () =>
 {
   let params;

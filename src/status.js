@@ -1,20 +1,23 @@
+import { translate } from './i18n.js';
+
 export function canRetry(game, dt = game.params.rules.step)
 {
     return (game.state === 'dead' && game.deadTicks * dt >= game.params.rules.retryDelay);
 }
 
-export function statusText(game, paused)
+export function statusText(game, paused, lang)
 {
-    let heading;
+    let key;
 
     if (paused)
-        return ({ heading: 'Tap to continue', subheading: '' });
+        return ({ heading: translate(lang, 'status.continue'), subheading: '' });
     if (game.state === 'dead')
     {
-        heading = `Floor ${game.floor}`;
+        key = 'status.dead_wait';
         if (canRetry(game))
-            heading += ' — tap to retry';
-        return ({ heading, subheading: `Best floor ${game.best} this session` });
+            key = 'status.dead_retry';
+        return ({ heading: translate(lang, key, { n: game.floor }),
+            subheading: translate(lang, 'status.best', { n: game.best }) });
     }
-    return ({ heading: 'Hold left / right side to move', subheading: 'Tap to start' });
+    return ({ heading: translate(lang, 'status.move'), subheading: translate(lang, 'status.start') });
 }

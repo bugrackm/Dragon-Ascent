@@ -95,7 +95,7 @@ function paintSky(ctx, from, to, blend, w, h, camera_y, time)
     return (art);
 }
 
-export function createSky(ctx, p, cache)
+export function createSky(ctx, p, cache, lang)
 {
     let scenes;
     let seed;
@@ -176,7 +176,7 @@ export function createSky(ctx, p, cache)
         {
             label_offset = 0.35 * p.floorGap;
             // A raised label can enter the viewport before its floor line.
-            marks = rulerMarks(camera_y, camera_y + height + label_offset + 15 * ruler_scale, p, origin_y);
+            marks = rulerMarks(camera_y, camera_y + height + label_offset + 15 * ruler_scale, p, origin_y, lang);
             drawWalls(ctx, w, height, camera_y, art, marks, ruler_scale, label_offset);
         }
         return (art);

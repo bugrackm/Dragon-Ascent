@@ -77,7 +77,7 @@ test('every platform has a 3:1 edge against every tinted backdrop element in eve
                 if (ratio < lowest)
                 {
                     lowest = ratio;
-                    pair = name + ' over ' + item.name + ' in ' + art.name + ' at +' + art.rotation + ' degrees';
+                    pair = name + ' over ' + item.name + ' in ' + art.id + ' at +' + art.rotation + ' degrees';
                 }
             }
         }

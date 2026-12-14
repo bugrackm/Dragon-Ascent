@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { LANGUAGES, STRINGS, pickLanguage, resolveLanguage, translate } from '../src/i18n.js';
+import { applyStaticText } from '../src/render/text.js';
+
+function placeholders(text)
+{
+    let names;
+    let match;
+
+    names = new Set();
+    for (match of text.matchAll(/\{(\w+)\}/g))
+        names.add(match[1]);
+    return ([...names].sort());
+}
+
+test('both frozen dictionaries have the same nonempty keys and matching placeholders', () =>
+{
+    let key;
+    let keys;
+
+    assert.deepEqual(LANGUAGES, ['tr', 'en']);
+    assert.deepEqual(Object.keys(STRINGS).sort(), ['en', 'tr']);
+    assert.ok(Object.isFrozen(STRINGS));
+    assert.ok(Object.isFrozen(STRINGS.en));
+    assert.ok(Object.isFrozen(STRINGS.tr));
+    keys = Object.keys(STRINGS.en).sort();
+    assert.deepEqual(Object.keys(STRINGS.tr).sort(), keys);
+    for (key of keys)
+    {
+        assert.match(key, /^[a-z]+\.[a-z_]+$/);
+        assert.ok(STRINGS.en[key].trim(), key);
+        assert.ok(STRINGS.tr[key].trim(), key);
+        assert.deepEqual(placeholders(STRINGS.tr[key]), placeholders(STRINGS.en[key]), key);
+    }
+});
+
+test('browser language selection considers the first preference only', () =>
+{
+    assert.equal(pickLanguage(['tr-TR']), 'tr');
+    assert.equal(pickLanguage(['TR']), 'tr');
+    assert.equal(pickLanguage(['en-US', 'tr']), 'en');
+    assert.equal(pickLanguage([]), 'en');
+    assert.equal(pickLanguage(), 'en');
+});
+
+test('language resolution prefers a valid URL choice, then saved choice, then browser choice', () =>
+{
+    assert.equal(resolveLanguage('en', 'tr', ['tr-TR']), 'en');
+    assert.equal(resolveLanguage('tr', 'en', ['en-US']), 'tr');
+    assert.equal(resolveLanguage('fr', 'tr', ['en-US']), 'tr');
+    assert.equal(resolveLanguage(null, 'en', ['tr-TR']), 'en');
+    assert.equal(resolveLanguage('TR', 'fr', ['en-US']), 'en');
+    assert.equal(resolveLanguage('fr', null, ['tr-TR']), 'tr');
+    assert.equal(resolveLanguage(), 'en');
+});
+
+test('translation fills named placeholders and falls back to English or the missing key', () =>
+{
+    assert.equal(translate('tr', 'aria.slot', { n: 1, item: 'boş' }), 'Yuva 1: boş');
+    assert.equal(translate('en', 'aria.coins', { n: 0 }), 'Elder scales: 0');
+    assert.equal(translate('fr', 'status.dead_retry', { n: 10 }), 'Floor 10 — tap to retry');
+    assert.equal(translate('tr', 'missing.key'), 'missing.key');
+    assert.equal(translate('en', 'constructor'), 'constructor');
+    assert.equal(translate('tr', 'aria.slot', { n: 2 }), 'Yuva 2: {item}');
+});
+
+test('all static text and label keys in the game HTML exist in both dictionaries', async () =>
+{
+    let html;
+    let matches;
+    let match;
+
+    html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+    matches = [...html.matchAll(/\bdata-i18n(?:-label)?="([^"]+)"/g)];
+    assert.ok(matches.length > 0);
+    for (match of matches)
+    {
+        assert.ok(Object.hasOwn(STRINGS.en, match[1]), match[1]);
+        assert.ok(Object.hasOwn(STRINGS.tr, match[1]), match[1]);
+    }
+    for (match of html.matchAll(/<[^>]+\baria-label="[^"]+"[^>]*>/g))
+        assert.match(match[0], /\bdata-i18n-label="[^"]+"/);
+});
+
+test('static localization sets both text content and the starting coin label', () =>
+{
+    let floor;
+    let coins;
+    let selectors;
+    let root;
+
+    floor = { dataset: { i18n: 'hud.floor' }, textContent: 'Floor' };
+    coins = {
+        dataset: { i18nLabel: 'aria.coins', i18nN: '0' },
+        setAttribute(name, value)
+        {
+            assert.equal(name, 'aria-label');
+            this[name] = value;
+        },
+    };
+    selectors = { '[data-i18n]': [floor], '[data-i18n-label]': [coins] };
+    root = {
+        querySelectorAll(selector)
+        {
+            return (selectors[selector]);
+        },
+    };
+    applyStaticText(root, 'tr');
+    assert.equal(floor.textContent, 'Kat');
+    assert.equal(coins['aria-label'], 'Ata pulu: 0');
+});
+
+test('source and stylesheet never automatically uppercase game text', async () =>
+{
+    let root;
+    let files;
+    let name;
+    let source;
+    let css;
+
+    root = new URL('../src/', import.meta.url);
+    files = await readdir(root, { recursive: true });
+    for (name of files)
+    {
+        if (!name.endsWith('.js') || name === 'sound-lab.js')
+            continue;
+        source = await readFile(new URL(name, root), 'utf8');
+        assert.doesNotMatch(source, /\b(?:toUpperCase|toLocaleUpperCase)\s*\(/, name);
+    }
+    css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
+    assert.doesNotMatch(css, /text-transform\s*:\s*uppercase\b/i);
+});

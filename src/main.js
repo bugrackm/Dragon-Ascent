@@ -1,8 +1,10 @@
 import { createAudioBridge } from './audio-bridge.js';
 import { createGame, resizeGame } from './game.js';
+import { resolveLanguage } from './i18n.js';
 import { createInput } from './input.js';
 import { parseParams } from './params.js';
 import { createRenderer } from './render/index.js';
+import { applyStaticText } from './render/text.js';
 import { advance } from './sim.js';
 import { canRetry } from './status.js';
 import { HUD } from './theme.js';
@@ -11,6 +13,9 @@ for (const [name, color] of Object.entries(HUD))
   document.documentElement.style.setProperty('--' + name, color);
 
 const p = parseParams(window.location.search);
+const lang = resolveLanguage(p.lang, null, navigator.languages || [navigator.language]);
+document.documentElement.lang = lang;
+applyStaticText(document, lang);
 const stage = document.querySelector('#stage');
 const canvas = document.querySelector('#world');
 const audio = createAudioBridge(document.querySelector('#mute-sound'));
@@ -76,5 +81,5 @@ function frame(now) {
 
 resize();
 const fire_preview = new URLSearchParams(window.location.search).get('fire-preview') === '1';
-const render = await createRenderer(canvas, p, game.cameraY, fire_preview);
+const render = await createRenderer(canvas, p, game.cameraY, fire_preview, lang);
 requestAnimationFrame(frame);
