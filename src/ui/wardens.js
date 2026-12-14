@@ -13,6 +13,11 @@ function portraits(cards, atlas)
 
     for (i = 0; i < WARDENS.length; i++)
     {
+        if (!atlas)
+        {
+            cards.children[i].querySelector('canvas').hidden = true;
+            continue;
+        }
         frame = WARDEN_FRAMES[WARDENS[i].id + '_idle'];
         ctx = cards.children[i].querySelector('canvas').getContext('2d');
         scale = ctx.canvas.width / frame.w;

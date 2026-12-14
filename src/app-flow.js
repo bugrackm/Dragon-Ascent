@@ -69,9 +69,9 @@ function fightResult(flow, game)
     reward = 0;
     if (game.state === 'victory')
     {
-        reward = wardenCard(save.progress, game.id).reward;
         time = game.tick * game.params.rules.step;
-        save = bankVictory(save, game.id, time, reward);
+        save = bankVictory(save, game.id, time);
+        reward = save.wallet.scales - flow.save.wallet.scales;
     }
     return ({ ...flow, game, save, reward, screen: 'boss-result' });
 }
@@ -145,12 +145,13 @@ function purchase(flow, action, id)
     return ({ ...flow, save, game: { ...flow.game, params } });
 }
 
-export function transition(flow, action, value)
+export function transition(flow, action, value, next_seed)
 {
     let screen;
     let game;
     let save;
     let card;
+    let seed;
 
     ({ screen, game, save } = flow);
     if (action === 'hidden' && game.state === 'running')
@@ -171,12 +172,14 @@ export function transition(flow, action, value)
         card = wardenCard(save.progress, value);
         if (!features.boss || !save.progress.bossUnlocked || !card?.enabled || !card.unlocked)
             return (flow);
-        game = createFight(game.seed, game.params, game.viewHeight, card.id);
+        seed = game.params.seed ?? next_seed?.() ?? game.seed;
+        game = createFight(seed, game.params, game.viewHeight, card.id);
         return ({ ...flow, game, screen: 'play' });
     }
     if (screen === 'boss-result' && action === 'again')
     {
-        game = createFight(game.params.seed ?? value ?? game.seed, game.params, game.viewHeight, game.id);
+        seed = game.params.seed ?? value ?? next_seed?.() ?? game.seed;
+        game = createFight(seed, game.params, game.viewHeight, game.id);
         return ({ ...flow, game, screen: 'play' });
     }
     if (screen === 'boss-result' && (action === 'back' || action === 'escape'))

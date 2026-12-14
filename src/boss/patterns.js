@@ -26,6 +26,14 @@ function prepare(game)
     return (attack);
 }
 
+export function holdingThrow(game)
+{
+    let attack;
+
+    attack = game.attack;
+    return (attack?.x != null && game.tick <= attack.launch + (attack.emitTicks ?? 0));
+}
+
 export function stepPatterns(game)
 {
     let range;
@@ -48,9 +56,13 @@ export function stepPatterns(game)
         game.events.push({ type: 'boss_attack', kind: attack.kind });
     }
     game.attack = attack;
-    if (!attack || !attack.x || game.tick > attack.launch + (attack.emitTicks ?? 0))
+    if (holdingThrow(game))
+        boss.x = attack.x;
+    else
+    {
         boss.drift += game.params.rules.step;
-    range = game.id === 'sailwing' ? 116 : 135;
-    boss.x = game.params.rules.width / 2 + range * Math.sin(boss.drift * 1.34);
+        range = game.id === 'sailwing' ? 116 : 135;
+        boss.x = game.params.rules.width / 2 + range * Math.sin(boss.drift * 1.34);
+    }
     game.threats = patternThreats(game);
 }

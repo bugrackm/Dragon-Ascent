@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { checkEscape, escapePath } from './boss-path.mjs';
 import { createFight, MARGIN, RADIUS, resizeFight, stepFight } from '../src/boss/fight.js';
 import { parseParams } from '../src/params.js';
+import { windSpeed } from '../src/boss/sailwing.js';
 import { advance } from '../src/sim.js';
 
 function fight(stage, seed = 'valley', height)
@@ -116,6 +118,7 @@ function bot(stage, seed, height)
             aim = game.boss.x;
         previous = game;
         game = stepFight(game, steer(game, aim));
+        checkEscape(game);
         assert.ok(gap(game) >= 3 * RADIUS, 'tick ' + game.tick);
         if (game.attack && game.attack !== previous.attack)
         {
@@ -301,4 +304,91 @@ test('drag is relative, capped and consumed once per frame and resize keeps the 
     assert.equal(next.player.y, 520);
     assert.equal(next.boss.y, 286);
     assert.equal(next.threats[0].y, 156);
+});
+
+test('resize shields the next 60 ticks without shortening hit immunity', () =>
+{
+    let game;
+    let next;
+
+    game = ticks(fight(0), 230);
+    assert.equal(game.attack.kind, 'rock');
+    next = resizeFight(game, 1170);
+    assert.equal(impact(next).player.hearts, 3);
+    next = impact(ticks(next, 59));
+    assert.equal(next.player.hearts, 3);
+    next = impact(next);
+    assert.equal(next.player.hearts, 2);
+    assert.equal(resizeFight(next, 960).player.immuneUntil, next.player.immuneUntil);
+});
+
+function wallBot(side, height, seed)
+{
+    let game;
+    let wall;
+    let attack;
+    let path;
+    let input;
+    let y;
+    let held;
+    let push;
+
+    game = createFight(seed, parseParams('?evre=3'), height, 'sailwing');
+    wall = side < 0 ? MARGIN : game.params.rules.width - MARGIN;
+    held = new Set();
+    while (game.state === 'running' && game.tick < 100000)
+    {
+        attack = game.attack;
+        input = { left: side < 0, right: side > 0 };
+        if (attack?.kind === 'chain' && game.tick - attack.start < 160)
+        {
+            // Fire from the centre between gusts and dodge the warned chain.
+            y = height * (attack.y > 0.68 ? 0.57 : 0.74);
+            input = { left: game.player.x > 273, right: game.player.x < 267,
+                up: game.player.y > y + 3, down: game.player.y < y - 3 };
+        }
+        if (attack?.kind === 'spiral')
+        {
+            if (game.tick === attack.start)
+            {
+                assert.equal(game.player.x, wall);
+                path = escapePath(game, true);
+                assert.ok(path, seed + ' wall ' + wall + ' tick ' + game.tick);
+            }
+            input = { dx: side * 2, dy: path[game.tick - attack.start]?.dy ?? 0 };
+        }
+        game = stepFight(game, input);
+        push = windSpeed(game) * side;
+        if (push > 0)
+        {
+            assert.equal(game.player.x, wall);
+            held.add(game.attack.kind);
+        }
+        assert.equal(game.player.hearts, 3, seed + ' wall ' + wall + ' tick ' + game.tick);
+    }
+    assert.equal(game.state, 'victory');
+    assert.deepEqual(held, new Set(['wind', 'spiral']));
+}
+
+test('Sailwing wall hold survives wind in both phases without a hit', () =>
+{
+    let side;
+
+    for (side of [-1, 1])
+    {
+        wallBot(side, 960, 'valley');
+        wallBot(side, 1170, 'cloud');
+        wallBot(side, 1600, 'wind-7');
+    }
+});
+
+test('a wide rock gap still needs enough warning to reach it', () =>
+{
+    let game;
+
+    game = fight(0);
+    game.attack = { kind: 'rock', start: 0, launch: 1, duration: 3, columns: [game.player.x] };
+    assert.equal(escapePath(game), null);
+    game.attack.launch = 72;
+    checkEscape(game);
 });

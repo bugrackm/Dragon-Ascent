@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseParams } from '../src/params.js';
-import { bankRun, clearSave, loadSave, markItemSeen, markZoneSeen, writeSave } from '../src/save.js';
+import { bankRun, bankVictory, checkpointRun, clearSave, loadSave, markItemSeen, markZoneSeen, writeSave } from '../src/save.js';
 
 const KEY = 'dragon-ascent.save';
 const EMPTY = {
@@ -269,4 +269,25 @@ test('banking a new run also collects an older pending run', () =>
     assert.equal(banked.wallet.scales, 13);
     assert.deepEqual(banked.stats, { bestFloor: 205, runs: 2, scalesEarned: 13 });
     assert.equal(banked.progress.pendingRun, undefined);
+});
+
+test('bankVictory ignores a locked Warden', () =>
+{
+    let save;
+
+    save = loadSave();
+    assert.equal(bankVictory(save, 'meander', 50, 150), save);
+    save.progress.bossUnlocked = true;
+    assert.equal(bankVictory(save, 'thunderanvil', 70, 400), save);
+});
+
+test('a repeated floor 200 snapshot also repairs a missing unlock', () =>
+{
+    let save;
+    let game;
+
+    save = loadSave();
+    save.progress.pendingRun = { coins: 9, floor: 200 };
+    game = { mode: 'normal', state: 'running', coins: 9, floor: 200 };
+    assert.equal(checkpointRun(save, game).progress.bossUnlocked, true);
 });

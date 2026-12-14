@@ -47,6 +47,8 @@ export function resizeFight(game, height)
     ratio = height / game.viewHeight;
     player = { ...game.player, y: game.player.y * ratio, dx: 0, dy: 0 };
     player.y = Math.min(player.y, height - 100);
+    // The next collision check is at tick + 1 and immuneUntil is exclusive.
+    player.immuneUntil = Math.max(player.immuneUntil, game.tick + 1 + 60);
     next = { ...game, viewHeight: height, player, boss: { ...game.boss, y: height * 0.22 }, shots: [] };
     for (shot of game.shots)
         next.shots.push({ ...shot, y: shot.y * ratio });

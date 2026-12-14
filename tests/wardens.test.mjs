@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { checkEscape } from './boss-path.mjs';
 import { createFight, MARGIN, RADIUS, SPEED, stepFight } from '../src/boss/fight.js';
 import { patternThreats } from '../src/boss/patterns.js';
 import { windSpeed } from '../src/boss/sailwing.js';
 import { parseParams } from '../src/params.js';
+import { drawWarden } from '../src/render/boss/index.js';
 
 function fight(id, stage, seed, height)
 {
@@ -162,6 +164,7 @@ function bot(id, stage, seed, height)
         if (game.tick % 150 === 0)
             aim = game.boss.x;
         game = stepFight(game, dodge(game, aim));
+        checkEscape(game);
         gaps = checkFlightBand(game, gaps);
         for (event of game.events)
         {
@@ -308,4 +311,59 @@ test('spring bolts track through the warning and lock to the position after laun
     assert.equal(shot.angle, Math.atan2(target.x - origin, target.y - game.boss.y));
     assert.ok(Math.abs((shot.x - origin) * (target.y - game.boss.y)
         - (shot.y - game.boss.y) * (target.x - origin)) < 1e-7);
+});
+
+test('the painted Warden holds the launch point through the last emission', () =>
+{
+    let game;
+    let kind;
+    let id;
+    let phase;
+    let last;
+    let origin;
+    let center;
+    let ctx;
+    let threat;
+    let emitted;
+
+    ctx = {
+        drawImage(image, sx, sy, sw, sh, x, y, width)
+        {
+            center = x + width / 2;
+        },
+    };
+    for ([id, kind, phase] of [['thunderanvil', 'gear', 1], ['thunderanvil', 'bolt', 2], ['sailwing', 'spiral', 2]])
+    {
+        game = warning(id, kind, phase);
+        origin = game.boss.x;
+        last = game.attack.launch + (game.attack.emitTicks ?? 0);
+        emitted = 0;
+        while (game.tick <= last)
+        {
+            drawWarden(ctx, game, {}, {}, true);
+            assert.ok(Math.abs(center - origin) < 1e-8, kind + ' center ' + center + ' origin ' + origin);
+            if (game.tick >= game.attack.launch)
+            {
+                for (threat of game.threats)
+                {
+                    if (threat.y === game.boss.y)
+                    {
+                        assert.ok(Math.abs(threat.x - center) < 1e-8);
+                        emitted++;
+                    }
+                }
+            }
+            if (kind === 'gear' && game.tick === game.attack.launch - 2)
+            {
+                game.boss.hp = game.boss.maxHp / 2 + 1;
+                game.shots.push({ x: origin, y: game.boss.y });
+            }
+            game = stepFight(game);
+        }
+        if (kind === 'gear')
+            assert.equal(emitted, game.attack.speeds.length);
+        else
+            assert.equal(emitted, kind === 'spiral' ? 20 : 3);
+        assert.notEqual(game.boss.x, origin);
+    }
 });

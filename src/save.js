@@ -1,4 +1,4 @@
-import { WARDENS } from './boss/wardens.js';
+import { WARDENS, wardenCard } from './boss/wardens.js';
 import { STAGES, UPGRADES } from './evolution.js';
 import { LANGUAGES } from './i18n.js';
 
@@ -191,19 +191,28 @@ export function createSaveStore(storage)
     });
 }
 
+function progressAtFloor(progress, floor)
+{
+    if (floor >= 200 && !progress.bossUnlocked)
+        return ({ ...progress, bossUnlocked: true });
+    return (progress);
+}
+
 export function checkpointRun(save, game)
 {
     let pending;
     let coins;
     let floor;
+    let progress;
 
     if (game.mode !== 'normal' || game.state !== 'running')
         return (save);
-    pending = save.progress.pendingRun;
     ({ coins, floor } = game);
-    if (pending?.coins === coins && pending.floor === floor)
+    progress = progressAtFloor(save.progress, floor);
+    pending = progress.pendingRun;
+    if (progress === save.progress && pending?.coins === coins && pending.floor === floor)
         return (save);
-    return ({ ...save, progress: { ...save.progress, pendingRun: { coins, floor } } });
+    return ({ ...save, progress: { ...progress, pendingRun: { coins, floor } } });
 }
 
 export function clearPendingRun(save)
@@ -240,9 +249,7 @@ function addRun(save, game)
     let scales;
     let progress;
 
-    progress = save.progress;
-    if (game.floor >= 200 && !progress.bossUnlocked)
-        progress = { ...progress, bossUnlocked: true };
+    progress = progressAtFloor(save.progress, game.floor);
     stats = save.stats;
     scales = count(save.wallet.scales + game.coins);
     return ({
@@ -259,11 +266,16 @@ function addRun(save, game)
 
 export function bankVictory(save, id, time, reward)
 {
+    let card;
     let records;
     let best;
     let scales;
     let earned;
 
+    card = wardenCard(save.progress, id);
+    if (!save.progress.bossUnlocked || !card?.enabled || !card.unlocked)
+        return (save);
+    reward ??= card.reward;
     records = save.progress.wardens;
     best = Math.min(records?.[id]?.bestTime ?? Infinity, time);
     records = { ...records, [id]: { beaten: true, bestTime: best } };
