@@ -3,12 +3,13 @@ import { startSound } from '../src/audio/engine.js';
 import { createGraph } from '../src/audio/graph.js';
 import { recipe } from '../src/audio/recipes.js';
 import { measureLoudness } from '../src/audio/loudness.js';
-import { createSynthVoice, whiteNoise } from '../src/audio/synth.js';
-import { nextRandom } from '../src/rng.js';
+import { createBufferBank } from '../src/audio/buffers.js';
+import { randomSource, variantFor } from '../src/audio/variants.js';
+import { createSynthVoice } from '../src/audio/synth.js';
 
 const RATE = 48000;
 const START = 1;
-const STATES = {
+export const STATES = {
     jump: { speed: 1 },
     jump_big: { floorsGained: 4 },
     wall_kick: { speed: 0.7 },
@@ -19,25 +20,31 @@ const STATES = {
 
 export function readOptions(search)
 {
-    let params, sound, layer, index;
+    let params, sound, layer, index, variant, options;
 
     params = new URLSearchParams(search);
     sound = params.get('sound');
     layer = params.get('layer');
+    variant = params.get('variant');
     index = null;
     if (sound !== null && !Object.hasOwn(CATALOG, sound))
         throw new RangeError('Unknown catalogue sound');
+    if (variant !== null && (sound === null || variantFor(sound, variant) !== variant))
+        throw new RangeError('Unknown variant for this sound');
     if (layer !== null)
     {
         if (sound === null || !/^(0|[1-9][0-9]*)$/.test(layer))
             throw new RangeError('Layer requires a sound and a zero-based integer index');
         index = Number(layer);
-        if (!Number.isSafeInteger(index) || index >= recipe(sound, STATES[sound]).length)
+        if (!Number.isSafeInteger(index) || index >= recipe(sound, STATES[sound], variant).length)
             throw new RangeError('Layer index is outside the sound recipe');
     }
     if (params.has('chain') && !['0', '1'].includes(params.get('chain')))
         throw new RangeError('Chain must be 0 or 1');
-    return ({ sound, layer: index, chain: params.get('chain') !== '0' });
+    options = { sound, layer: index, chain: params.get('chain') !== '0' };
+    if (variant !== null)
+        options.variant = variant;
+    return (options);
 }
 
 function samplePeakTime(samples)
@@ -59,27 +66,13 @@ function samplePeakTime(samples)
 
 export async function renderSound(name, options = {}, offline_context = globalThis.OfflineAudioContext)
 {
-    let context, graph, voice, noise, result, levels, samples;
-    let pre_roll, seed;
+    let context, graph, voice, result, levels, samples, stereo;
+    let pre_roll, random, variant, get_buffer, left, right, i;
 
-    function random()
-    {
-        let next;
-
-        next = nextRandom(seed);
-        seed = next.state;
-        return (next.value);
-    }
-
-    function getNoise()
-    {
-        if (!noise)
-            noise = whiteNoise(context, random);
-        return (noise);
-    }
-
-    seed = 1234;
-    context = new offline_context(1, RATE * (START + 3), RATE);
+    random = randomSource(1234);
+    variant = variantFor(name, options.variant);
+    context = new offline_context(2, RATE * (START + 3), RATE);
+    get_buffer = createBufferBank(context, random);
     graph = createGraph(context, undefined, false, options.chain !== false);
     // An empty graph may skip silent processing. Exercise the limiter before the cue.
     pre_roll = context.createConstantSource();
@@ -87,17 +80,33 @@ export async function renderSound(name, options = {}, offline_context = globalTh
     pre_roll.connect(graph.sfx);
     pre_roll.start(0);
     pre_roll.stop(START);
-    voice = createSynthVoice(context, graph.sfx, () => {});
-    startSound(voice, name, STATES[name], START, getNoise, random, options.layer ?? null);
+    voice = createSynthVoice(context, graph.sfx, () => {}, graph.send(CATALOG[name].send));
+    startSound(voice, name, { ...STATES[name], variant }, START, get_buffer, random, options.layer ?? null);
     result = await context.startRendering();
-    samples = result.getChannelData(0).subarray(START * RATE);
+    // Keep the original mono LUFS reference, but check peaks in both channels.
+    left = result.getChannelData(0).subarray(START * RATE);
+    right = result.getChannelData(1).subarray(START * RATE);
+    samples = new Float32Array(left.length);
+    for (i = 0; i < samples.length; i++)
+        samples[i] = (left[i] + right[i]) / 2;
+    stereo = measureLoudness([left, right], RATE);
     levels = measureLoudness([samples], RATE);
     return ({
         sound: name,
+        variant,
         class: CATALOG[name].class,
         layer: options.layer ?? null,
         chain: options.chain !== false,
         samplePeakTimeSeconds: samplePeakTime(samples),
         ...levels,
+        samplePeakDbfs: stereo.samplePeakDbfs,
+        truePeakDbtp: stereo.truePeakDbtp,
     });
+}
+
+export function variantsFor(name, options)
+{
+    if (options.variant || options.layer != null)
+        return ([variantFor(name, options.variant)]);
+    return (Object.keys(CATALOG[name].variants));
 }

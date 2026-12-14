@@ -1,17 +1,8 @@
 import { minor, pentatonic } from './scale.js';
 
-const filter = (type, f0, f1 = f0, q = 0.8) => ({ type, f0, f1, q });
-const lowpass = (f0, f1, q) => filter('lowpass', f0, f1, q);
-const bandpass = (f0, f1, q) => filter('bandpass', f0, f1, q);
-const highpass = (f0) => filter('highpass', f0);
-const tone = (wave, f0, f1, dur, gain, options) =>
-  ({ kind: 'tone', wave, f0, f1, start: 0, dur, gain, ...options });
-const noise = (filter, dur, gain, options) =>
-  ({ kind: 'noise', filter, start: 0, dur, gain, ...options });
-
-function limit(value, min, max, fallback = min) {
-  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
-}
+import { bandpass, highpass, limit, lowpass, noise, tone } from './layers.js';
+import { candidates } from './candidates.js';
+import { variantFor, varyLayers } from './variants.js';
 
 function arpeggio(notes, dur, gain) {
   return notes.map((hz, index) => tone('triangle', hz, hz, dur, gain, { start: index * 0.055 }));
@@ -246,6 +237,24 @@ const recipes = {
   },
 };
 
-export function recipe(name, state) {
-  return Object.hasOwn(recipes, name) ? recipes[name](state ?? {}) : [];
+export function recipe(name, state = {}, variant = state?.variant)
+{
+  let choice, layers;
+
+  if (!Object.hasOwn(recipes, name))
+    return ([]);
+  choice = variantFor(name, variant);
+  if (choice === 'A')
+    layers = recipes[name](state ?? {});
+  else
+  {
+    layers = candidates[name](state ?? {}, choice);
+    for (const layer of layers)
+    {
+      if (!layer.fm && layer.kind !== 'pluck' && !layer.rhythm)
+        layer.linear = true;
+    }
+  }
+  varyLayers(layers, state?.variation);
+  return (layers);
 }

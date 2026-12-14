@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createAudioBridge } from '../src/audio-bridge.js';
+import { VARIANT_KEY, variationFor } from '../src/audio/variants.js';
 
 function mockStorage(values = {}) {
   return {
@@ -15,16 +16,32 @@ function setup({ storage = mockStorage(), unlock = async () => true } = {}) {
   const attrs = new Map();
   button.setAttribute = (name, value) => attrs.set(name, value);
   const calls = [];
+  const plays = [];
+  function record(action, name, state)
+  {
+    let variation, payload;
+
+    ({ variation, ...payload } = state);
+    plays.push({ name, variation });
+    calls.push([action, name, payload]);
+  }
   const engine = {
     unlock() { calls.push(['unlock']); return unlock(); },
     mute(value) { calls.push(['mute', value]); },
-    play(...args) { calls.push(['play', ...args]); },
-    startLoop(...args) { calls.push(['startLoop', ...args]); return true; },
+    play(...args)
+    {
+      record('play', ...args);
+    },
+    startLoop(...args)
+    {
+      record('startLoop', ...args);
+      return (true);
+    },
     setLoopGain(...args) { calls.push(['setLoopGain', ...args]); },
     stopLoop(...args) { calls.push(['stopLoop', ...args]); },
   };
   const bridge = createAudioBridge(button, { engine, gestures, storage });
-  return { bridge, button, gestures, attrs, calls, storage };
+  return { bridge, button, gestures, attrs, calls, storage, plays };
 }
 
 function gesture(target, type, props = {}) {
@@ -87,7 +104,7 @@ test('routes item and enemy cues and manages the fire loop across gameplay state
   update(['pickup', 'magnet', 'item_full', 'wings', 'dash', 'enemy_bump', 'enemy_burned', 'fire_burst', 'fire_start']);
   assert.deepEqual(calls.slice(2), [
     ['play', 'pickup', { kind: 'wings' }], ['play', 'pickup', {}], ['play', 'coin', { kind: 'wings' }],
-    ['play', 'wings', {}], ['play', 'dash', {}], ['play', 'enemy_bump', {}], ['play', 'crumble', {}], ['startLoop', 'fire_breath'],
+    ['play', 'wings', {}], ['play', 'dash', {}], ['play', 'enemy_bump', {}], ['play', 'crumble', {}], ['startLoop', 'fire_breath', {}],
   ]);
   calls.length = 0;
   update(['fire_start']);
@@ -102,8 +119,8 @@ test('routes item and enemy cues and manages the fire loop across gameplay state
   update([], { state: 'ready' });
   update([]);
   assert.deepEqual(calls.filter(([action]) => action.endsWith('Loop')), [
-    ['stopLoop', 'fire_breath'], ['startLoop', 'fire_breath'], ['stopLoop', 'fire_breath'],
-    ['startLoop', 'fire_breath'], ['stopLoop', 'fire_breath'], ['startLoop', 'fire_breath'], ['stopLoop', 'fire_breath'],
+    ['stopLoop', 'fire_breath'], ['startLoop', 'fire_breath', {}], ['stopLoop', 'fire_breath'],
+    ['startLoop', 'fire_breath', {}], ['stopLoop', 'fire_breath'], ['startLoop', 'fire_breath', {}], ['stopLoop', 'fire_breath'],
   ]);
 });
 
@@ -116,7 +133,7 @@ test('an active effect loop waits for browser audio unlock', async () => {
   finish(true);
   await Promise.resolve();
   bridge.update(running(), [], false);
-  assert.deepEqual(calls.slice(2), [['play', 'ui_start', {}], ['startLoop', 'fire_breath']]);
+  assert.deepEqual(calls.slice(2), [['play', 'ui_start', {}], ['startLoop', 'fire_breath', {}]]);
 });
 
 test('unlocks synchronously in the first trusted gesture and retains cues through async resume', async () => {
@@ -188,4 +205,28 @@ test('mute persists and consumes the pointer and activation keys for the button'
   gesture(reloaded.button, 'click');
   assert.equal(storage.getItem('dj2-muted'), 'false');
   assert.equal(reloaded.attrs.get('aria-pressed'), 'false');
+});
+
+test('the bridge reads picks once and varies only new plays, including loop starts', () =>
+{
+  let storage, bridge, calls, plays, game, event, i;
+
+  storage = mockStorage({ [VARIANT_KEY]: '{"jump":"C","danger":"A","dash":"bad"}' });
+  ({ bridge, calls, plays } = setup({ storage }));
+  storage.setItem(VARIANT_KEY, '{}');
+  game = { ...running(0.5), dash: { direction: -1 } };
+  event = { type: 'dash' };
+  bridge.update(game, [{ type: 'jump' }, event, { type: 'fire_start' }], false);
+  bridge.update(game, [], false);
+  bridge.blip(1);
+  assert.deepEqual(event, { type: 'dash' });
+  assert.deepEqual(calls.slice(2, 6), [
+    ['play', 'jump', { variant: 'C' }],
+    ['play', 'dash', { direction: -1 }],
+    ['startLoop', 'fire_breath', {}],
+    ['startLoop', 'danger', { danger: 0.5, variant: 'A' }],
+  ]);
+  assert.equal(plays.length, 6);
+  for (i = 0; i < plays.length; i++)
+    assert.equal(plays[i].variation, variationFor(i));
 });

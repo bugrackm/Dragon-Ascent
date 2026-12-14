@@ -31,7 +31,21 @@
       background: #23201d;
     }
     .buttons { display: grid; gap: 0.55rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
-    button {
+    .cue { display: grid; grid-template-columns: 1fr 9.2rem 7.6rem; align-items: center; gap: 0.6rem;
+      padding: 0.55rem 0; border-top: 1px solid #4b4139; }
+    .cue div { display: flex; gap: 0.35rem; }
+    .cue button { min-width: 2.8rem; }
+    .cue select { width: 100%; font-size: 0.9rem; }
+    .hint { color: #cfc0af; font-size: 0.9rem; }
+    @media (max-width: 36rem) {
+      .cue { grid-template-columns: 1fr 7.1rem; gap: 0.35rem; }
+      .cue strong { grid-column: 1 / -1; }
+      .cue select { padding-inline: 0.25rem; }
+    }
+    @media (max-width: 21rem) {
+      .cue { grid-template-columns: 1fr; }
+    }
+    button, select {
       min-height: 2.8rem;
       padding: 0.55rem 0.65rem;
       border: 1px solid #6c5c50;
@@ -88,6 +102,11 @@
           <input id="streak" type="range" min="1" max="8" value="1">
         </div>
         <div class="level">
+          <label for="direction">Dash direction (−1 left, 1 right)</label>
+          <output for="direction">1</output>
+          <input id="direction" type="range" min="-1" max="1" value="1">
+        </div>
+        <div class="level">
           <label for="danger">Danger</label>
           <output for="danger">45%</output>
           <input id="danger" type="range" min="0" max="100" value="45">
@@ -97,12 +116,15 @@
 
     <section aria-labelledby="sounds-title">
       <h2 id="sounds-title">Sound effects</h2>
-      <div id="sounds" class="buttons"></div>
+      <p class="hint">Tap a letter to listen. A is the original. Choose which version to use in game
+        from the menu on the right. Run preview uses your picks.</p>
+      <div id="sounds"></div>
     </section>
 
     <section aria-labelledby="loops-title">
       <h2 id="loops-title">Loops</h2>
-      <div id="loops" class="buttons"></div>
+      <p class="hint">Tap again to stop a loop, or tap another version to switch.</p>
+      <div id="loops"></div>
     </section>
 
     <section aria-labelledby="volumes-title">
