@@ -12,7 +12,7 @@ test('the visible world range contains one mark per floor and only tens carry nu
     let mark;
 
     p = parseParams('?kat=120');
-    marks = rulerMarks(-31 * p.floorGap + 1, -8 * p.floorGap - 1, p);
+    marks = rulerMarks(-31 * p.floorGap + 1, -8 * p.floorGap - 1, p, 0, 'en');
     assert.equal(marks.length, 22);
     for (floor = 9; floor <= 30; floor++)
     {
@@ -24,12 +24,12 @@ test('the visible world range contains one mark per floor and only tens carry nu
         else
             assert.deepEqual([mark.kind, mark.label], ['tick', '']);
     }
-    assert.deepEqual(rulerMarks(-31 * p.floorGap + 1, -8 * p.floorGap - 1, p), marks);
-    assert.deepEqual(rulerMarks(-119, -1, p), []);
-    assert.deepEqual(rulerMarks(1, p.floorGap, p), []);
+    assert.deepEqual(rulerMarks(-31 * p.floorGap + 1, -8 * p.floorGap - 1, p, 0, 'en'), marks);
+    assert.deepEqual(rulerMarks(-119, -1, p, 0, 'en'), []);
+    assert.deepEqual(rulerMarks(1, p.floorGap, p, 0, 'en'), []);
 });
 
-function checkZones(query, last_floor, expected, opening_floors = 0)
+function checkZones(query, last_floor, expected, opening_floors = 0, lang = 'en')
 {
     let p;
     let mark;
@@ -37,13 +37,13 @@ function checkZones(query, last_floor, expected, opening_floors = 0)
 
     p = parseParams(query);
     zones = [];
-    for (mark of rulerMarks(-last_floor * p.floorGap, 0, p, -opening_floors * p.floorGap))
+    for (mark of rulerMarks(-last_floor * p.floorGap, 0, p, -opening_floors * p.floorGap, lang))
     {
         if (mark.kind === 'zone')
             zones.push([mark.floor, mark.label]);
     }
     assert.deepEqual(zones, expected);
-    assert.deepEqual(rulerMarks(-last_floor * p.floorGap, -last_floor * p.floorGap, p, -opening_floors * p.floorGap),
+    assert.deepEqual(rulerMarks(-last_floor * p.floorGap, -last_floor * p.floorGap, p, -opening_floors * p.floorGap, lang),
         [{ floor: last_floor, y: -last_floor * p.floorGap, kind: 'zone', label: expected.at(-1)[1] }]);
 }
 
@@ -71,6 +71,7 @@ test('compressed zones and preview offsets label the first floor in the new zone
     checkZones('?bolgehiz=10', 45, [[0, 'Valley 0'], [10, 'Clouds 10'], [25, 'Sunset 25'], [45, 'Storm 45']]);
     checkZones('?bolge=2&bolgehiz=10', 45, [[0, 'Sunset 0'], [20, 'Storm 20'], [45, 'Night 45']]);
     checkZones('?bolgehiz=8', 13, [[0, 'Valley 0'], [13, 'Clouds 13']]);
+    checkZones('?bolgehiz=10', 25, [[0, 'Vadi 0'], [10, 'Bulutlar 10'], [25, 'Gün Batımı 25']], 0, 'tr');
 });
 
 test('the opening camera height shifts compressed boundaries to the first floor under the new sky', () =>

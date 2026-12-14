@@ -4,6 +4,7 @@ import { WORLD_FRAMES } from '../world-frames.js';
 import { drawHudText, hudFont } from './lettering.js';
 import { deathLineAt } from '../fire-warning.js';
 import { KICK_TIME } from '../game.js';
+import { translate } from '../i18n.js';
 import { clamp, tuningEntries, wingThreshold } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
 import { statusText } from '../status.js';
@@ -95,7 +96,7 @@ function renderEffects(hud, game) {
   return labels.join(', ') || 'none';
 }
 
-export async function createRenderer(canvas, p, opening_y, fire_preview)
+export async function createRenderer(canvas, p, opening_y, fire_preview, lang)
 {
   const skin = DRAGON_SKINS[p.skin] ?? DRAGON_SKINS[DEFAULT_DRAGON_SKIN];
   const cache = createBackdropCache();
@@ -106,7 +107,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview)
     cache.get(opening_zone, false).ready, document.fonts.load(hudFont(20)),
   ]);
   const ctx = canvas.getContext('2d', { alpha: false });
-  const draw_sky = createSky(ctx, p, cache);
+  const draw_sky = createSky(ctx, p, cache, lang);
   const draw_dragon = createDragonPainter(p, skin, dragon_atlas);
   const draw_fire = createRisingFire(ctx, fire_atlas, p.rules.width);
   const floor = document.querySelector('#floor');
@@ -120,7 +121,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview)
   const title = document.querySelector('#status-title');
   const detail = document.querySelector('#status-detail');
   const stats = document.querySelector('#stats');
-  const render_inventory = createInventoryHud(document.querySelector('#item-slots'), item_atlas, p.rules.itemSlots);
+  const render_inventory = createInventoryHud(document.querySelector('#item-slots'), item_atlas, p.rules.itemSlots, lang);
   const effectsHud = createEffectsHud(item_atlas);
   const threshold = wingThreshold(p);
   drawFrame(coin_icon.getContext('2d'), atlas, WORLD_FRAMES.coin_front, 0, 0, coin_icon.width, coin_icon.height);
@@ -164,7 +165,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview)
     if (coin_count.textContent !== String(game.coins))
     {
       coin_count.textContent = String(game.coins);
-      coins.setAttribute('aria-label', 'Coins ' + game.coins);
+      coins.setAttribute('aria-label', translate(lang, 'aria.coins', { n: game.coins }));
     }
     hurry.hidden = paused || game.state !== 'running' || game.tick >= game.scroll.hurryUntil;
     fill.style.transform = `scaleX(${clamp(speed / p.maxSpeed, 0, 1)})`;
@@ -173,7 +174,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview)
     status.hidden = !paused && game.state === 'running';
     if (!status.hidden)
     {
-      const { heading, subheading } = statusText(game, paused);
+      const { heading, subheading } = statusText(game, paused, lang);
       if (title.textContent !== heading)
         title.textContent = heading;
       if (detail.textContent !== subheading) detail.textContent = subheading;

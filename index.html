@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>Dragon Ascent</title>
+  <title data-i18n="app.title">Dragon Ascent</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main id="stage" aria-label="Dragon Ascent">
-    <canvas id="world" aria-label="Tower playfield"></canvas>
+  <main id="stage" aria-label="Dragon Ascent" data-i18n-label="app.title">
+    <canvas id="world" aria-label="Tower playfield" data-i18n-label="aria.playfield"></canvas>
     <header id="hud">
-      <div class="floor-counter"><span>Floor</span> <strong id="floor">0</strong></div>
+      <div class="floor-counter"><span data-i18n="hud.floor">Floor</span> <strong id="floor">0</strong></div>
       <div class="speed-row">
-        <span>Speed</span>
+        <span data-i18n="hud.speed">Speed</span>
         <div class="speed-track" aria-hidden="true">
           <div class="speed-groove">
             <div id="speed-fill"></div>
@@ -20,11 +20,11 @@
           </div>
         </div>
       </div>
-      <span id="coins" role="img" aria-label="Coins 0">
+      <span id="coins" role="img" aria-label="Elder scales: 0" data-i18n-label="aria.coins" data-i18n-n="0">
         <canvas id="coin-icon" width="42" height="44" aria-hidden="true"></canvas>
         <span id="coin-count">0</span>
       </span>
-      <button id="mute-sound" type="button" aria-label="Mute sound" aria-pressed="false">
+      <button id="mute-sound" type="button" aria-label="Mute sound" data-i18n-label="aria.mute" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
              stroke-width="1.6" stroke-linejoin="round" aria-hidden="true" focusable="false">
           <path d="M3 9h4l5-4v14l-5-4H3z"/>
@@ -34,15 +34,15 @@
       </button>
       <div class="hud-extra">
         <div class="readouts">
-          <strong id="hurry" hidden>HURRY UP!</strong>
+          <strong id="hurry" data-i18n="hud.hurry" hidden>HURRY UP!</strong>
           <div id="effects">
-            <span id="effect-boost" class="effect boost" role="img" aria-label="Boost" hidden>
+            <span id="effect-boost" class="effect boost" role="img" aria-label="Wind Rune" data-i18n-label="item.boost" hidden>
               <span class="effect-icon"></span><span class="effect-track"><span></span></span>
             </span>
-            <span id="effect-magnet" class="effect magnet" role="img" aria-label="Magnet" hidden>
+            <span id="effect-magnet" class="effect magnet" role="img" aria-label="Lodestone" data-i18n-label="item.magnet" hidden>
               <span class="effect-icon"></span><span class="effect-track"><span></span></span>
             </span>
-            <span id="effect-fire" class="effect fire" role="img" aria-label="Fire aura" hidden>
+            <span id="effect-fire" class="effect fire" role="img" aria-label="Fire Orb" data-i18n-label="item.fire" hidden>
               <span class="effect-icon"></span><span class="effect-track"><span></span></span>
             </span>
           </div>
@@ -55,11 +55,11 @@
     </header>
     <div id="status" role="status">
       <div class="status-panel">
-        <p id="status-title">Hold left / right side to move</p>
-        <p id="status-detail">Tap to start</p>
+        <p id="status-title" data-i18n="status.move">Hold left / right side to move</p>
+        <p id="status-detail" data-i18n="status.start">Tap to start</p>
       </div>
     </div>
-    <div id="item-slots" role="group" aria-label="Item slots" hidden></div>
+    <div id="item-slots" role="group" aria-label="Item slots" data-i18n-label="aria.slots" hidden></div>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>

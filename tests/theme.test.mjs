@@ -4,7 +4,7 @@ import { backdropLayout } from '../src/render/backdrop-layout.js';
 import { SLABS } from '../src/world-frames.js';
 import { slabContrast } from './contrast.mjs';
 import { parseParams, tuningEntries } from '../src/params.js';
-import { farGeometry, zoneAtCamera, zoneAtFloor, zoneEntryCamera, zonePalette } from '../src/theme.js';
+import { farGeometry, zoneAtCamera, zoneAtFloor, zoneEntryCamera, zoneName, zonePalette } from '../src/theme.js';
 
 test('zones start at the new boundaries and blend over the final twelve floors', () =>
 {
@@ -51,25 +51,27 @@ test('camera height uses the configured floor gap and reverses through the same 
 
 test('sky laps repeat Clouds through Nebula and rotate the entire palette', () =>
 {
-    let names;
+    let ids;
     let zone;
     let original;
     let rotated;
 
-    names = ['Valley', 'Clouds', 'Sunset', 'Storm', 'Night', 'Aurora', 'Edge of Space', 'Nebula'];
-    assert.equal(zonePalette(0).name, names[0]);
+    ids = ['valley', 'clouds', 'sunset', 'storm', 'night', 'aurora', 'space', 'nebula'];
+    assert.equal(zonePalette(0).id, ids[0]);
     for (zone = 1; zone <= 7; zone++)
     {
         original = zonePalette(zone);
         rotated = zonePalette(zone + 7);
-        assert.equal(original.name, names[zone]);
-        assert.equal(rotated.name, original.name);
+        assert.equal(original.id, ids[zone]);
+        assert.equal(rotated.id, original.id);
         assert.equal(rotated.rotation, 45);
         assert.notDeepEqual(rotated.sky, original.sky);
         assert.notEqual(rotated.ink, original.ink);
         assert.equal(zonePalette(zone + 14).rotation, 90);
         assert.deepEqual(zonePalette(zone + 56), original);
     }
+    assert.equal(zoneName(6, 'en'), 'Edge of Space');
+    assert.equal(zoneName(13, 'tr'), 'Uzayın Kıyısı');
 });
 
 test('preview parameters clamp, appear in tuning, and scale zone lengths and fades together', () =>
@@ -120,7 +122,7 @@ test('each slab has a visible edge against every sky stop in every hue lap', () 
             for (name of Object.keys(SLABS))
             {
                 ratio = slabContrast(SLABS[name], stop);
-                assert.ok(ratio >= 3, `${name} on ${art.name} +${art.rotation} ${stop}: ${ratio}:1`);
+                assert.ok(ratio >= 3, `${name} on ${art.id} +${art.rotation} ${stop}: ${ratio}:1`);
             }
         }
     }

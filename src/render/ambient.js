@@ -14,11 +14,11 @@ export function makeStars(w, h, art, points)
     let i;
 
     count = 23;
-    if (art.name === 'Night')
+    if (art.id === 'night')
         count = 10;
-    else if (art.name === 'Edge of Space')
+    else if (art.id === 'space')
         count = points.length;
-    else if (art.name !== 'Aurora' && art.name !== 'Nebula')
+    else if (art.id !== 'aurora' && art.id !== 'nebula')
         return (null);
     tile = document.createElement('canvas');
     tile.width = Math.ceil(w / 2);
@@ -43,7 +43,7 @@ export function makeSun(w, art)
     let glow;
     let radius;
 
-    if (art.name !== 'Sunset')
+    if (art.id !== 'sunset')
         return (null);
     tile = document.createElement('canvas');
     radius = Math.ceil(w * 0.18);
@@ -125,7 +125,7 @@ export function drawDistantSky(ctx, scene, w, h, climb, time, opacity)
 
 export function drawRain(ctx, scene, w, h, time, climb, opacity)
 {
-    if (scene.art.name === 'Storm')
+    if (scene.art.id === 'storm')
     {
         ctx.globalAlpha = opacity;
         ctx.strokeStyle = scene.rain;
