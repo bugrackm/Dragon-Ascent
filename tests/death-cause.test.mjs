@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { classifyDeath, createDeathHistory } from '../src/death-cause.js';
 import { createGame, stepGame } from '../src/game.js';
 import { parseParams } from '../src/params.js';
-import { VANISH_SOLID, VANISH_WARNING } from '../src/world/platforms.js';
+import { CRUMBLE_DELAY, VANISH_SOLID, VANISH_WARNING } from '../src/world/platforms.js';
 
 const params = parseParams();
 const dt = params.rules.step;
@@ -120,6 +120,40 @@ test('a disappearing platform counts when it was the support under the dragon', 
         dead = untilDeath({ ...game, player: { ...game.player, x: 110 }, tower: {
             ...game.tower, platforms: [{ ...platform, landedAt: 0 }],
         } });
+        assert.equal(dead.deathCause, 'ember');
+    }
+});
+
+test('landing on a different platform clears a recent crumble or vanish before death', () =>
+{
+    let game;
+    let platform;
+    let safe;
+    let type;
+    let expected;
+    let tick;
+    let dead;
+
+    for ([type, expected] of [['crumbling', 'crumble'], ['vanishing', 'vanish']])
+    {
+        game = startRun();
+        platform = {
+            type, index: 0, backbone: false, y: 0, x: 240, width: 60, landedAt: 0,
+            phase: VANISH_SOLID + VANISH_WARNING - CRUMBLE_DELAY,
+        };
+        safe = { ...platform, type: 'solid', backbone: true };
+        game = { ...game, player: { ...game.player, y: -20, vy: 0 }, tower: {
+            ...game.tower, enemies: [], platforms: [platform],
+        }, deathHistory: { ...game.deathHistory, support: platform } };
+        while (!game.deathHistory.platform && game.tick < 30)
+            game = stepGame(game, {}, dt);
+        assert.equal(game.deathHistory.platform?.kind, expected);
+        tick = game.tick;
+        game = stepGame({ ...game, player: { ...game.player, y: -1, vy: 200 },
+            tower: { ...game.tower, platforms: [safe] } }, {}, dt);
+        assert.equal(game.takeoff.tick, game.tick);
+        dead = untilDeath({ ...game, tower: { ...game.tower, platforms: [] } });
+        assert.ok((dead.tick - tick) * dt <= 2.5);
         assert.equal(dead.deathCause, 'ember');
     }
 });
