@@ -143,8 +143,12 @@ export function dragonPose(game, p, time)
     let progress;
 
     pose = { frame: 'stand', facing: game.facing, tilt: 0, scale_x: 1, scale_y: 1, alpha: 1 };
-    if (game.state === 'ready')
+    if (game.grounded)
+    {
+        if (game.dragon.wing_open >= 0.5)
+            pose.frame = 'stand_wings';
         return (pose);
+    }
     if (game.state === 'dead')
     {
         progress = clamp(game.deadTicks * p.rules.step / TUMBLE_TIME, 0, 1);

@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { launch } from './launch.mjs';
 
-import { createGame, resizeGame, stepGame } from '../src/game.js';
+import { resizeGame, stepGame } from '../src/game.js';
 import { parseParams } from '../src/params.js';
 
 const params = parseParams();
 const dt = params.rules.step;
 const idle = { left: false, right: false };
-const start = { ...idle, start: true };
 
 function gameNearFire()
 {
     let game;
     let tick;
 
-    game = stepGame(createGame('resize-0', params, 1080), start, dt);
+    game = launch('resize-0', params, 1080);
     for (tick = 0; tick < 2007; tick++)
         game = stepGame(game, idle, dt);
     return (game);
@@ -78,7 +78,7 @@ test('shrinking the view still lets the camera follow a high player', function s
     let resized;
     let player_top;
 
-    game = stepGame(createGame('resize-follow', params, 1080), start, dt);
+    game = launch('resize-follow', params, 1080);
     game = stepGame({ ...game, player: { ...game.player, y: -800 } }, idle, dt);
     resized = resizeGame(game, 990);
     player_top = resized.player.y - params.rules.playerHeight;

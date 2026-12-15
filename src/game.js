@@ -63,6 +63,8 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight, mode = '
     seed, mode, tutorial,
     params: p,
     state: 'ready',
+    grounded: true,
+    firstJumpTick: null,
     player,
     inventory: createInventory(p.rules.itemSlots, start_item),
     facing: 1,
@@ -84,7 +86,7 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight, mode = '
     lastCoinTick: -Infinity,
     milestones: [],
     events: [],
-    danger: dangerAt(player.y - p.rules.playerHeight, deathLineAt(camera_y, viewHeight), viewHeight),
+    danger: 0,
     tick: 0,
     deadTicks: 0,
     deathCause: null,
@@ -110,7 +112,7 @@ export function resizeGame(game, view_height)
   if (game.viewHeight === view_height)
     return (game);
   player_top = game.player.y - p.rules.playerHeight;
-  if (game.state === 'ready')
+  if (game.grounded)
     camera_y = -p.rules.groundScreenFraction * view_height;
   else
   {
@@ -123,7 +125,7 @@ export function resizeGame(game, view_height)
   next = {
     ...game, viewHeight: view_height, cameraY: camera_y,
     tower: updateTower(game.tower, camera_y, view_height, p, game.tutorial?.landing.y),
-    danger: dangerAt(player_top, deathLineAt(camera_y, view_height), view_height),
+    danger: game.grounded ? 0 : dangerAt(player_top, deathLineAt(camera_y, view_height), view_height),
   };
   next.warning = distanceWarning(next.danger, p.rules);
   return ({ ...next, previous: snapshot(next) });
@@ -143,19 +145,25 @@ function emitPlatformEvents(events, platforms, time, endTime, cameraY, deathLine
   }
 }
 
-function updateScroll(scroll, floor, tick, dt, p, events)
+function updateScroll(game, floor, tick, dt, events)
 {
+  let scroll;
+  let p;
   let rules;
   let target;
   let stage;
   let height;
   let index;
 
+  if (game.tutorial || game.grounded)
+    return (game.scroll);
+  scroll = game.scroll;
+  p = game.params;
   rules = p.rules;
   target = 0;
   stage = 0;
   height = floor * p.floorGap;
-  if (height >= rules.scrollStartHeight || tick * dt >= rules.scrollStartTime)
+  if (height >= rules.scrollStartHeight || (tick - game.firstJumpTick) * dt >= rules.scrollStartTime)
   {
     target = p.scroll0;
     stage = 1;
@@ -178,17 +186,9 @@ function updateScroll(scroll, floor, tick, dt, p, events)
   return { ...scroll, speed: scroll.from + (target - scroll.from) * eased };
 }
 
-function startGame(game) {
-  const speed = jumpSpeed(0, game.params);
-  const events = [];
-  emitJump(events, 0, speed, game.params);
-  return {
-    ...game,
-    state: 'running',
-    events,
-    player: { ...game.player, vy: -speed },
-    takeoff: { floor: 0, speed, tick: game.tick },
-  };
+function startGame(game)
+{
+  return ({ ...game, state: 'running', events: [] });
 }
 
 export function stepGame(game, input, dt)
@@ -246,7 +246,7 @@ function stepRun(game, input, dt)
   const events = [];
   game = applyItemInput(game, input, tick, dt, events);
   dash = game.dash;
-  const result = stepPlayer(game.player, input, game.tower.platforms, p, dt, time, dash?.direction);
+  const result = stepPlayer(game.player, input, game.tower.platforms, p, dt, time, dash?.direction, game.grounded);
   const { landing, wallBounce } = result.events;
   if (dash && (wallBounce || tick >= dash.endTick))
   {
@@ -262,6 +262,13 @@ function stepRun(game, input, dt)
   if (wallBounce) {
     kick = { side: wallBounce, y: result.player.y, tick };
     events.push({ type: 'wall_kick', speed: speedFraction(result.player.vx, p) });
+  }
+  if (game.grounded && input.use)
+  {
+    result.player.vy = -jumpSpeed(result.player.vx, p);
+    takeoff = { floor: 0, speed: -result.player.vy, tick };
+    emitJump(events, result.player.vx, takeoff.speed, p);
+    game = { ...game, grounded: false, firstJumpTick: tick };
   }
   if (landing) {
     if (game.tutorial)
@@ -293,12 +300,12 @@ function stepRun(game, input, dt)
       events.push(...encounter.events);
     }
   }
-  const scroll = game.tutorial ? game.scroll : updateScroll(game.scroll, floor, tick, dt, p, events);
+  const scroll = updateScroll(game, floor, tick, dt, events);
   const playerTop = player.y - rules.playerHeight;
   const followY = playerTop - rules.followScreenFraction * game.viewHeight;
   const cameraY = Math.min(game.cameraY - scroll.speed * dt, followY);
   const deathLine = deathLineAt(cameraY, game.viewHeight);
-  const danger = dangerAt(playerTop, deathLine, game.viewHeight);
+  const danger = game.grounded ? 0 : dangerAt(playerTop, deathLine, game.viewHeight);
   const state = playerTop > deathLine ? 'dead' : 'running';
   emitPlatformEvents(events, tower.platforms, time, tick * dt, cameraY, deathLine);
   death_history = trackDeathHistory(game, player, landing, result.events.landingX, events, tick, dt);

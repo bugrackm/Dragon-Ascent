@@ -1,5 +1,6 @@
 import { flightInput } from './flight-input.js';
 import { createAudioBridge } from '../audio-bridge.js';
+import { translate } from '../i18n.js';
 import { createInput } from '../input.js';
 import { HUD } from '../theme.js';
 import { createIntro } from './intro.js';
@@ -31,6 +32,7 @@ export function createStage(store, dispatch, get_flow)
     let menus;
     let climbing;
     let intro;
+    let jump_hint;
 
     function mode()
     {
@@ -47,6 +49,7 @@ export function createStage(store, dispatch, get_flow)
         document.documentElement.style.setProperty('--' + name, color);
     stage = document.querySelector('#stage');
     canvas = document.querySelector('#world');
+    jump_hint = document.querySelector('#jump-hint');
     audio = createAudioBridge(document.querySelector('#mute-sound'), { store });
     speech = createSpeech(document, audio, store, flow.lang, flow.game.tutorial?.normalSeed ?? flow.game.seed);
     climbing = createInput(stage, document.querySelector('#item-slots'), document.querySelector('#skip-tutorial'),
@@ -59,6 +62,9 @@ export function createStage(store, dispatch, get_flow)
     {
         let game;
         let paused;
+        let device;
+        let hint;
+        let hidden;
 
         if (current.screen === 'intro')
             menus(current);
@@ -67,7 +73,17 @@ export function createStage(store, dispatch, get_flow)
         game = current.game;
         paused = current.screen === 'pause' || (game.state === 'running' && current.screen !== 'play');
         audio.update(game, events, paused, current.screen === 'settings');
-        speech(game, events, dt, paused, input.device(), store.current.dragon.stage);
+        device = input.device();
+        hidden = paused || game.mode !== 'normal' || game.state !== 'running' || !game.grounded;
+        if (jump_hint.hidden !== hidden)
+            jump_hint.hidden = hidden;
+        if (!hidden)
+        {
+            hint = translate(current.lang, 'hint.jump.' + device);
+            if (jump_hint.textContent !== hint)
+                jump_hint.textContent = hint;
+        }
+        speech(game, events, dt, paused, device, store.current.dragon.stage);
         current.save = store.current;
         menus(current);
         return (true);

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { launch } from './launch.mjs';
 
-import { createGame, stepGame } from '../src/game.js';
+import { stepGame } from '../src/game.js';
 import { parseParams } from '../src/params.js';
 
 const params = parseParams();
@@ -9,7 +10,7 @@ const dt = params.rules.step;
 
 function startGame(seed)
 {
-    return (stepGame(createGame(seed, params), { start: true }, dt));
+    return (launch(seed, params));
 }
 
 function fallingGame(distance, speed)

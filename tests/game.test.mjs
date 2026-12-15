@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { launch } from './launch.mjs';
 
 import { createGame, stepGame } from '../src/game.js';
 import { floorAtHeight } from '../src/height.js';
@@ -22,6 +23,8 @@ function close(actual, expected, epsilon = 1e-8) {
 
 function scriptedInput(time) {
   const tick = Math.round(time / dt);
+  if (tick === 0)
+    return ({ ...right, use: true });
   if (tick < 65 || tick >= 225) return right;
   if (tick < 150) return { left: true, right: false };
   return idle;
@@ -55,7 +58,7 @@ test('a three-second input script is frame-rate independent at 30, 60, 144 Hz an
 
 test('a collected boost rises at constant speed through floors and then restores gravity', () => {
   const params = parseParams('?sicrama=1200,0.1');
-  let game = stepGame(createGame('boost', params), start, dt);
+  let game = launch('boost', params);
   const pickup = { offset: 270, y: -20, size: params.rules.boostSize };
   const coin = { offset: 270, y: -30, size: params.rules.coinSize };
   const [ground, ...rest] = game.tower.platforms;
@@ -83,7 +86,7 @@ test('a collected boost rises at constant speed through floors and then restores
 });
 
 test('death uses the player top, and retry is locked for 0.4 seconds', () => {
-  let game = stepGame(createGame('first', p), start, dt);
+  let game = launch('first', p);
   const bottom = game.cameraY + game.viewHeight;
   game = { ...game, floor: 12, player: { ...airborne, y: bottom + 20 } };
   game = stepGame(game, idle, dt);
@@ -136,9 +139,8 @@ test('same seed and script reproduce the full state, including lazy tower genera
 });
 
 test('camera follows upward and eases scroll on a timed start or floor milestones', () => {
-  const ready = createGame('scroll', p);
-  const running = stepGame(ready, start, dt);
-  let game = { ...running, tick: 358 };
+  const running = launch('scroll', p);
+  let game = { ...running, tick: running.tick + 358 };
   game = stepGame(game, idle, dt);
   assert.equal(game.scroll.speed, 0);
   game = stepGame(game, idle, dt);
@@ -171,7 +173,7 @@ test('every scroll increase eases for one second and flashes the HUD for 1.2 sec
 
   heights = [600, 3000, 6000, 12000, 18000, 24000, 36000, 48000, 60000];
   speeds = [p.scroll0, ...p.scrollSpeeds];
-  game = stepGame(createGame('hurry', p), start, dt);
+  game = launch('hurry', p);
   for (stage = 0; stage < heights.length; stage++)
   {
     target = speeds[stage];

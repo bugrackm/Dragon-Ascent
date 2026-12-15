@@ -2,7 +2,7 @@ import { createDialogue, queueLine, skipDialogue, stepDialogue } from '../dialog
 import { translate } from '../i18n.js';
 import { createZeryn, stepZeryn, variantChooser } from '../zeryn.js';
 
-function hintText(line, lang, device)
+function hintText(line, lang, device, grounded)
 {
     let text;
     let hint;
@@ -10,6 +10,8 @@ function hintText(line, lang, device)
     text = '';
     for (hint of line.hints ?? [])
     {
+        if (hint === 'hint.jump' && !grounded)
+            continue;
         if (text)
             text += ' · ';
         text += translate(lang, hint + '.' + device);
@@ -28,6 +30,7 @@ function createBalloon(root, skip)
     let count;
     let hint;
     let last_device;
+    let last_grounded;
 
     button = root.querySelector('#speech');
     portrait = button.querySelector('img');
@@ -54,7 +57,7 @@ function createBalloon(root, skip)
             button.blur();
     });
 
-    return (function render(dialogue, lang, disabled, device = last_device)
+    return (function render(dialogue, lang, disabled, device = last_device, grounded = last_grounded)
     {
         let line;
         let text;
@@ -62,10 +65,11 @@ function createBalloon(root, skip)
         line = dialogue.current;
         if (button.disabled !== disabled)
             button.disabled = disabled;
-        if (current !== line || last_device !== device)
+        if (current !== line || last_device !== device || last_grounded !== grounded)
         {
             current = line;
             last_device = device;
+            last_grounded = grounded;
             count = -1;
             button.hidden = !line;
             if (!line)
@@ -74,7 +78,7 @@ function createBalloon(root, skip)
                 return;
             }
             portrait.src = './assets/zeryn/portrait-' + line.portrait + '.webp';
-            text = hintText(line, lang, device);
+            text = hintText(line, lang, device, grounded);
             if (hint)
                 hint.textContent = text;
             if (text)
@@ -177,7 +181,7 @@ export function createSpeech(root, audio, store, lang, seed)
             for (blip of next.blips)
                 audio.blip(blip.pitch);
         }
-        render(dialogue, lang, paused || game.state === 'running', device);
+        render(dialogue, lang, paused || game.state === 'running', device, game.grounded);
     }
 
     function localize(line)

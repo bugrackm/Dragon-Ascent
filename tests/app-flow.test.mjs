@@ -57,7 +57,7 @@ test('first visit opens the intro then the tutorial, finish leaves a ready norma
     assert.equal(flow.game.seed, 'first');
 });
 
-test('later visits start on the menu, Climb launches immediately and replay returns to the menu', () =>
+test('later visits start on the menu, Climb starts grounded and replay returns to the menu', () =>
 {
     let menu;
     let flow;
@@ -68,7 +68,8 @@ test('later visits start on the menu, Climb launches immediately and replay retu
     assert.equal(flow.screen, 'play');
     assert.equal(flow.game.state, 'running');
     assert.equal(flow.game.mode, 'normal');
-    assert.equal(flow.game.events[0].type, 'jump');
+    assert.equal(flow.game.grounded, true);
+    assert.deepEqual(flow.game.events, []);
     flow = transition(menu, 'tutorial');
     assert.equal(flow.game.mode, 'tutorial');
     assert.equal(flow.game.state, 'running');

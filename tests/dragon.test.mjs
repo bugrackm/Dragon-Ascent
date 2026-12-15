@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { launch } from './launch.mjs';
 import { dragonPose, dragonSpritePlacement } from '../src/dragon.js';
 import { DRAGON_FOOT_SPAN_EMERALD, DRAGON_FRAMES_EMERALD } from '../src/dragon-frames-emerald.js';
 import { DRAGON_SKINS, DRAGON_STAGES } from '../src/dragon-skins.js';
@@ -28,6 +29,8 @@ test('ready, rise, apex and fall use the corresponding atlas frames', () =>
     band = p.rules.apexBand;
     checkFrame(game, 'stand');
     game = stepGame(game, { start: true }, p.rules.step);
+    checkFrame(game, 'stand');
+    game = stepGame(game, { use: true }, p.rules.step);
     checkFrame(game, 'rise_folded');
     game.player.vy = -band;
     checkFrame(game, 'apex_folded');
@@ -56,7 +59,7 @@ test('wings ease open at the tuned threshold and close below it', () =>
 
     p = parseParams('?taban=1200&katsayi=5');
     threshold = wingThreshold(p);
-    game = stepGame(createGame('easing', p), { start: true }, p.rules.step);
+    game = launch('easing', p);
     while (game.dragon.wing_open < 0.5)
     {
         checkFrame(game, 'rise_folded');
@@ -85,7 +88,7 @@ test('glide requires open wings, 95 percent speed and a non-rising phase', () =>
     let glide_speed;
 
     p = parseParams();
-    game = stepGame(createGame('glide', p), { start: true }, p.rules.step);
+    game = launch('glide', p);
     glide_speed = 0.95 * p.maxSpeed;
     game.player.vx = -glide_speed;
     game.dragon.wing_open = 1;
@@ -112,7 +115,7 @@ test('a boost cycles through four flap frames until its timer expires', () =>
     let index;
 
     p = parseParams();
-    game = stepGame(createGame('boost-poses', p), { start: true }, p.rules.step);
+    game = launch('boost-poses', p);
     game.tick = 1200;
     platform = {
         type: 'solid', x: 0, y: 0, width: p.rules.width, index: 0,
@@ -143,7 +146,7 @@ test('using wings plays three flap frames, then soars until half a second', () =
     let start_time;
 
     p = parseParams('?esya=wings');
-    game = stepGame(createGame('wings-poses', p), { start: true }, p.rules.step);
+    game = launch('wings-poses', p);
     game.tick = 1200;
     game = stepGame(game, { use: true }, p.rules.step);
     start_time = game.flap.tick * p.rules.step;
@@ -161,9 +164,11 @@ test('death, dash, wings, boost and speed glide take priority in that order', ()
 {
     let p;
     let game;
+    let start_time;
 
     p = parseParams();
-    game = stepGame(createGame('actions', p), { start: true }, p.rules.step);
+    game = launch('actions', p);
+    start_time = game.tick * p.rules.step;
     game.player.vy = 0;
     game.player.vx = p.maxSpeed;
     game.dragon.wing_open = 1;
@@ -180,17 +185,17 @@ test('death, dash, wings, boost and speed glide take priority in that order', ()
     checkFrame(game, 'fall_folded');
     game.state = 'running';
     checkFrame(game, 'flap_1');
-    checkFrame(game, 'soar', 0.4);
+    checkFrame(game, 'soar', start_time + 0.4);
     game.dash = {};
-    checkFrame(game, 'glide', 0.5);
+    checkFrame(game, 'glide', start_time + 0.5);
     game.dash = null;
-    checkFrame(game, 'flap_2', 0.5);
+    checkFrame(game, 'flap_2', start_time + 0.5);
     game.player.boostLeft = 0;
-    checkFrame(game, 'glide', 0.5);
+    checkFrame(game, 'glide', start_time + 0.5);
     game.player.vx = 0;
     game.facing = -1;
-    checkFrame(game, 'apex_open', 0.5);
-    assert.equal(dragonPose(game, p, 0.5).facing, -1);
+    checkFrame(game, 'apex_open', start_time + 0.5);
+    assert.equal(dragonPose(game, p, start_time + 0.5).facing, -1);
 });
 
 test('takeoff, tilt, immunity and death produce deterministic transforms', () =>
@@ -201,7 +206,7 @@ test('takeoff, tilt, immunity and death produce deterministic transforms', () =>
     let pose;
 
     p = parseParams();
-    game = stepGame(createGame('transforms', p), { start: true }, p.rules.step);
+    game = launch('transforms', p);
     game.takeoff.tick = 120;
     takeoff_time = game.takeoff.tick * p.rules.step;
     pose = dragonPose(game, p, takeoff_time - p.rules.step);

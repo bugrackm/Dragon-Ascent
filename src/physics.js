@@ -36,7 +36,8 @@ export function overlapsX(x, halfWidth, left, width, p) {
   return distance < halfWidth + width / 2;
 }
 
-export function stepPlayer(player, input, platforms, p, dt, time = 0, dash_direction = 0) {
+export function stepPlayer(player, input, platforms, p, dt, time = 0, dash_direction = 0, grounded = false)
+{
   let direction = moveDirection(input);
   const halfWidth = p.rules.playerWidth / 2;
   const worldWidth = p.rules.width;
@@ -78,7 +79,7 @@ export function stepPlayer(player, input, platforms, p, dt, time = 0, dash_direc
     x = wrapX(x, worldWidth);
   }
 
-  if (dash_direction)
+  if (grounded || dash_direction)
   {
     return ({
       player: { ...player, x, vx, vy: 0, wallLock, wallSide },
