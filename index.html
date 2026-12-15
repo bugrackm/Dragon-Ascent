@@ -6,6 +6,7 @@
   <title data-i18n="app.title">Dragon Ascent</title>
   <link rel="icon" type="image/webp" href="./assets/zeryn/portrait-0.webp">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./speech.css">
   <link rel="stylesheet" href="./menus.css">
   <link rel="stylesheet" href="./intro.css">
 </head>
@@ -61,10 +62,13 @@
           <button id="skip-tutorial" type="button" data-i18n="tut.skip" hidden>Skip</button>
         </div>
         <div id="jump-hint" class="hint" hidden></div>
-        <button id="speech" type="button" aria-labelledby="speech-text" hidden>
-          <img width="44" height="48" alt="" draggable="false">
-          <span aria-hidden="true"><span class="spoken"></span><span class="remaining"></span><span class="hint"></span></span>
-        </button>
+        <div id="speech" hidden>
+          <button class="speech-line" type="button" aria-labelledby="speech-text">
+            <img width="44" height="48" alt="" draggable="false">
+            <span aria-hidden="true"><span class="spoken"></span><span class="remaining"></span></span>
+          </button>
+          <button id="continue-tutorial" type="button" data-i18n="tut2.continue" hidden>Continue</button>
+        </div>
         <aside id="debug" hidden>
           <pre id="stats"></pre>
           <div id="tuning"></div>

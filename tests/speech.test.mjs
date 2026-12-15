@@ -13,6 +13,8 @@ const DEAD = { ...RUN, state: 'dead' };
 function setup()
 {
     let button;
+    let balloon;
+    let proceed;
     let parts;
     let announcements;
     let blips;
@@ -28,7 +30,9 @@ function setup()
     {
         button.focused = false;
     };
-    parts = { img: {}, '.spoken': {}, '.remaining': {}, '.hint': {} };
+    balloon = { querySelector: () => button };
+    proceed = {};
+    parts = { img: {}, '.spoken': {}, '.remaining': {} };
     button.querySelector = (selector) => parts[selector];
     announcements = [];
     blips = [];
@@ -37,7 +41,9 @@ function setup()
         querySelector(selector)
         {
             if (selector === '#speech')
-                return (button);
+                return (balloon);
+            if (selector === '#continue-tutorial')
+                return (proceed);
             assert.equal(selector, '#speech-text');
             return ({
                 set textContent(text)
@@ -61,7 +67,7 @@ function setup()
         },
     };
     update = createSpeech(root, audio, createSaveStore(storage), 'en', READY.seed);
-    return ({ button, parts, announcements, blips, writes, update });
+    return ({ button, balloon, proceed, parts, announcements, blips, writes, update });
 }
 
 function tap(button)
@@ -89,7 +95,7 @@ test('welcome keeps its full layout and a single live announcement through typin
     spoken = ui.parts['.spoken'];
     remaining = ui.parts['.remaining'];
     ui.update(READY, [], 0, false);
-    assert.equal(ui.button.hidden, false);
+    assert.equal(ui.balloon.hidden, false);
     assert.equal(ui.parts.img.src, './assets/zeryn/portrait-3.webp');
     assert.equal(remaining.textContent, text);
     ui.update(READY, [], 4 / 34, false);
@@ -104,9 +110,9 @@ test('welcome keeps its full layout and a single live announcement through typin
     assert.equal(spoken.textContent, text);
     assert.deepEqual(ui.announcements, ['Zeryn. ' + text]);
     tap(ui.button);
-    assert.equal(ui.button.hidden, true);
+    assert.equal(ui.balloon.hidden, true);
     ui.update(READY, [], 1, false);
-    assert.equal(ui.button.hidden, true);
+    assert.equal(ui.balloon.hidden, true);
     assert.equal(ui.writes.length, 0);
 });
 
@@ -130,7 +136,7 @@ test('running disables skips, one pickup writes once, death interrupts and retry
     assert.equal(ui.parts['.remaining'].textContent, '');
     assert.match(ui.parts['.spoken'].textContent, /^(Again|Ember food|Get up)/);
     ui.update(RUN, [], 0, false);
-    assert.equal(ui.button.hidden, true);
+    assert.equal(ui.balloon.hidden, true);
 });
 
 test('a pointer click reveals the balloon line and releases keyboard focus', () =>
@@ -159,16 +165,17 @@ test('a full dialogue queue still records the pickup and consumes the hurry reac
     ui.update(RUN, [{ type: 'speed_up' }], 0, false);
     ui.update(RUN, [], 100, false);
     ui.update(RUN, [{ type: 'pickup', kind: 'magnet' }], 0, false);
-    assert.equal(ui.button.hidden, true);
+    assert.equal(ui.balloon.hidden, true);
     assert.equal(ui.writes.length, 4);
 });
 
-test('tutorial hints follow the last input silently and skip saves once before normal play', () =>
+test('Continue appears after the last character, stays available and skip saves once', () =>
 {
     let ui;
     let game;
     let dt;
     let blips;
+    let text;
 
     ui = setup();
     dt = READY.params.rules.step;
@@ -176,61 +183,57 @@ test('tutorial hints follow the last input silently and skip saves once before n
     ui.update(game, [], 0, false);
     assert.equal(ui.parts['.remaining'].textContent, translate('en', 'zeryn.welcome.first'));
     game = stepGame(game, { start: true }, dt);
-    ui.update(game, game.events, 4 / 34, false, 'touch');
-    assert.equal(ui.parts['.hint'].textContent, translate('en', 'hint.move.touch'));
-    assert.equal(ui.parts['.spoken'].textContent, 'Make');
+    text = translate('en', 'tut2.run');
+    ui.update(game, game.events, 4 / 20, false);
+    assert.equal(ui.parts['.spoken'].textContent, 'Firs');
+    assert.equal(ui.proceed.hidden, true);
     blips = ui.blips.length;
-    ui.update(game, [{ type: 'pickup', kind: 'wings' }], 0, false, 'keys');
-    assert.equal(ui.parts['.hint'].textContent, translate('en', 'hint.move.keys'));
-    assert.equal(ui.parts['.spoken'].textContent, 'Make');
+    tap(ui.button);
+    ui.update(game, [], 9, true);
     assert.equal(ui.blips.length, blips);
+    assert.equal(ui.parts['.spoken'].textContent, 'Firs');
+    ui.update(game, [], (text.length - 5) / 20, false);
+    assert.equal(ui.proceed.hidden, true);
+    ui.update(game, [], 1 / 20, false);
+    assert.equal(ui.proceed.hidden, false);
+    ui.update(game, [], 100, false);
+    assert.equal(ui.parts['.spoken'].textContent, text);
+    assert.equal(ui.proceed.hidden, false);
     assert.equal(ui.writes.length, 0);
-    ui.update(game, [], 9, false);
-    blips = ui.blips.length;
-    game = stepGame({ ...game, tick: 14 / dt - 1 }, {}, dt);
-    ui.update(game, game.events, 0.1, false);
-    assert.equal(ui.parts['.spoken'].textContent, translate('en', 'tut.run'));
-    assert.equal(ui.blips.length, blips);
     game = stepGame(game, { skip: true }, dt);
     ui.update(game, game.events, 0, false);
+    assert.equal(ui.proceed.hidden, true);
     assert.equal(ui.parts['.remaining'].textContent, translate('en', 'tut.done'));
-    assert.equal(ui.parts['.hint'].textContent, '');
     assert.equal(ui.writes.length, 1);
     assert.equal(ui.writes[0].progress.tutorialDone, true);
     game = stepGame(game, { start: true }, dt);
     ui.update(game, game.events, dt, false);
-    assert.equal(ui.button.hidden, true);
+    assert.equal(ui.balloon.hidden, true);
     assert.equal(ui.writes.length, 1);
 });
 
-test('the tutorial drops its jump hint on takeoff even when the speed lesson was queued', () =>
+test('a timeout reads later at normal tutorial speed, then waits at praise', () =>
 {
     let ui;
     let game;
     let dt;
-    let speed;
-    let jump;
 
+    ui = setup();
     dt = READY.params.rules.step;
     game = createGame('next', READY.params, READY.viewHeight, 'tutorial');
     game = stepGame(game, { start: true }, dt);
-    speed = { type: 'say', key: 'tut.speed', hints: ['hint.jump'] };
-    jump = stepGame(game, { use: true }, dt);
-    ui = setup();
-    ui.update(game, [speed], 0, false, 'keys');
-    assert.equal(ui.parts['.hint'].textContent, translate('en', 'hint.jump.keys'));
-    ui.update(jump, jump.events, 0, false, 'keys');
-    assert.equal(ui.parts['.hint'].textContent, '');
-    assert.equal(ui.blips.length, 0);
-
-    ui = setup();
-    ui.update(game, [...game.events, speed], 0, false, 'touch');
-    ui.update(jump, jump.events, 2.2, false, 'touch');
-    assert.equal(ui.parts['.spoken'].textContent + ui.parts['.remaining'].textContent, translate('en', 'tut.speed'));
-    assert.equal(ui.parts['.hint'].textContent, '');
+    game = stepGame(game, { continue: true, lineReady: true }, dt);
+    game = stepGame({ ...game, tick: 40 / dt - 1 }, {}, dt);
+    ui.update(game, game.events, 1, false);
+    assert.equal(ui.parts['.spoken'].textContent, translate('en', 'tut.later').slice(0, 20));
+    ui.update(game, [], 1, false);
+    assert.equal(ui.proceed.hidden, true);
+    ui.update(game, [], 100, false);
+    assert.equal(ui.parts['.spoken'].textContent, translate('en', 'tut2.run_ok'));
+    assert.equal(ui.proceed.hidden, false);
 });
 
-test('switching language updates visible speech, paused hints and new purchase lines', () =>
+test('switching language updates visible speech, paused lessons and new purchase lines', () =>
 {
     let ui;
     let game;
@@ -251,10 +254,10 @@ test('switching language updates visible speech, paused hints and new purchase l
     assert.equal(ui.parts['.remaining'].textContent, translate('tr', 'zeryn.upgrade'));
     game = createGame('next', READY.params, READY.viewHeight, 'tutorial');
     game = stepGame(game, { start: true }, game.params.rules.step);
-    ui.update(game, game.events, 0.1, false, 'touch');
+    ui.update(game, game.events, 0.1, false);
     ui.update.language('en');
-    ui.update(game, [], 0, true, 'touch');
+    ui.update(game, [], 0, true);
     text = ui.parts['.spoken'].textContent + ui.parts['.remaining'].textContent;
-    assert.equal(text, translate('en', 'tut.run'));
-    assert.equal(ui.parts['.hint'].textContent, translate('en', 'hint.move.touch'));
+    assert.equal(text, translate('en', 'tut2.run'));
+    assert.equal(ui.proceed.hidden, true);
 });

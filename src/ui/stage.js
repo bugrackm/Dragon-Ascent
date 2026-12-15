@@ -2,6 +2,7 @@ import { flightInput } from './flight-input.js';
 import { createAudioBridge } from '../audio-bridge.js';
 import { translate } from '../i18n.js';
 import { createInput } from '../input.js';
+import { practiceHints, tutorialPaused } from '../tutorial.js';
 import { HUD } from '../theme.js';
 import { createIntro } from './intro.js';
 import { createMenus } from './menus.js';
@@ -53,18 +54,45 @@ export function createStage(store, dispatch, get_flow)
     audio = createAudioBridge(document.querySelector('#mute-sound'), { store });
     speech = createSpeech(document, audio, store, flow.lang, flow.game.tutorial?.normalSeed ?? flow.game.seed);
     climbing = createInput(stage, document.querySelector('#item-slots'), document.querySelector('#skip-tutorial'),
-        () => mode() === 'normal' || mode() === 'tutorial');
+        () => mode() === 'normal' || mode() === 'tutorial', document.querySelector('#continue-tutorial'));
     input = flightInput(stage, climbing, mode);
     menus = createMenus(document, dispatch, audio);
     intro = createIntro(document, canvas, audio, dispatch, !store.current.progress.introSeen);
+
+    function showHint(game, lang, paused)
+    {
+        let device;
+        let hint;
+        let hidden;
+        let hints;
+        let key;
+
+        device = input.device();
+        hints = practiceHints(game.tutorial?.lesson, game.grounded);
+        if (game.mode === 'normal' && game.grounded)
+            hints = ['hint.jump'];
+        hidden = paused || game.state !== 'running' || !hints.length;
+        if (jump_hint.hidden !== hidden)
+            jump_hint.hidden = hidden;
+        if (hidden)
+            return ('');
+        hint = '';
+        for (key of hints)
+        {
+            if (hint)
+                hint += ' · ';
+            hint += translate(lang, key + '.' + device);
+        }
+        if (jump_hint.textContent !== hint)
+            jump_hint.textContent = hint;
+        return (hint);
+    }
 
     function updateUi(current, dt, events)
     {
         let game;
         let paused;
-        let device;
         let hint;
-        let hidden;
 
         if (current.screen === 'intro')
             menus(current);
@@ -72,18 +100,9 @@ export function createStage(store, dispatch, get_flow)
             return (false);
         game = current.game;
         paused = current.screen === 'pause' || (game.state === 'running' && current.screen !== 'play');
-        audio.update(game, events, paused, current.screen === 'settings');
-        device = input.device();
-        hidden = paused || game.mode !== 'normal' || game.state !== 'running' || !game.grounded;
-        if (jump_hint.hidden !== hidden)
-            jump_hint.hidden = hidden;
-        if (!hidden)
-        {
-            hint = translate(current.lang, 'hint.jump.' + device);
-            if (jump_hint.textContent !== hint)
-                jump_hint.textContent = hint;
-        }
-        speech(game, events, dt, paused, device, store.current.dragon.stage);
+        audio.update(game, events, paused || tutorialPaused(game.tutorial?.lesson), current.screen === 'settings');
+        hint = showHint(game, current.lang, paused);
+        speech(game, events, dt, paused, hint, store.current.dragon.stage);
         current.save = store.current;
         menus(current);
         return (true);

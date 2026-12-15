@@ -79,8 +79,8 @@ function tutorialReaction(session, events, save, lang, portrait)
     {
         if (event.type === 'say')
         {
-            key = event.context ?? event.key;
-            lines.push({ key, text: translate(lang, key), hints: event.hints, reminder: !!event.context, portrait });
+            key = event.key;
+            lines.push({ key, text: translate(lang, key), tutorial: true, hold: key.startsWith('tut2.'), portrait });
         }
         if (event.type === 'finish')
         {
@@ -148,5 +148,7 @@ export function stepZeryn(session, game, events, save, lang, choose, portrait = 
     }
     if (key)
         line = { key, text: translate(lang, key), portrait };
+    if (line && game.tutorial)
+        line.tutorial = true;
     return ({ session, save, line });
 }

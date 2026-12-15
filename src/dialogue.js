@@ -1,4 +1,5 @@
 const RATE = 34;
+const TUTORIAL_RATE = 20;
 const EPSILON = 1e-9;
 
 export function createDialogue()
@@ -37,13 +38,13 @@ function nextLine(dialogue)
     return (next);
 }
 
-export function revealText(text, elapsed, blips, start = 0, letters = 0)
+export function revealText(text, elapsed, blips, start = 0, letters = 0, rate = RATE)
 {
     let visible;
     let i;
     let pitch;
 
-    visible = Math.min(text.length, Math.floor(elapsed * RATE + EPSILON));
+    visible = Math.min(text.length, Math.floor(elapsed * rate + EPSILON));
     for (i = start; i < visible; i++)
     {
         if (!/\p{L}/u.test(text[i]))
@@ -64,15 +65,19 @@ export function stepDialogue(dialogue, dt)
     let length;
     let end;
     let elapsed;
+    let rate;
 
     blips = [];
     while (dialogue.current && dt > 0)
     {
         length = dialogue.current.text.length;
-        end = length / RATE + 1.4 + 0.045 * length;
+        rate = dialogue.current.tutorial ? TUTORIAL_RATE : RATE;
+        end = length / rate + 1.4 + 0.045 * length;
         elapsed = dialogue.elapsed + dt;
-        dialogue = { ...dialogue, ...revealText(dialogue.current.text, elapsed, blips, dialogue.visible, dialogue.letters) };
-        if (elapsed + EPSILON < end)
+        dialogue = {
+            ...dialogue, ...revealText(dialogue.current.text, elapsed, blips, dialogue.visible, dialogue.letters, rate),
+        };
+        if (dialogue.current.hold || elapsed + EPSILON < end)
             break;
         dt = elapsed - end;
         dialogue = nextLine(dialogue);
@@ -83,11 +88,13 @@ export function stepDialogue(dialogue, dt)
 export function skipDialogue(dialogue)
 {
     let length;
+    let rate;
 
     if (!dialogue.current)
         return (dialogue);
     length = dialogue.current.text.length;
+    rate = dialogue.current.tutorial ? TUTORIAL_RATE : RATE;
     if (dialogue.visible < length)
-        return ({ ...dialogue, visible: length, elapsed: length / RATE });
+        return ({ ...dialogue, visible: length, elapsed: length / rate });
     return (nextLine(dialogue));
 }

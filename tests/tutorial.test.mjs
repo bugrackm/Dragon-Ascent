@@ -1,170 +1,184 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createGame, stepGame } from '../src/game.js';
-import { translate } from '../src/i18n.js';
 import { DEFAULTS, parseParams } from '../src/params.js';
-import { loadSave } from '../src/save.js';
 import { advance } from '../src/sim.js';
-import { stepTutorial } from '../src/tutorial.js';
-import { platformX } from '../src/world/platforms.js';
+import { practiceHints, stepTutorial, tutorialPaused } from '../src/tutorial.js';
 import { ensureFloors } from '../src/world/tower.js';
-import { createZeryn, stepZeryn, variantChooser } from '../src/zeryn.js';
 
 const dt = DEFAULTS.rules.step;
 const height = DEFAULTS.rules.minViewHeight;
 const initial = createGame('next', DEFAULTS, height, 'tutorial');
 
-function say(name, ...hints)
+const proceed = { continue: true, lineReady: true };
+const steps = ['run', 'jump', 'speed', 'wall', 'boost', 'magnet', 'wings', 'fire', 'dash', 'ember'];
+
+function say(key)
 {
-    return ({ type: 'say', key: 'tut.' + name, hints });
+    return ({ type: 'say', key });
 }
 
-function pickup(kind, floors_ahead = 3)
+function advanceLesson(lesson, game = initial)
 {
-    return ({ type: 'spawnPickup', kind, floorsAhead: floors_ahead });
+    return (stepTutorial(lesson, game, [], proceed).lesson);
 }
 
-function lessonAt(name)
+function practiceAt(step)
 {
-    let lesson;
-    let game;
-    let event;
-    let events;
+    let index;
 
-    game = initial;
-    events = ['jump_big', 'wall_kick', 'boost', 'magnet', 'pickup', 'wings', 'enemy_burned', 'dash'];
-    lesson = stepTutorial(null, { ...game, floor: 3 }, []).lesson;
-    for (event of events)
+    index = steps.indexOf(step);
+    return (advanceLesson({ index, step, beat: 'explain' }));
+}
+
+function goal(lesson, game)
+{
+    let result;
+    let step;
+    let type;
+
+    step = lesson.step;
+    if (step === 'run')
     {
-        if (lesson.step === name)
-            return (lesson);
-        if (event === 'pickup')
-            game = { ...game, inventory: { slots: ['wings', 'fire'], selected: 0 } };
-        lesson = stepTutorial(lesson, game, [{ type: event }]).lesson;
+        game = { ...game, player: { vx: -0.6 * DEFAULTS.maxSpeed } };
+        assert.equal(stepTutorial(lesson, { ...game, grounded: false }, []).lesson.beat, 'practice');
+        return (stepTutorial(lesson, game, []));
     }
-    assert.equal(lesson.step, name);
-    return (lesson);
-}
-
-test('the complete event stream issues the ordered teaching, spawn, wake and finish actions', () =>
-{
-    let game;
-    let result;
-    let save;
-    let reaction;
-
-    game = initial;
-    function check(step, events, ...actions)
+    if (step === 'jump')
     {
-        result = stepTutorial(result?.lesson, game, events);
-        assert.equal(result.lesson.step, step);
-        assert.deepEqual(result.actions, actions);
+        assert.equal(stepTutorial(lesson, game, [{ type: 'jump' }]).lesson.beat, 'practice');
+        return (stepTutorial(lesson, { ...game, firstJumpTick: game.tick }, [{ type: 'jump' }]));
     }
-
-    check('run', [], say('run', 'hint.move'));
-    game = { ...game, player: { vx: -0.59 * DEFAULTS.maxSpeed } };
-    check('run', []);
-    game = { ...game, player: { vx: -0.6 * DEFAULTS.maxSpeed } };
-    check('speed', [], say('speed', 'hint.jump'));
-    check('speed', [{ type: 'jump' }]);
-    check('wall', [{ type: 'jump_big' }], say('wings_open'), say('wall'));
-    check('boost', [{ type: 'wall_kick' }], pickup('boost'), say('boost'));
-    check('boost', [{ type: 'magnet' }]);
-    check('magnet', [{ type: 'boost' }], pickup('magnet'), say('magnet'));
-    check('claws', [{ type: 'magnet' }], pickup('wings'), pickup('fire', 5), say('claws'));
-    game = { ...game, inventory: { slots: ['fire', null], selected: 0 } };
-    check('claws', [{ type: 'pickup', kind: 'fire' }]);
-    game = { ...game, inventory: { slots: ['fire', 'wings'], selected: 0 } };
-    check('use_wings', [], say('use_wings', 'hint.select', 'hint.use'));
-    check('use_wings', [{ type: 'jump_big' }]);
-    check('fire', [{ type: 'wings' }], { type: 'spawnEnemy', kind: 'flyer', floorsAhead: 4 },
-        say('fire', 'hint.select', 'hint.use'));
-    check('dash', [{ type: 'enemy_burned' }], pickup('dash'), say('dash', 'hint.dash'));
-    check('dash', [{ type: 'pickup', kind: 'dash' }]);
-    check('ember', [{ type: 'dash' }], say('ember'), { type: 'wakeEmber' });
-    game = { ...game, floor: 9, tick: 8 / dt - 1 };
-    check('ember', []);
-    game = { ...game, tick: 8 / dt };
-    check('finish', [], say('done'), { type: 'finish' });
-    save = loadSave(null);
-    reaction = stepZeryn(createZeryn(), createGame('next', DEFAULTS), result.actions, save, 'en', variantChooser('next'));
-    assert.equal(reaction.save.progress.tutorialDone, true);
-    assert.equal(save.progress.tutorialDone, false);
-    assert.equal(reaction.lines[0].key, 'tut.done');
-    check('finish', []);
-});
-
-test('floor alternatives count from entry or fire_start and full claws advance immediately', () =>
-{
-    let game;
-    let result;
-    let lesson;
-
-    game = { ...initial, floor: 3 };
-    result = stepTutorial(null, game, []);
-    assert.equal(result.lesson.step, 'speed');
-    lesson = stepTutorial(result.lesson, game, [{ type: 'jump_big' }]).lesson;
-    assert.equal(stepTutorial(lesson, { ...game, floor: 10 }, []).lesson.step, 'wall');
-    assert.equal(stepTutorial(lesson, { ...game, floor: 11 }, []).lesson.step, 'boost');
-    game.inventory = { slots: ['wings', 'fire'], selected: 0 };
-    result = stepTutorial(lessonAt('magnet'), game, [{ type: 'magnet' }]);
-    assert.equal(result.lesson.step, 'use_wings');
-    assert.deepEqual(result.actions, [say('claws'), say('use_wings', 'hint.use')]);
-    lesson = lessonAt('fire');
-    game.floor = 16;
-    assert.equal(stepTutorial(lesson, game, []).lesson.step, 'fire');
-    lesson = stepTutorial(lesson, game, [{ type: 'fire_start' }]).lesson;
-    assert.equal(stepTutorial(lesson, { ...game, floor: 21 }, []).lesson.step, 'fire');
-    assert.equal(stepTutorial(lesson, { ...game, floor: 22 }, []).lesson.step, 'dash');
-    assert.equal(stepTutorial(lessonAt('ember'), { ...game, floor: 10 }, []).lesson.step, 'finish');
-});
-
-test('a hint repeats once at 14 seconds of inactivity and progress restarts the timer', () =>
-{
-    let result;
-    let lesson;
-
-    lesson = stepTutorial(null, initial, []).lesson;
-    assert.deepEqual(stepTutorial(lesson, { ...initial, tick: 14 / dt - 1 }, []).actions, []);
-    result = stepTutorial(lesson, { ...initial, tick: 14 / dt }, []);
-    assert.deepEqual(result.actions, [{ type: 'say', key: 'hint.move', hints: ['hint.move'], context: 'tut.run' }]);
-    assert.deepEqual(stepTutorial(result.lesson, { ...initial, tick: 80 / dt }, []).actions, []);
-    lesson = stepTutorial(lessonAt('claws'), { ...initial, tick: 10 / dt }, [{ type: 'pickup' }]).lesson;
-    assert.deepEqual(stepTutorial(lesson, { ...initial, tick: 14 / dt }, []).actions, []);
-    assert.deepEqual(stepTutorial(lesson, { ...initial, tick: 24 / dt }, []).actions, [say('claws')]);
-});
-
-for (const [step, next, hint, action] of [
-    ['use_wings', 'fire', 'hint.use', 'wings'],
-    ['fire', 'dash', 'hint.use', 'enemy_burned'],
-    ['dash', 'ember', 'hint.dash', 'dash'],
-])
-{
-    test(step + ' repeats once and moves on after 40 seconds without the action', () =>
+    if (step === 'wall')
     {
-        let lesson;
-        let game;
-        let result;
-
-        lesson = { ...lessonAt(step), start: 90, lastProgress: 90 };
-        game = { ...initial, tick: lesson.start + 14 / dt };
-        result = stepTutorial(lesson, game, []);
-        assert.equal(result.actions.length, 1);
-        assert.equal(result.actions[0].key, hint);
-        lesson = result.lesson;
-        game.tick = lesson.start + 40 / dt - 1;
+        result = stepTutorial(lesson, game, [{ type: 'wall_kick' }]);
+        assert.equal(result.lesson.beat, 'practice');
+        assert.equal(lesson.kicks, 0);
+        return (stepTutorial(result.lesson, game, [{ type: 'wall_kick' }]));
+    }
+    if (step === 'wings')
+    {
+        assert.equal(stepTutorial(lesson, game, [{ type: 'wings' }]).lesson.beat, 'practice');
         result = stepTutorial(lesson, game, [{ type: 'pickup', kind: 'wings' }]);
-        assert.equal(result.lesson.step, step);
-        assert.deepEqual(result.actions, []);
-        game.tick++;
-        assert.ok(!stepTutorial(result.lesson, game, [{ type: action }]).actions.some(({ key }) => key === 'tut.later'));
-        result = stepTutorial(result.lesson, game, []);
-        assert.equal(result.lesson.step, next);
-        assert.deepEqual(result.actions[0], say('later'));
-        assert.equal(translate('tr', 'tut.later'), 'Pekâlâ, sonra denersin. Devam.');
-        assert.equal(translate('en', 'tut.later'), "Fine, you'll try it later. Moving on.");
-    });
+        assert.equal(result.lesson.beat, 'practice');
+        return (stepTutorial(result.lesson, game, [{ type: 'wings' }]));
+    }
+    if (step === 'fire')
+    {
+        game = { ...game, inventory: { slots: ['wings', 'fire'], selected: 0 } };
+        result = stepTutorial(lesson, game, [{ type: 'pickup', kind: 'fire' }]);
+        assert.deepEqual(result.actions, [{ type: 'spawnEnemy', kind: 'flyer', floorsAhead: 4 }]);
+        assert.equal(result.lesson.beat, 'practice');
+        result = stepTutorial(result.lesson, game, [{ type: 'wings' }, { type: 'fire_start' }]);
+        assert.equal(result.lesson.beat, 'practice');
+        return (stepTutorial(result.lesson, game, [{ type: 'enemy_burned' }]));
+    }
+    if (step === 'ember')
+        return (stepTutorial(lesson, { ...game, floor: lesson.floor + 10 }, []));
+    type = step;
+    if (step === 'speed')
+        type = 'jump_big';
+    return (stepTutorial(lesson, game, [{ type }]));
 }
+
+function checkPause(lesson, game)
+{
+    let input;
+
+    assert.ok(tutorialPaused(lesson));
+    assert.deepEqual(practiceHints(lesson, true), []);
+    for (input of [{}, { continue: true }, { lineReady: true }])
+        assert.deepEqual(stepTutorial(lesson, game, [{ type: 'jump_big' }], input), { lesson, actions: [] });
+}
+
+test('every lesson waits for each line, checks its own goal and spawns only in practice', () =>
+{
+    let result;
+    let step;
+    let game;
+    let actions;
+    let lesson;
+
+    result = stepTutorial(null, initial, []);
+    for (step of steps)
+    {
+        game = { ...initial, floor: 12, tick: 90, player: { vx: -0.59 * DEFAULTS.maxSpeed } };
+        assert.equal(result.lesson.step, step);
+        assert.equal(result.lesson.beat, 'explain');
+        assert.deepEqual(result.actions, [say('tut2.' + step)]);
+        checkPause(result.lesson, game);
+        result = stepTutorial(result.lesson, game, [], proceed);
+        lesson = result.lesson;
+        assert.equal(lesson.beat, 'practice');
+        assert.equal(tutorialPaused(lesson), false);
+        actions = [];
+        if (['boost', 'magnet', 'wings', 'fire', 'dash'].includes(step))
+            actions.push({ type: 'spawnPickup', kind: step, floorsAhead: 3 });
+        if (step === 'ember')
+            actions.push({ type: 'wakeEmber' });
+        assert.deepEqual(result.actions, actions);
+        game = { ...game, tick: 90 + 10 / dt, floor: 21 };
+        result = stepTutorial(lesson, game, [{ type: 'pickup', kind: 'dash' }], proceed);
+        assert.deepEqual(result, { lesson, actions: [] });
+        result = goal(lesson, game);
+        assert.equal(result.lesson.step, step);
+        assert.equal(result.lesson.beat, 'success');
+        assert.deepEqual(result.actions, [say('tut2.' + step + '_ok')]);
+        checkPause(result.lesson, game);
+        result = stepTutorial(result.lesson, game, [], proceed);
+    }
+    assert.equal(result.lesson.step, 'finish');
+    assert.deepEqual(result.actions, [say('tut.done'), { type: 'finish' }]);
+    assert.deepEqual(stepTutorial(result.lesson, game, [], proceed).actions, []);
+});
+
+test('all goals have 40 seconds of practice, then later and praise wait for Continue', () =>
+{
+    let lesson;
+    let game;
+    let result;
+    let step;
+
+    for (step of steps)
+    {
+        lesson = practiceAt(step);
+        game = { ...initial, tick: 40 / dt - 1 };
+        assert.equal(stepTutorial(lesson, game, []).lesson.beat, 'practice');
+        game.tick++;
+        result = stepTutorial(lesson, game, []);
+        assert.equal(result.lesson.beat, 'success');
+        assert.deepEqual(result.actions, [say('tut.later'), say('tut2.' + step + '_ok')]);
+        checkPause(result.lesson, game);
+        if (step === 'speed')
+            assert.deepEqual(goal(lesson, game).actions, [say('tut2.speed_ok')]);
+    }
+});
+
+test('skip from every beat produces the same finish', () =>
+{
+    let beat;
+    let result;
+
+    for (beat of ['explain', 'practice', 'success'])
+    {
+        result = stepTutorial({ ...practiceAt('run'), beat }, initial, [], { skip: true });
+        assert.equal(result.lesson.step, 'finish');
+        assert.deepEqual(result.actions, [say('tut.done'), { type: 'finish' }]);
+    }
+});
+
+test('practice controls follow the current mechanic, including a missed first jump', () =>
+{
+    let step;
+    let hints;
+
+    for ([step, hints] of [
+        ['run', ['hint.move']], ['jump', ['hint.jump']], ['speed', ['hint.move']],
+        ['wings', ['hint.use']], ['fire', ['hint.select', 'hint.use']], ['dash', ['hint.dash']],
+    ])
+        assert.deepEqual(practiceHints(practiceAt(step), step === 'run' || step === 'jump'), hints);
+    assert.deepEqual(practiceHints(practiceAt('speed'), true), ['hint.jump']);
+});
 
 test('the fixed tower disables random pickups and enemies even with frequent spawn tuning', () =>
 {
@@ -208,6 +222,7 @@ test('a fall returns to the last landing, while an awake Ember kills and allows 
     let i;
 
     game = stepGame(initial, { start: true }, dt);
+    game.tutorial = { ...game.tutorial, lesson: practiceAt('speed') };
     game = stepGame(game, { use: true }, dt);
     for (i = 0; i < 1 / dt; i++)
         game = stepGame(game, {}, dt);
@@ -221,7 +236,7 @@ test('a fall returns to the last landing, while an awake Ember kills and allows 
     assert.deepEqual(game.events, [{ type: 'tutorial_respawn' }]);
     game = stepGame(game, {}, dt);
     assert.ok(game.player.vy < 0);
-    game.tutorial = { ...game.tutorial, awake: true, lesson: lessonAt('ember') };
+    game.tutorial = { ...game.tutorial, awake: true, lesson: practiceAt('ember') };
     dead = fall(game);
     assert.equal(dead.state, 'dead');
     assert.equal(dead.events.at(-1).type, 'death');
@@ -238,125 +253,77 @@ test('skip produces one completion in a multi-step frame and leaves a fresh norm
 
     game = stepGame(initial, { start: true }, dt);
     frame = advance(game, 4 * dt, { skip: true });
-    assert.deepEqual(frame.events, [say('done'), { type: 'finish' }]);
+    assert.deepEqual(frame.events, [say('tut.done'), { type: 'finish' }]);
     assert.deepEqual(frame.game, createGame('next', DEFAULTS));
     assert.equal(stepGame(frame.game, { start: true }, dt).state, 'running');
 });
 
-function steer(game)
-{
-    let platform;
-    let pickup;
-    let target;
-    let vx;
-    let distance;
-
-    for (platform of game.tower.platforms)
-    {
-        if (!pickup && platform.pickup)
-            pickup = platform;
-        if (platform.backbone && platform.index === game.takeoff.floor + 1)
-            target = platform;
-    }
-    if (pickup && (pickup.index <= game.takeoff.floor + 1 || pickup.y >= game.player.y))
-        target = pickup;
-    if (!target)
-        return ({});
-    vx = game.player.vx;
-    distance = platformX(target, game.tick * dt) + target.width / 2 - game.player.x;
-    distance -= vx * Math.abs(vx) / (2 * DEFAULTS.decel);
-    return ({ left: distance < -8, right: distance > 8 });
-}
-
-function controls(game)
-{
-    let step;
-    let kind;
-    let slot;
-
-    step = game.tutorial.lesson.step;
-    if (game.grounded)
-        return ({ right: true, use: step === 'speed' });
-    kind = step;
-    if (step === 'use_wings')
-        kind = 'wings';
-    slot = game.inventory.slots.indexOf(kind);
-    if (slot >= 0)
-    {
-        if (kind === 'dash')
-            return ({ slot, swipe: 1 });
-        if (kind === 'wings' || game.tower.enemies[0]?.y >= game.cameraY)
-            return ({ slot, use: true });
-    }
-    if (['run', 'speed', 'wall', 'ember'].includes(step))
-        return ({ right: true });
-    return (steer(game));
-}
-
-test('steering, slot selection, use and swipe finish a real tutorial within a minute', () =>
+test('paused frames never simulate or repeat speech and a premature jump cannot bypass running', () =>
 {
     let game;
-    let event;
-    let lessons;
-    let platform;
-    let seen;
-    let i;
+    let frame;
+    let input;
 
     game = stepGame(initial, { start: true }, dt);
+    input = { right: true, use: true, continue: true, lineReady: false };
+    frame = advance(game, 10 * dt, input);
+    assert.deepEqual(frame.events, []);
+    assert.equal(frame.game.tick, 0);
+    assert.equal(frame.game.player, game.player);
+    game = advance(frame.game, 4 * dt, proceed).game;
+    assert.equal(game.tick, 3);
+    while (game.tutorial.lesson.beat === 'practice' && game.tick < 100)
+        game = stepGame(game, input, dt);
     assert.equal(game.grounded, true);
-    lessons = [];
-    seen = new Set();
-    for (i = 0; i < 60 / dt && game.tutorial; i++)
-    {
-        assert.equal(game.state, 'running');
-        assert.equal(game.scroll.speed, game.tutorial.awake ? DEFAULTS.scroll0 : 0);
-        for (event of game.events)
-        {
-            if (event.type === 'say' && !lessons.includes(event.key))
-                lessons.push(event.key);
-        }
-        for (platform of game.tower.platforms)
-        {
-            if (!platform.pickup || seen.has(platform.pickup.kind))
-                continue;
-            assert.ok(platform.backbone);
-            assert.ok(platform.y < game.player.y);
-            assert.equal(platform.pickup.y, platform.y - DEFAULTS.rules.pickupHeight);
-            seen.add(platform.pickup.kind);
-        }
-        game = stepGame(game, controls(game), dt);
-    }
-    assert.deepEqual(lessons, ['tut.run', 'tut.speed', 'tut.wings_open', 'tut.wall', 'tut.boost',
-        'tut.magnet', 'tut.claws', 'tut.use_wings', 'tut.fire', 'tut.dash', 'tut.ember']);
-    assert.deepEqual([...seen], ['boost', 'magnet', 'wings', 'fire', 'dash']);
-    assert.equal(game.mode, 'normal');
-    assert.equal(game.state, 'ready');
-    assert.equal(game.seed, 'next');
-    assert.deepEqual(game.events.slice(-2), [say('done'), { type: 'finish' }]);
+    assert.equal(game.tutorial.lesson.beat, 'success');
+    frame = advance(game, 10 * dt, input);
+    assert.equal(frame.game.tick, game.tick);
+    assert.equal(frame.game.player, game.player);
+    assert.deepEqual(frame.events, []);
+    frame = advance(frame.game, 10 * dt, proceed);
+    assert.equal(frame.game.tutorial.lesson.beat, 'explain');
+    assert.deepEqual(frame.events, [say('tut2.jump')]);
 });
 
-test('spending a claw relic early replaces it on a reachable platform without duplicating the other relic', () =>
+test('the Fire Orb in the second claw needs selection, and only a burn succeeds', () =>
 {
     let game;
-    let items;
-    let platform;
 
     game = stepGame(initial, { start: true }, dt);
+    game.tutorial = { ...game.tutorial, lesson: practiceAt('fire') };
+    game.inventory = { slots: ['wings', 'fire'], selected: 0 };
     game = stepGame(game, { use: true }, dt);
-    game.tutorial = { ...game.tutorial, lesson: lessonAt('claws') };
-    game.inventory = { slots: ['wings', null], selected: 0 };
-    game = stepGame(game, { use: true }, dt);
-    assert.equal(game.events[0].type, 'wings');
-    assert.equal(game.tutorial.lesson.step, 'claws');
+    assert.equal(game.tower.enemies.length, 1);
+    assert.equal(game.tower.enemies[0].floor, 4);
+    game = stepGame(game, { slot: 1, use: true }, dt);
+    assert.equal(game.events[0].type, 'enemy_burned');
+    assert.equal(game.tutorial.lesson.beat, 'success');
+    assert.deepEqual(game.inventory.slots, ['wings', null]);
+});
+
+test('timing out while still grounded clears the missed item and keeps jump available', () =>
+{
+    let game;
+    let platform;
+    let items;
+
+    game = stepGame(initial, { start: true }, dt);
+    game.tutorial = { ...game.tutorial, lesson: practiceAt('boost') };
     game = stepGame(game, {}, dt);
+    assert.equal(game.tower.platforms[3].pickup.kind, 'boost');
+    game = stepGame({ ...game, tick: 40 / dt - 1 }, {}, dt);
+    assert.equal(game.tutorial.lesson.beat, 'success');
+    game = stepGame(game, proceed, dt);
+    game = stepGame(game, proceed, dt);
     items = [];
     for (platform of game.tower.platforms)
     {
         if (platform.pickup)
-        {
-            assert.ok(platform.backbone && platform.y < game.player.y);
             items.push(platform.pickup.kind);
-        }
     }
-    assert.deepEqual(items, ['wings', 'fire']);
+    assert.deepEqual(items, ['magnet']);
+    assert.deepEqual(practiceHints(game.tutorial.lesson, game.grounded), ['hint.jump']);
+    game = stepGame(game, { use: true }, dt);
+    assert.equal(game.grounded, false);
+    assert.deepEqual(practiceHints(game.tutorial.lesson, game.grounded), ['hint.move']);
 });

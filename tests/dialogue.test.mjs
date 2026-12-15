@@ -91,3 +91,19 @@ test('two waiting lines in order, no duplicates of current or queued keys', () =
     assert.equal(dialogue.visible, 0);
     assert.equal(dialogue.waiting[0].key, 'c');
 });
+
+test('tutorial speech reveals 20 characters per second and held lines never advance on a timer', () =>
+{
+    let dialogue;
+    let result;
+
+    dialogue = queueLine(createDialogue(), { ...LINE, text: 'a'.repeat(50), tutorial: true, hold: true });
+    result = stepDialogue(dialogue, 1);
+    assert.equal(result.dialogue.visible, 20);
+    assert.equal(result.blips.length, 10);
+    result = stepDialogue(result.dialogue, 100);
+    assert.equal(result.dialogue.visible, 50);
+    assert.equal(result.blips.length, 15);
+    assert.equal(result.dialogue.current, dialogue.current);
+    assert.deepEqual(stepDialogue(result.dialogue, 100).blips, []);
+});

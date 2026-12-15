@@ -69,7 +69,7 @@ function placeFlyer(game, action)
     return ({ ...game, tower: { ...tower, enemies: [...tower.enemies, enemy] } });
 }
 
-// A big jump can skip an item, and a player can spend a relic before its lesson.
+// A big jump can skip an item, and a fire burst can miss the wyvern.
 function ensurePickup(game, kind)
 {
     let platforms;
@@ -84,7 +84,7 @@ function ensurePickup(game, kind)
         platform = platforms[i];
         if (platform.pickup?.kind !== kind)
             continue;
-        if (platform.index >= game.takeoff.floor && platform.y <= game.cameraY + game.viewHeight)
+        if (platform.index >= (game.takeoff?.floor ?? 0) && platform.y <= game.cameraY + game.viewHeight)
             return (game);
         platforms = platforms.slice();
         platforms[i] = { ...platform, pickup: undefined };
@@ -96,16 +96,26 @@ function ensurePickup(game, kind)
 
 function recoverItems(game, lesson)
 {
-    let step;
+    if (lesson.beat !== 'practice' || !lesson.pickup)
+        return (game);
+    if (lesson.pickup === 'fire' && game.fireUntil > game.tick)
+        return (game);
+    return (ensurePickup(game, lesson.pickup));
+}
 
-    step = lesson.step;
-    if (step === 'boost' || step === 'magnet' || step === 'dash')
-        return (ensurePickup(game, step));
-    if (step === 'claws' || step === 'use_wings')
-        game = ensurePickup(game, 'wings');
-    if (step === 'claws' || (step === 'fire' && lesson.fireFloor == null))
-        game = ensurePickup(game, 'fire');
-    return (game);
+// A timed-out lesson must not leave its target in the next exercise.
+function clearTargets(game)
+{
+    let platforms;
+    let i;
+
+    platforms = game.tower.platforms.slice();
+    for (i = 0; i < platforms.length; i++)
+    {
+        if (platforms[i].pickup)
+            platforms[i] = { ...platforms[i], pickup: undefined };
+    }
+    return ({ ...game, tower: { ...game.tower, platforms, enemies: [] } });
 }
 
 function respawn(game)
@@ -149,11 +159,10 @@ export function retryEmber(game)
     next = respawn({ ...game, events: [] });
     lesson = { ...game.tutorial.lesson, start: game.tick, floor: game.floor };
     next.tutorial = { ...game.tutorial, lesson };
-    next.events.push({ type: 'say', key: 'tut.ember', hints: [] });
     return (next);
 }
 
-export function updateTutorial(game, skip)
+export function updateTutorial(game, input)
 {
     let tutorial;
     let lesson;
@@ -165,7 +174,7 @@ export function updateTutorial(game, skip)
     tutorial = game.tutorial;
     if (game.state === 'dead' && !tutorial.awake)
         game = respawn(game);
-    ({ lesson, actions } = stepTutorial(tutorial.lesson, game, game.events, skip));
+    ({ lesson, actions } = stepTutorial(tutorial.lesson, game, game.events, input));
     events = game.events.slice();
     for (action of actions)
     {
@@ -182,6 +191,8 @@ export function updateTutorial(game, skip)
         else
             events.push(action);
     }
+    if (lesson.beat === 'success' && lesson.pickup && tutorial.lesson.beat === 'practice')
+        game = clearTargets(game);
     game = recoverItems(game, lesson);
     if (!tutorial.awake)
         game = { ...game, danger: 0, warning: 0 };

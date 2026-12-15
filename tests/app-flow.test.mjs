@@ -46,7 +46,7 @@ test('first visit opens the intro then the tutorial, finish leaves a ready norma
     assert.equal(flow.game.state, 'ready');
     flow = transition(flow, 'start');
     assert.equal(flow.game.state, 'running');
-    assert.equal(flow.game.events.at(-1).key, 'tut.run');
+    assert.equal(flow.game.events.at(-1).key, 'tut2.run');
     flow = skip(flow);
     assert.equal(flow.screen, 'play');
     assert.equal(flow.game.mode, 'normal');

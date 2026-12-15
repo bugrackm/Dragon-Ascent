@@ -9,6 +9,7 @@ import { clamp, wingThreshold } from './params.js';
 import { jumpHeight, jumpSpeed, stepPlayer } from './physics.js';
 import { hashString } from './rng.js';
 import { canRetry } from './status.js';
+import { tutorialPaused } from './tutorial.js';
 import { retryEmber, TUTORIAL_SEED, tutorialTower, updateTutorial } from './tutorial-run.js';
 import { enemyInteractions } from './world/enemies.js';
 import { platformState } from './world/platforms.js';
@@ -199,16 +200,22 @@ export function stepGame(game, input, dt)
 
   if (!game.tutorial)
     return (stepRun(game, input, dt));
-  if (input.skip)
-    next = updateTutorial({ ...game, events: [] }, true);
+  if (input.skip || tutorialPaused(game.tutorial.lesson))
+  {
+    if (!input.skip && !input.continue)
+      return ({ ...game, events: [] });
+    next = updateTutorial({ ...game, events: [] }, input);
+  }
   else if (game.state === 'dead' && input.start && canRetry(game, dt))
     return (retryEmber(game));
   else
   {
+    if (game.tutorial.lesson?.step === 'run' && input.use)
+      input = { ...input, use: false };
     next = stepRun(game, input, dt);
     if (next.state === 'ready' || (next.state === 'dead' && game.tutorial.awake))
       return (next);
-    next = updateTutorial(next, false);
+    next = updateTutorial(next, input);
   }
   if (next.tutorial.lesson.step !== 'finish')
     return (next);
