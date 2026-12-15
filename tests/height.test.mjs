@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGame, stepGame } from '../src/game.js';
+import { launch } from './launch.mjs';
 import { floorAtHeight, stageAt } from '../src/height.js';
 import { parseParams } from '../src/params.js';
 import { schedulePickup } from '../src/world/pickups.js';
@@ -60,12 +60,12 @@ test('the same takeoff speeds cross the big-jump sound threshold at both gaps', 
     for (const gap of [120, 150])
     {
         p = parseParams(`?kat=${gap}&taban=1600`);
-        game = stepGame(createGame('jump', p), { start: true }, p.rules.step);
+        game = launch('jump', p);
         [jump] = game.events;
         assert.ok(jump.floorsGained * gap >= 360 && jump.floorsGained * gap < 450);
         assert.equal(game.events[1].type, 'jump_big');
         p = parseParams(`?kat=${gap}&taban=1550`);
-        game = stepGame(createGame('jump', p), { start: true }, p.rules.step);
+        game = launch('jump', p);
         assert.equal(game.events.length, 1);
         assert.equal(game.events[0].type, 'jump');
     }

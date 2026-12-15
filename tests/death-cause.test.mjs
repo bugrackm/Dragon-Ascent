@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { launch } from './launch.mjs';
 import { classifyDeath, createDeathHistory } from '../src/death-cause.js';
-import { createGame, stepGame } from '../src/game.js';
+import { stepGame } from '../src/game.js';
 import { parseParams } from '../src/params.js';
 import { CRUMBLE_DELAY, VANISH_SOLID, VANISH_WARNING } from '../src/world/platforms.js';
 
@@ -62,7 +63,7 @@ test('both timing windows include the boundary and a fall must span four floors'
 
 function startRun()
 {
-    return (stepGame(createGame('death-cause', params), { start: true }, dt));
+    return (launch('death-cause', params));
 }
 
 function untilDeath(game)

@@ -60,6 +60,8 @@ function say(step, game)
         hints.push('hint.select');
     if (step.hint)
         hints.push(step.hint);
+    if (step.name === 'speed' && game.grounded)
+        hints.push('hint.jump');
     return ({ type: 'say', key: step.key ?? 'tut.' + step.name, hints });
 }
 

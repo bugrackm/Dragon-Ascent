@@ -200,7 +200,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     death_line_y = deathLineAt(game.cameraY, game.viewHeight) - game.cameraY;
     if (fire_preview)
       death_line_y -= 140;
-    if (!game.tutorial || game.tutorial.awake || fire_preview)
+    if (fire_preview || (!game.grounded && (!game.tutorial || game.tutorial.awake)))
     {
       draw_fire(game.viewHeight, death_line_y, fire_time);
       drawFireWarning(ctx, game.warning, p.rules.width, game.viewHeight, time);

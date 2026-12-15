@@ -79,6 +79,7 @@ test('the verdict controls export the final eight seconds of a run and isolate r
 
     game = createGame('death-cause', p, 1080);
     next = advance(game, 4 * dt, { start: true }, p, log.record);
+    next = advance(next.game, 4 * dt, { use: true }, p, log.record);
     while (next.game.state === 'running' && next.game.tick < 2400)
         next = advance(next.game, 4 * dt, {}, p, log.record);
     game = next.game;

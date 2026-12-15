@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { launch } from './launch.mjs';
 import { createGame, stepGame } from '../src/game.js';
 import { floorAtHeight } from '../src/height.js';
 import { parseParams } from '../src/params.js';
@@ -13,9 +14,13 @@ const idle = {};
 const start = { start: true };
 const right = { right: true };
 const initial = () => createGame('events', p);
-const running = () => stepGame(initial(), start, dt);
 const step = (game, input = idle) => stepGame(game, input, dt);
 const types = (game) => game.events.map(({ type }) => type);
+
+function running()
+{
+  return (launch('events', p));
+}
 
 function platform(index, type = 'solid') {
   return { index, type, x: 0, width: p.rules.width, y: -index * p.floorGap };
@@ -46,7 +51,7 @@ test('base and max-speed takeoffs emit the predicted jump height in floors', () 
 });
 
 test('wall bounces emit normalized speed and advance keeps every step in order', () => {
-  const game = place({ ...running(), tick: 359 }, [], { x: 515, y: -400, vx: p.maxSpeed });
+  const game = place({ ...running(), tick: 360 }, [], { x: 515, y: -400, vx: p.maxSpeed });
   const wallKick = { type: 'wall_kick', speed: p.wallBounce };
   assert.deepEqual(step(step(game, right), right).events, [wallKick]);
   const next = advance(game, 3 * dt, right);
@@ -54,7 +59,7 @@ test('wall bounces emit normalized speed and advance keeps every step in order',
   assert.deepEqual(next.events, [{ type: 'speed_up', stage: 1 }, wallKick]);
   assert.deepEqual(next.game.events, []);
   assert.deepEqual(advance(step(step(game, right), right), dt / 2, idle).events, []);
-  assert.deepEqual(advance(initial(), 2 * dt, start).events.map(({ type }) => type), ['jump']);
+  assert.deepEqual(advance(initial(), 2 * dt, start).events, []);
 });
 
 test('coin streaks use simulation time, count through eight and expire after 1.5 seconds', () => {
@@ -88,10 +93,11 @@ test('spring, crumble and on-screen vanish warning cues fire at their transition
   assert.deepEqual(types(game), ['crumble']);
   assert.deepEqual(step(game).events, []);
 
-  const phase = VANISH_SOLID - 1.5 * dt;
+  game = running();
+  const phase = VANISH_SOLID - (game.tick + 1.5) * dt;
   const visible = { ...platform(4, 'vanishing'), phase };
   const offscreen = { ...platform(8, 'vanishing'), phase };
-  game = step(place(running(), [visible, offscreen], { y: -400 }));
+  game = step(place(game, [visible, offscreen], { y: -400 }));
   assert.deepEqual(game.events, []);
   game = step(game);
   assert.deepEqual(types(game), ['vanish_warn']);
@@ -107,8 +113,9 @@ test('milestones are awarded once per landed floor and reset on retry', () => {
   assert.deepEqual(cues(game), [{ type: 'milestone', floor: 100 }]);
   assert.deepEqual(cues(land(game, platform(100))), []);
   const retry = step({ ...game, state: 'dead', deadTicks: p.rules.retryDelay / dt }, start);
-  assert.deepEqual(types(retry), ['jump']);
-  assert.deepEqual(cues(land(retry, platform(50))), [{ type: 'milestone', floor: 50 }]);
+  assert.deepEqual(retry.events, []);
+  assert.equal(retry.grounded, true);
+  assert.deepEqual(cues(land(step(retry, { use: true }), platform(50))), [{ type: 'milestone', floor: 50 }]);
 });
 
 test('each scroll speed increase emits its stage at the start of the hurry flash', () => {
@@ -140,10 +147,10 @@ test('danger ramps from halfway up the view to the death line, and death emits o
 
 test('seeded runs produce the same event stream across frame rates', () => {
   function run(frameSteps) {
-    let game = initial();
+    let game = step(initial(), start);
     const events = [];
     for (let i = 0; i < 720; i += frameSteps) {
-      const next = advance(game, frameSteps * dt, (time) => ({ start: i === 0, right: time < 2 }));
+      const next = advance(game, frameSteps * dt, (time) => ({ use: time === 0, right: time < 2 }));
       game = next.game;
       events.push(...next.events);
     }

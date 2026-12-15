@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { launch } from './launch.mjs';
 import { createGame, stepGame } from '../src/game.js';
 import { createInventory } from '../src/inventory.js';
 import { parseParams } from '../src/params.js';
@@ -16,7 +17,7 @@ const step = (game, input = {}) => stepGame(game, input, dt);
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} ≠ ${expected}`);
 
 function scene({ params = p, held = null, player, pickup, offset = 270, enemies = [], ...overrides } = {}) {
-  const game = step(createGame('obstacles', params), { start: true });
+  const game = launch('obstacles', params);
   const platform = { type: 'solid', x: 0, y, width: 540, index: 40, backbone: true };
   const item = { kind: pickup, offset, y: y - 30, size: 28 };
   const tower = ensureFloors(game.tower, 60);
