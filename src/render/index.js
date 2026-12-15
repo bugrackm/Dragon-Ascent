@@ -3,6 +3,7 @@ import { DEFAULT_DRAGON_STAGE, DRAGON_SKINS, DRAGON_STAGES } from '../dragon-ski
 import { drawFrame, loadAtlas } from './sprites.js';
 import { WORLD_FRAMES } from '../world-frames.js';
 import { drawHudText, hudFont } from './lettering.js';
+import { hashString } from '../rng.js';
 import { deathLineAt } from '../fire-warning.js';
 import { tutorialPaused } from '../tutorial.js';
 import { KICK_TIME } from '../game.js';
@@ -12,10 +13,11 @@ import { jumpHeight, relativeX, wrapX } from '../physics.js';
 import { zoneAtCamera } from '../theme.js';
 import { nextIntroduction } from '../world/generator.js';
 import { createDragonPainter } from './dragon.js';
-import { createRisingFire } from './fire.js';
+import { createFireAura } from './fire-aura.js';
+import { createRisingFire, createSparkGlow } from './fire.js';
 import { createInventoryHud } from './inventory.js';
 import { PICKUP_DRAW_SIZE, setEffectIcon } from './items.js';
-import { createMagnetGlow, drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
+import { createFireWarning, createMagnetGlow, drawEnemies, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
 import { createSky } from './sky.js';
 import { createBackdropCache } from './backdrop-cache.js';
@@ -38,7 +40,7 @@ function drawBonusPop(ctx, atlas, game, alpha, x, feet)
   ctx.restore();
 }
 
-function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, glow)
+function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, draw_effects)
 {
   const p = game.params;
   const { width, playerHeight } = p.rules;
@@ -58,7 +60,7 @@ function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_
 
   drawFlyingCoins(ctx, atlas, game, x, feet, cameraY, time);
   drawEnemies(ctx, atlas, game.tower.enemies, cameraY, viewHeight, time, p);
-  drawItemEffects(ctx, game, x, feet, cameraY, alpha, glow);
+  draw_effects(game, x, feet, cameraY, alpha);
   draw_dragon(ctx, game, x, feet, cameraY, time);
 
   if (game.kick) {
@@ -126,6 +128,11 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   let draw_boss;
   let opening_zone;
   let glow;
+  let spark_glow;
+  let draw_aura;
+  let draw_warning;
+  let seed;
+  let fire_seed;
 
   stage = p.dragonStage ?? DEFAULT_DRAGON_STAGE;
   skin = DRAGON_STAGES[stage];
@@ -143,10 +150,13 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   ]);
   const ctx = canvas.getContext('2d', { alpha: false });
   glow = createMagnetGlow();
+  spark_glow = createSparkGlow(ctx);
+  draw_aura = createFireAura(ctx, fire_atlas, spark_glow);
+  draw_warning = createFireWarning(ctx, p.rules.width);
   dragon = dragon_atlas;
   let draw_sky = createSky(ctx, p, cache, lang);
   let draw_dragon = createDragonPainter(p, skin, dragon_atlas);
-  const draw_fire = createRisingFire(ctx, fire_atlas, p.rules.width);
+  const draw_fire = createRisingFire(ctx, fire_atlas, p.rules.width, spark_glow);
   const floor = document.querySelector('#floor');
   const hurry = document.querySelector('#hurry');
   const coins = document.querySelector('#coins');
@@ -175,6 +185,12 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       entry.classList.toggle('changed', changed);
       tuning.append(entry);
     }
+  }
+
+  function drawEffects(game, x, feet, camera_y, alpha)
+  {
+    drawItemEffects(ctx, game, x, feet, camera_y, alpha, glow);
+    draw_aura(game, x, feet, camera_y, alpha, fire_seed);
   }
 
   async function changeStage(params)
@@ -220,16 +236,23 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     const speed = Math.abs(game.player.vx);
     const fast = speed >= threshold;
     time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;
-    drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, glow);
-    if (!paused)
+    if (seed !== game.seed)
+    {
+      seed = game.seed;
+      fire_seed = hashString(seed);
+    }
+    drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, drawEffects);
+    if (game.grounded && !fire_preview)
+      fire_time = 0;
+    else if (!paused)
       fire_time += clamp(frame_dt, 0, p.rules.maxFrameDt);
     death_line_y = deathLineAt(game.cameraY, game.viewHeight) - game.cameraY;
     if (fire_preview)
       death_line_y -= 140;
     if (fire_preview || (!game.grounded && (!game.tutorial || game.tutorial.awake)))
     {
-      draw_fire(game.viewHeight, death_line_y, fire_time);
-      drawFireWarning(ctx, game.warning, p.rules.width, game.viewHeight, time);
+      draw_fire(game.viewHeight, death_line_y, fire_time, game.danger, game.tick < game.scroll.hurryUntil, fire_seed);
+      draw_warning(game.warning, game.viewHeight, time);
     }
     const activeEffects = renderEffects(effectsHud, game);
     render_inventory(game.inventory, !paused && game.state === 'running', lang);

@@ -162,32 +162,6 @@ export function drawEnemies(ctx, atlas, enemies, camera_y, view_height, time, p)
   }
 }
 
-function drawFireAura(ctx, x, y, player_width, player_height, aura, phase)
-{
-  let i;
-  let angle;
-  let flicker;
-  let edge_x;
-  let edge_y;
-
-  ctx.globalAlpha = 0.85 + 0.15 * Math.sin(phase);
-  ctx.strokeStyle = '#ff8b43';
-  ctx.beginPath();
-  for (i = 0; i < 24; i++)
-  {
-    angle = i * Math.PI / 12;
-    flicker = 3.5 * Math.sin(phase + i * 1.9);
-    edge_x = x + Math.cos(angle) * (player_width / 2 + aura + flicker);
-    edge_y = y + Math.sin(angle) * (player_height / 2 + aura + flicker);
-    if (i === 0)
-      ctx.moveTo(edge_x, edge_y);
-    else
-      ctx.lineTo(edge_x, edge_y);
-  }
-  ctx.closePath();
-  ctx.stroke();
-}
-
 export function drawItemEffects(ctx, game, x, feet, camera_y, alpha, glow)
 {
   let p;
@@ -228,32 +202,47 @@ export function drawItemEffects(ctx, game, x, feet, camera_y, alpha, glow)
     }
     if (burst_progress < 1)
     {
-      ctx.globalAlpha = 1 - burst_progress;
-      ctx.strokeStyle = '#ff9a50';
+      // A soft heat wave reads as fire; a thin outline looked like a UI circle.
+      const ring = 26 + width * 0.7 * burst_progress;
+      const fade = 1 - burst_progress;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = fade * 0.35;
+      ctx.lineWidth = 22 * fade + 4;
+      ctx.strokeStyle = '#ff7a2a';
       ctx.beginPath();
-      ctx.arc(burst.x + offset, burst.y - camera_y, 26 + width * 0.7 * burst_progress, 0, 2 * Math.PI);
+      ctx.arc(burst.x + offset, burst.y - camera_y, ring, 0, 2 * Math.PI);
       ctx.stroke();
+      ctx.globalAlpha = fade * 0.8;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffd27a';
+      ctx.beginPath();
+      ctx.arc(burst.x + offset, burst.y - camera_y, ring, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.lineWidth = 1;
     }
-    if (game.fireUntil > tick)
-      drawFireAura(ctx, center, y, p.rules.playerWidth, p.rules.playerHeight, p.rules.fireAura, (tick + alpha) * 0.35);
   }
   ctx.globalAlpha = 1;
 }
 
-export function drawFireWarning(ctx, warning, width, height, time)
+export function createFireWarning(ctx, width)
 {
-  let depth;
   let gradient;
 
-  if (warning <= 0)
-    return;
-  depth = 52 + 76 * warning;
-  gradient = ctx.createLinearGradient(0, height - depth, 0, height);
+  gradient = ctx.createLinearGradient(0, -1, 0, 0);
   gradient.addColorStop(0, 'transparent');
   gradient.addColorStop(0.65, DANGER_FADE);
   gradient.addColorStop(1, DANGER);
-  ctx.fillStyle = gradient;
-  ctx.globalAlpha = warning * (0.66 + 0.22 * Math.sin(time * 10));
-  ctx.fillRect(0, height - depth, width, depth);
-  ctx.globalAlpha = 1;
+  return (function drawFireWarning(warning, height, time)
+  {
+    if (warning <= 0)
+      return;
+    ctx.save();
+    ctx.translate(0, height);
+    ctx.scale(1, 52 + 76 * warning);
+    ctx.fillStyle = gradient;
+    ctx.globalAlpha = warning * (0.66 + 0.22 * Math.sin(time * 10));
+    ctx.fillRect(0, -1, width, 1);
+    ctx.restore();
+  });
 }
