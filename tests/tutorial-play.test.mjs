@@ -122,7 +122,7 @@ function playFrame(ui, game)
     if (lesson.beat === 'practice')
     {
         assert.equal(button.hidden, true);
-        assert.equal(hint.hidden, false);
+        assert.equal(hint.hidden, lesson.praiseTick != null);
         practice(ui, game, lesson.step);
     }
     else
