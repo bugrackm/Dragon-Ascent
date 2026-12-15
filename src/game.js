@@ -66,6 +66,7 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight, mode = '
     state: 'ready',
     grounded: true,
     firstJumpTick: null,
+    firstJumpX: null,
     player,
     inventory: createInventory(p.rules.itemSlots, start_item),
     facing: 1,
@@ -281,7 +282,7 @@ function stepRun(game, input, dt)
     result.player.vy = -jumpSpeed(result.player.vx, p);
     takeoff = { floor: 0, speed: -result.player.vy, tick };
     emitJump(events, result.player.vx, takeoff.speed, p);
-    game = { ...game, grounded: false, firstJumpTick: tick };
+    game = { ...game, grounded: false, firstJumpTick: tick, firstJumpX: result.player.x };
   }
   milestone_bonus = 0;
   if (landing)

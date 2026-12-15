@@ -1,6 +1,7 @@
 import { dragonPose, dragonSpritePlacement } from '../dragon.js';
 import { clamp, wingThreshold } from '../params.js';
 import { PLAYFIELD_EDGE } from '../theme.js';
+import { createDustPainter } from './dust.js';
 
 const MIN_TRAIL_ALPHA = 0.10;
 const MAX_TRAIL_ALPHA = 0.22;
@@ -27,6 +28,7 @@ export function createDragonPainter(p, skin, atlas)
     let height;
     let world_width;
     let threshold;
+    let draw_dust;
 
     width = p.rules.playerWidth;
     height = p.rules.playerHeight;
@@ -86,9 +88,16 @@ export function createDragonPainter(p, skin, atlas)
         speed = Math.abs(game.player.vx);
         ctx.save();
         frame = skin.frames[pose.frame];
+        if (game.grounded)
+        {
+            // Bob around the feet so contact frames stay planted.
+            pose.scale_y += pose.bob / placements[pose.frame].y;
+        }
+        draw_dust ??= createDustPainter(ctx, p.zoneOffset);
+        draw_dust(game, pose, time, x, feet + camera_y, camera_y);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        if (speed >= threshold && !pose.frame.startsWith('flap_'))
+        if (!game.grounded && speed >= threshold && !pose.frame.startsWith('flap_'))
             drawTrail(ctx, game, frame, pose, camera_y, speed);
         ctx.globalAlpha = pose.alpha;
         drawWrappedSprite(ctx, frame, pose, x, feet, pose.facing);

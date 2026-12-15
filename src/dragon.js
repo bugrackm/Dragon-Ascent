@@ -12,10 +12,22 @@ const STRETCH_END = 0.16;
 const MAX_TILT = Math.PI / 30;
 const TUMBLE_TIME = 0.6;
 const BOSS_HOVER_SPEED = 100;
+const RUN_THRESHOLD = 0.08;
+const RUN_FRAMES = ['run_1', 'run_2', 'run_3', 'run_4'];
+
+function runRate(vx, p)
+{
+    let fraction;
+
+    fraction = Math.abs(vx) / p.maxSpeed;
+    if (fraction < RUN_THRESHOLD)
+        return (0);
+    return (6 + 12 * (Math.min(fraction, 1) - RUN_THRESHOLD) / (1 - RUN_THRESHOLD));
+}
 
 export function createDragonMotion()
 {
-    return ({ wing_open: 0, boost_tick: null });
+    return ({ wing_open: 0, boost_tick: null, run_phase: 0 });
 }
 
 export function stepDragonMotion(game, player, forced, dt, events)
@@ -23,6 +35,8 @@ export function stepDragonMotion(game, player, forced, dt, events)
     let open;
     let boost_tick;
     let index;
+    let rate;
+    let run_phase;
 
     open = game.dragon.wing_open;
     if (forced || Math.abs(player.vx) >= wingThreshold(game.params))
@@ -39,7 +53,14 @@ export function stepDragonMotion(game, player, forced, dt, events)
                 boost_tick = game.tick + 1;
         }
     }
-    return ({ wing_open: open, boost_tick });
+    run_phase = 0;
+    if (game.grounded)
+    {
+        rate = runRate(player.vx, game.params);
+        if (rate > 0)
+            run_phase = game.dragon.run_phase + dt * rate;
+    }
+    return ({ wing_open: open, boost_tick, run_phase });
 }
 
 // Rendering interpolates from the previous tick, so a new event can start before its tick time.
@@ -82,7 +103,7 @@ function flightActionFrame(game, p, time)
     return (null);
 }
 
-function runningFrame(game, p, time)
+function airborneFrame(game, p, time)
 {
     let action;
     let open;
@@ -105,6 +126,32 @@ function runningFrame(game, p, time)
     if (vy > p.rules.apexBand)
         return (open ? 'fall_open' : 'fall_folded');
     return (open ? 'apex_open' : 'apex_folded');
+}
+
+function groundPose(game, p, time)
+{
+    let rate;
+    let phase;
+    let pose;
+
+    pose = {
+        frame: 'stand', facing: game.facing ?? game.player.facing, tilt: 0,
+        scale_x: 1, scale_y: 1, alpha: 1, bob: 0, run_step: 0,
+    };
+    rate = runRate(game.player.vx, p);
+    if (!rate)
+        return (pose);
+    // Integrate speed on ticks so acceleration never retimes earlier strides.
+    if (game.dragon?.run_phase != null)
+        phase = game.dragon.run_phase + (time - game.tick * p.rules.step) * rate;
+    else
+        phase = time * rate;
+    phase = Math.max(0, phase);
+    pose.run_step = Math.floor(phase + 1e-9);
+    pose.frame = RUN_FRAMES[pose.run_step % RUN_FRAMES.length];
+    pose.facing = Math.sign(game.player.vx);
+    pose.bob = -1.5 * Math.cos(phase * 2 * Math.PI / RUN_FRAMES.length);
+    return (pose);
 }
 
 export function dragonSpritePlacement(frame, skin, player_width)
@@ -143,13 +190,9 @@ export function dragonPose(game, p, time)
     let pose;
     let progress;
 
-    pose = { frame: 'stand', facing: game.facing, tilt: 0, scale_x: 1, scale_y: 1, alpha: 1 };
     if (game.grounded)
-    {
-        if (game.dragon.wing_open >= 0.5)
-            pose.frame = 'stand_wings';
-        return (pose);
-    }
+        return (groundPose(game, p, time));
+    pose = { frame: 'stand', facing: game.facing, tilt: 0, scale_x: 1, scale_y: 1, alpha: 1 };
     if (game.state === 'dead')
     {
         progress = clamp(game.deadTicks * p.rules.step / TUMBLE_TIME, 0, 1);
@@ -159,7 +202,7 @@ export function dragonPose(game, p, time)
         return (pose);
     }
 
-    pose.frame = runningFrame(game, p, time);
+    pose.frame = airborneFrame(game, p, time);
     pose.tilt = MAX_TILT * clamp(game.player.vy / p.jumpBase, -1, 1);
     if (game.takeoff)
         applyTakeoff(pose, eventAge(time, game.takeoff.tick, p));
@@ -175,6 +218,8 @@ export function bossDragonPose(game, time)
     let lean;
     let beat;
 
+    if (game.grounded)
+        return (groundPose(game, game.params, time));
     player = game.player;
     if (game.tick < player.dashUntil)
         return ({ frame: 'glide', tilt: 0, bob: 0 });

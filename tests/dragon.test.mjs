@@ -251,7 +251,8 @@ async function checkAtlas(skin)
     height = png.readUInt32BE(20);
     assert.ok(skin.foot_span > 0, skin.atlas);
     names = ['stand', 'stand_wings', 'glide', 'rise_folded', 'apex_folded', 'fall_folded',
-        'rise_open', 'apex_open', 'fall_open', 'flap_1', 'flap_2', 'flap_3', 'flap_4', 'soar'];
+        'rise_open', 'apex_open', 'fall_open', 'flap_1', 'flap_2', 'flap_3', 'flap_4', 'soar',
+        'run_1', 'run_2', 'run_3', 'run_4'];
     assert.equal(Object.keys(skin.frames).length, names.length, skin.atlas);
     for (index = 0; index < names.length; index++)
     {
@@ -262,6 +263,8 @@ async function checkAtlas(skin)
         assert.ok(frame.x + frame.w <= width && frame.y + frame.h <= height, name);
         assert.ok(frame.anchor_x > 0 && frame.anchor_x < frame.w, name);
         assert.ok(Number.isFinite(frame.foot_y) && frame.foot_y > 0, name);
+        if (name.startsWith('run_'))
+            assert.equal(frame.h - frame.foot_y, skin.frames.stand.h - skin.frames.stand.foot_y, name);
     }
 }
 

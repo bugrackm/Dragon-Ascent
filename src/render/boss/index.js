@@ -6,6 +6,7 @@ import { bossDragonPose } from '../../dragon.js';
 import { translate } from '../../i18n.js';
 import { clamp } from '../../params.js';
 import { HUD } from '../../theme.js';
+import { createDustPainter } from '../dust.js';
 import { drawItemIcon } from '../items.js';
 import { createArenaSky } from '../sky.js';
 import { drawAnchored, drawFrame, loadAtlas } from '../sprites.js';
@@ -136,7 +137,7 @@ export function drawWarden(ctx, game, atlas, flash, motion)
     }
 }
 
-function drawPlayer(ctx, game, skin, atlas, time, motion)
+function drawPlayer(ctx, game, skin, atlas, time, motion, draw_dust)
 {
     let player;
     let pose;
@@ -144,6 +145,7 @@ function drawPlayer(ctx, game, skin, atlas, time, motion)
     let scale;
     let chest;
     let y;
+    let facing;
 
     player = game.player;
     pose = bossDragonPose(game, time);
@@ -151,6 +153,9 @@ function drawPlayer(ctx, game, skin, atlas, time, motion)
     scale = 40 * skin.draw_scale / skin.foot_span;
     chest = frame.foot_y - skin.frames.glide.h * 0.42;
     y = player.y;
+    facing = pose.facing ?? player.facing;
+    if (draw_dust)
+        draw_dust(game, pose, time, player.x, y + (frame.foot_y - chest) * scale, 0);
     if (motion)
         y += pose.bob;
     ctx.save();
@@ -158,7 +163,7 @@ function drawPlayer(ctx, game, skin, atlas, time, motion)
         ctx.globalAlpha = 0.38;
     ctx.translate(player.x, y);
     ctx.rotate(pose.tilt);
-    drawAnchored(ctx, atlas, frame, 0, 0, frame.anchor_x, chest, scale, player.facing < 0);
+    drawAnchored(ctx, atlas, frame, 0, 0, frame.anchor_x, chest, scale, facing < 0);
     ctx.restore();
 }
 
@@ -228,6 +233,7 @@ export function createBossPainter(ctx, cache, items)
     let id;
     let atlas;
     let i;
+    let draw_dust;
 
     [wardens, projectiles] = art;
     wardens ??= fallbackAtlas(WARDEN_FRAMES);
@@ -270,7 +276,9 @@ export function createBossPainter(ctx, cache, items)
         else
             drawWarden(ctx, game, wardens, flash, !motion.matches);
         drawProjectiles(ctx, warm, game);
-        drawPlayer(ctx, game, skin, dragon, time, !motion.matches);
+        if (game.grounded)
+            draw_dust ??= createDustPainter(ctx, game.zone);
+        drawPlayer(ctx, game, skin, dragon, time, !motion.matches, draw_dust);
         ctx.restore();
         drawStatus(ctx, game, items);
     });
