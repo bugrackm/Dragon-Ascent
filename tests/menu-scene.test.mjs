@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bossDragonPose, FLAP_FRAME_TIME } from '../src/dragon.js';
 import { dragonSkin, DRAGON_SKINS, DRAGON_STAGES } from '../src/dragon-skins.js';
-import { parseParams } from '../src/params.js';
+import { DEFAULTS, parseParams } from '../src/params.js';
 import { createMenuPainter, drawMenuDragon, fitMenuView } from '../src/render/menu.js';
 import { createMenuParticles, stepMenuParticles } from '../src/render/menu-particles.js';
 import { loadSave, writeSave } from '../src/save.js';
@@ -139,7 +139,10 @@ test('the menu samples the active atlas at boss hover frame boundaries for every
     let i;
     let time;
 
-    game = { tick: 0, player: { vx: 0, dashUntil: 0 } };
+    game = {
+        tick: 0, grounded: false, params: DEFAULTS,
+        player: { vx: 0, dashUntil: 0, flap_phase: 0, flap_rate: 1 },
+    };
     ctx = {
         save() {}, restore() {}, translate() {},
         drawImage(...args)
