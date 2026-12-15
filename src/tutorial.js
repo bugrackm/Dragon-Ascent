@@ -11,6 +11,9 @@ const lessons = [
     { name: 'ember' },
 ];
 
+// Seconds of play after a power-up works, so the player sees what it does before Zeryn pauses to praise it.
+export const PRAISE_DELAY = 1.5;
+
 export function tutorialPaused(lesson)
 {
     return (lesson?.beat === 'explain' || lesson?.beat === 'success');
@@ -18,7 +21,7 @@ export function tutorialPaused(lesson)
 
 export function practiceHints(lesson, grounded)
 {
-    if (lesson?.beat !== 'practice')
+    if (lesson?.beat !== 'practice' || lesson.praiseTick != null)
         return ([]);
     if (grounded && lesson.step !== 'run')
         return (['hint.jump']);
@@ -58,7 +61,7 @@ function practice(lesson, game)
         actions.push({ type: 'wakeEmber' });
     lesson = {
         ...lesson, beat: 'practice', start: game.tick, floor: game.floor,
-        pickup: kind, kicks: 0, collected: false,
+        pickup: kind, kicks: 0, collected: false, praiseTick: null,
     };
     return ({ lesson, actions });
 }
@@ -90,21 +93,37 @@ function reachedGoal(lesson, game, events)
     return (lesson.step === 'wall' && lesson.kicks >= 2);
 }
 
+function praise(lesson, done)
+{
+    let actions;
+
+    actions = [];
+    if (!done)
+        actions.push(say('tut.later'));
+    actions.push(say('tut2.' + lesson.step + '_ok'));
+    return ({ lesson: { ...lesson, beat: 'success' }, actions });
+}
+
 function checkPractice(lesson, game, events)
 {
     let actions;
-    let done;
 
     actions = [];
     lesson = { ...lesson };
-    done = reachedGoal(lesson, game, events);
-    if (done || (game.tick - lesson.start) * game.params.rules.step >= 40)
+    if (lesson.praiseTick == null && reachedGoal(lesson, game, events))
     {
-        if (!done)
-            actions.push(say('tut.later'));
-        actions.push(say('tut2.' + lesson.step + '_ok'));
-        return ({ lesson: { ...lesson, beat: 'success' }, actions });
+        if (!lessons[lesson.index].pickup)
+            return (praise(lesson, true));
+        lesson.praiseTick = game.tick + Math.round(PRAISE_DELAY / game.params.rules.step);
     }
+    if (lesson.praiseTick != null)
+    {
+        if (game.tick >= lesson.praiseTick)
+            return (praise(lesson, true));
+        return ({ lesson, actions });
+    }
+    if ((game.tick - lesson.start) * game.params.rules.step >= 40)
+        return (praise(lesson, false));
     if (lesson.step === 'fire' && game.inventory.slots.includes('fire') && !game.tower.enemies.length)
         actions.push({ type: 'spawnEnemy', kind: 'flyer', floorsAhead: 4 });
     return ({ lesson, actions });

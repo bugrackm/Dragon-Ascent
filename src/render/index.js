@@ -244,7 +244,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     ctx.setTransform(canvas.width / p.rules.width, 0, 0, canvas.height / game.viewHeight, 0, 0);
     if (game.mode === 'boss')
     {
-      draw_boss ??= createBossPainter(ctx, cache, item_atlas);
+      draw_boss ??= createBossPainter(ctx, cache, item_atlas, fire_atlas, spark_glow);
       draw_boss(game, lang, skin, dragon, frame_dt);
       return;
     }
