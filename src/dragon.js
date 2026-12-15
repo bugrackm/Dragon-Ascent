@@ -11,6 +11,7 @@ const SQUASH_TIME = 0.06;
 const STRETCH_END = 0.16;
 const MAX_TILT = Math.PI / 30;
 const TUMBLE_TIME = 0.6;
+const BOSS_HOVER_SPEED = 100;
 
 export function createDragonMotion()
 {
@@ -161,4 +162,27 @@ export function dragonPose(game, p, time)
     if (game.tick < game.immuneUntil && Math.floor(time * 16) % 2 === 0)
         pose.alpha = 0.55;
     return (pose);
+}
+
+export function bossDragonPose(game, time)
+{
+    let player;
+    let speed;
+    let lean;
+    let beat;
+
+    player = game.player;
+    if (game.tick < player.dashUntil)
+        return ({ frame: 'glide', tilt: 0, bob: 0 });
+    speed = Math.abs(player.vx);
+    if (speed > BOSS_HOVER_SPEED)
+    {
+        lean = clamp((speed - BOSS_HOVER_SPEED) / 300, 0, 1);
+        return ({ frame: 'soar', tilt: Math.sign(player.vx) * MAX_TILT * lean, bob: 0 });
+    }
+    beat = time / (FLAP_FRAME_TIME * FLAP_FRAMES.length);
+    return ({
+        frame: FLAP_FRAMES[flapFrameIndex(time) % FLAP_FRAMES.length],
+        tilt: 0, bob: -2.5 * Math.sin(beat * 2 * Math.PI),
+    });
 }

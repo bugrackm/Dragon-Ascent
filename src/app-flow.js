@@ -169,8 +169,8 @@ export function transition(flow, action, value, next_seed)
         return ({ ...flow, screen: 'main' });
     if (screen === 'selection' && action === 'fight')
     {
-        card = wardenCard(save.progress, value);
-        if (!features.boss || !save.progress.bossUnlocked || !card?.enabled || !card.unlocked)
+        card = wardenCard(save.progress, value, save.dragon.stage);
+        if (!features.boss || !card?.enabled || !card.unlocked)
             return (flow);
         seed = game.params.seed ?? next_seed?.() ?? game.seed;
         game = createFight(seed, game.params, game.viewHeight, card.id);

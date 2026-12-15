@@ -36,6 +36,7 @@ export async function showWardens(root, save, lang)
     let row;
     let button;
     let text;
+    let stage;
 
     atlas = await loadBossArt();
     cards = root.querySelector('#cards');
@@ -48,7 +49,7 @@ export async function showWardens(root, save, lang)
     }
     for (i = 0; i < WARDENS.length; i++)
     {
-        card = wardenCard(save.progress, WARDENS[i].id);
+        card = wardenCard(save.progress, WARDENS[i].id, save.dragon.stage);
         row = cards.children[i];
         row.querySelector('h3').textContent = translate(lang, 'boss.' + card.id);
         row.querySelector('.people').textContent = translate(lang, 'boss.people.' + card.id);
@@ -62,7 +63,13 @@ export async function showWardens(root, save, lang)
         button = row.querySelector('button');
         button.dataset.value = card.id;
         button.disabled = !card.enabled || !card.unlocked;
-        button.textContent = translate(lang, button.disabled ? 'boss.locked_prev' : 'boss.fight');
+        if (card.lockedReason === 'boss.locked_stage')
+        {
+            stage = translate(lang, 'stage.' + card.minStage);
+            button.textContent = translate(lang, card.lockedReason, { stage });
+        }
+        else
+            button.textContent = translate(lang, card.lockedReason ?? 'boss.fight');
     }
 }
 

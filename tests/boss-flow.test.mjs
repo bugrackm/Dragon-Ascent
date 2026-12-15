@@ -4,12 +4,13 @@ import { afterStep, createFlow, menuOptions, transition } from '../src/app-flow.
 import { wardenCard } from '../src/boss/wardens.js';
 import { bankRun, loadSave, resetProgress } from '../src/save.js';
 
-function menu(floor)
+function menu(floor, stage = 3)
 {
     let save;
     let run;
 
     save = loadSave();
+    save.dragon.stage = stage;
     save.progress.tutorialDone = true;
     run = transition(createFlow('', save, 'en', 'valley'), 'climb');
     run = afterStep(run, { ...run.game, state: 'dead', floor });
@@ -52,14 +53,14 @@ test('each win opens the next fight and replays pay one fifth', () =>
     assert.equal(transition(flow, 'back').screen, 'main');
     assert.equal(transition(flow, 'fight', 'unknown'), flow);
     assert.equal(transition(flow, 'fight', 'sailwing'), flow);
-    assert.equal(wardenCard(flow.save.progress, 'sailwing').unlocked, false);
+    assert.equal(wardenCard(flow.save.progress, 'sailwing', flow.save.dragon.stage).unlocked, false);
     flow = transition(finish(transition(flow, 'fight', 'meander'), 59), 'back');
     assert.equal(flow.screen, 'selection');
     assert.equal(transition(flow, 'fight', 'thunderanvil'), flow);
     total = 150;
     for ([id, reward] of [['sailwing', 250], ['thunderanvil', 400]])
     {
-        card = wardenCard(flow.save.progress, id);
+        card = wardenCard(flow.save.progress, id, flow.save.dragon.stage);
         assert.ok(card.enabled && card.unlocked);
         flow = transition(flow, 'fight', id);
         assert.equal(flow.game.id, id);
@@ -134,30 +135,52 @@ test('bekci skips the lock and tutorial only for live patterns, hide pauses and 
     assert.equal(createFlow('?bekci=unknown', save, 'tr', 'demo').game.mode, 'tutorial');
 });
 
-test('bekci wins require both unlocks to pay or record a clear', () =>
+test('each Warden requires the floor, saved stage and previous win in selection and preview rewards', () =>
 {
-    let fresh;
-    let unlocked;
+    let id;
+    let stage;
+    let previous;
+    let flow;
     let save;
     let fight;
     let win;
-    let id;
+    let floor;
+    let beaten;
+    let eligible;
+    let card;
+    let saved_stage;
+    let reward;
 
-    fresh = loadSave();
-    unlocked = menu(200).save;
-    for ([save, id] of [[fresh, 'thunderanvil'], [fresh, 'meander'], [unlocked, 'thunderanvil']])
+    previous = null;
+    for ([id, stage] of [['meander', 1], ['sailwing', 2], ['thunderanvil', 3]])
     {
-        fight = createFlow('?bekci=' + id, save, 'en', 'trial');
-        assert.equal(fight.game.id, id);
-        win = finish(fight, 70);
-        assert.equal(win.screen, 'boss-result');
-        assert.equal(win.save.wallet.scales, 0);
-        assert.equal(win.save.progress.wardens?.[id], undefined);
-        assert.equal(win.reward, 0);
-        assert.equal(win.save, save);
+        for ([floor, beaten] of [[199, true], [200, false], [200, true]])
+        {
+            for (saved_stage of [stage - 1, stage])
+            {
+                flow = menu(floor, saved_stage);
+                save = flow.save;
+                if (previous && beaten)
+                    save.progress.wardens = { [previous]: { beaten: true } };
+                eligible = floor === 200 && saved_stage === stage && (!previous || beaten);
+                card = wardenCard(save.progress, id, saved_stage);
+                assert.equal(card.unlocked, eligible);
+                flow = transition(flow, 'wardens');
+                assert.equal(transition(flow, 'fight', id).game.id === id, eligible);
+                fight = createFlow('?bekci=' + id + '&evre=3', save, 'en', 'trial');
+                assert.equal(fight.game.id, id);
+                win = finish(fight, 70);
+                assert.equal(win.screen, 'boss-result');
+                reward = 0;
+                if (eligible)
+                    reward = card.reward;
+                assert.equal(win.reward, reward);
+                assert.equal(win.save === save, !eligible);
+                assert.equal(win.save.progress.wardens?.[id]?.beaten === true, eligible);
+            }
+        }
+        previous = id;
     }
-    fight = createFlow('?bekci=meander', unlocked, 'en', 'trial');
-    assert.equal(finish(fight, 70).reward, 150);
 });
 
 test('Fight, Back then Fight and Again each draw a new seed', () =>

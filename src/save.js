@@ -272,8 +272,8 @@ export function bankVictory(save, id, time, reward)
     let scales;
     let earned;
 
-    card = wardenCard(save.progress, id);
-    if (!save.progress.bossUnlocked || !card?.enabled || !card.unlocked)
+    card = wardenCard(save.progress, id, save.dragon.stage);
+    if (!card?.enabled || !card.unlocked)
         return (save);
     reward ??= card.reward;
     records = save.progress.wardens;

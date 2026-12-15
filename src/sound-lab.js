@@ -1,4 +1,4 @@
-import { CATALOG } from './audio/catalog.js';
+import { CATALOG, FIRE_ORB_VARIANT } from './audio/catalog.js';
 import { createAudioEngine } from './audio/engine.js';
 import { parseVariants, variantFor, variationFor, VARIANT_KEY } from './audio/variants.js';
 import { ZONES } from './audio/music/arrangement.js';
@@ -18,6 +18,9 @@ let running = false;
 
 const labels = {
   jump_big: 'Big jump',
+  fire_start: 'Fire Orb ignition',
+  fire_breath: 'Fire Orb',
+  fire_end: 'Fire Orb puff',
   ui_tap: 'Menu tap',
   ui_start: 'Run start',
   vanish_warn: 'Vanish warning',
@@ -64,10 +67,18 @@ function audition(name, variant, button, row)
     engine.stopLoop(name);
     active.setAttribute('aria-pressed', 'false');
     if (active === button)
+    {
+      if (name === 'fire_breath' && variant === FIRE_ORB_VARIANT)
+        engine.play('fire_end', previewState('fire_end'));
       return;
+    }
   }
   if (engine.startLoop(name, previewState(name, state, variant)))
+  {
     button.setAttribute('aria-pressed', 'true');
+    if (name === 'fire_breath' && variant === FIRE_ORB_VARIANT)
+      engine.play('fire_start', previewState('fire_start'));
+  }
 }
 
 function savePick(name, variant)

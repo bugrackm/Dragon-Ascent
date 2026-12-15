@@ -223,6 +223,24 @@ const recipes = {
     return ([tone('triangle', hz, hz, 0.05, 0.108, { attack: 0.005, hold: 0.021 })]);
   },
 
+  fire_start()
+  {
+    return ([
+      noise({ ...bandpass(340, 500, 0.8), peak: { at: 0.092, hz: 2150 } }, 0.32, 0.31,
+        { attack: 0.068, hold: 0.04, linear: true, role: 'ignition' }),
+      noise(lowpass(750, 245, 0.9), 0.36, 0.26,
+        { start: 0.026, attack: 0.074, hold: 0.039, linear: true, role: 'ignition_roar' }),
+    ]);
+  },
+
+  fire_end()
+  {
+    return ([
+      noise(bandpass(1150, 390, 0.85), 0.115, 0.22,
+        { attack: 0.012, hold: 0.009, linear: true, role: 'extinguish' }),
+    ]);
+  },
+
   fire_breath() {
     return [
       noise(lowpass(260, 420, 0.65), 2, 0.105, {

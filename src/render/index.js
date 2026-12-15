@@ -14,12 +14,12 @@ import { createDragonPainter } from './dragon.js';
 import { createRisingFire } from './fire.js';
 import { createInventoryHud } from './inventory.js';
 import { PICKUP_DRAW_SIZE, setEffectIcon } from './items.js';
-import { drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
+import { createMagnetGlow, drawEnemies, drawFireWarning, drawFlyingCoins, drawItemEffects } from './objects.js';
 import { drawPlatform } from './platforms.js';
 import { createSky } from './sky.js';
 import { createBackdropCache } from './backdrop-cache.js';
 
-function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas)
+function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, glow)
 {
   const p = game.params;
   const { width, playerHeight } = p.rules;
@@ -37,9 +37,9 @@ function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_
     drawPlatform(ctx, atlas, region_atlas, item_atlas, platform, cameraY, time, p);
   }
 
-  drawFlyingCoins(ctx, atlas, game.flyingCoins, cameraY, time, p);
+  drawFlyingCoins(ctx, atlas, game, x, feet, cameraY, time);
   drawEnemies(ctx, atlas, game.tower.enemies, cameraY, viewHeight, time, p);
-  drawItemEffects(ctx, game, x, feet, cameraY, alpha);
+  drawItemEffects(ctx, game, x, feet, cameraY, alpha, glow);
   draw_dragon(ctx, game, x, feet, cameraY, time);
 
   if (game.kick) {
@@ -104,6 +104,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   let dragon;
   let draw_boss;
   let opening_zone;
+  let glow;
 
   stage = p.dragonStage ?? DEFAULT_DRAGON_STAGE;
   skin = DRAGON_STAGES[stage];
@@ -120,6 +121,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     cache.get(opening_zone, false).ready, document.fonts.load(hudFont(20)),
   ]);
   const ctx = canvas.getContext('2d', { alpha: false });
+  glow = createMagnetGlow();
   dragon = dragon_atlas;
   let draw_sky = createSky(ctx, p, cache, lang);
   let draw_dragon = createDragonPainter(p, skin, dragon_atlas);
@@ -192,7 +194,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     const speed = Math.abs(game.player.vx);
     const fast = speed >= threshold;
     time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;
-    drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas);
+    drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, glow);
     if (!paused)
       fire_time += clamp(frame_dt, 0, p.rules.maxFrameDt);
     death_line_y = deathLineAt(game.cameraY, game.viewHeight) - game.cameraY;

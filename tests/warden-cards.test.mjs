@@ -24,6 +24,8 @@ test('atlas failure leaves three labelled cards without portraits', async (t) =>
     let root;
     let save;
     let row;
+    let i;
+    let labels;
 
     globalThis.Image = class
     {
@@ -53,8 +55,17 @@ test('atlas failure leaves three labelled cards without portraits', async (t) =>
     };
     save = loadSave();
     save.progress.bossUnlocked = true;
+    labels = ['Requires Young', 'Requires Adolescent', 'Requires Legend'];
     await showWardens(root, save, 'en');
+    for (i = 0; i < labels.length; i++)
+        assert.equal(cards.children[i].querySelector('button').textContent, labels[i]);
+    labels = ['Genç evresi gerekir', 'Ergen evresi gerekir', 'Efsane evresi gerekir'];
     await showWardens(root, save, 'tr');
+    for (i = 0; i < labels.length; i++)
+    {
+        assert.equal(cards.children[i].querySelector('button').textContent, labels[i]);
+        assert.equal(cards.children[i].querySelector('button').disabled, true);
+    }
     assert.equal(cards.children.length, 3);
     for (row of cards.children)
     {
@@ -63,8 +74,12 @@ test('atlas failure leaves three labelled cards without portraits', async (t) =>
         assert.equal(row.querySelector('canvas').hidden, true);
     }
     assert.equal(cards.children[0].querySelector('h3').textContent, 'Menderes');
+    save.dragon.stage = 3;
+    await showWardens(root, save, 'tr');
     assert.equal(cards.children[0].querySelector('button').disabled, false);
+    assert.equal(cards.children[0].querySelector('button').textContent, 'Dövüş');
     assert.equal(cards.children[1].querySelector('button').disabled, true);
+    assert.equal(cards.children[1].querySelector('button').textContent, 'Önce bir öncekini yen');
     checkPainter(t);
 });
 
