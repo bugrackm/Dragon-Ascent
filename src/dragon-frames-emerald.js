@@ -17,4 +17,8 @@ export const DRAGON_FRAMES_EMERALD = Object.freeze({
     flap_3: Object.freeze({ x: 2026, y: 2, w: 178, h: 162, anchor_x: 113.4, foot_y: 149.0 }),
     flap_4: Object.freeze({ x: 2208, y: 2, w: 172, h: 147, anchor_x: 107.4, foot_y: 149.0 }),
     soar: Object.freeze({ x: 2384, y: 2, w: 172, h: 157, anchor_x: 107.4, foot_y: 158.0 }),
+    run_1: Object.freeze({ x: 2560, y: 2, w: 213, h: 100, anchor_x: 140.4, foot_y: 98.0 }),
+    run_2: Object.freeze({ x: 2777, y: 2, w: 182, h: 112, anchor_x: 118.4, foot_y: 110.0 }),
+    run_3: Object.freeze({ x: 2963, y: 2, w: 179, h: 106, anchor_x: 115.4, foot_y: 104.0 }),
+    run_4: Object.freeze({ x: 3146, y: 2, w: 182, h: 128, anchor_x: 118.4, foot_y: 126.0 }),
 });
