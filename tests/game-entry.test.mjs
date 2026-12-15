@@ -70,6 +70,7 @@ test('a normal run banks once and shares the latest save with speech and mute', 
     ui.mute.dispatchEvent(new Event('click'));
     ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Enter' }));
     assert.equal(ui.view.game.state, 'running');
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyW' }));
     ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowRight' }));
     for (now = 100; now <= 7000; now += 100)
         ui.view.frame(now);
@@ -127,6 +128,8 @@ test('menu controls save when changed, isolate steering, and resume or retry wit
     assert.equal(menus.dataset.screen, 'pause');
     ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape' }));
     assert.equal(menus.dataset.screen, 'play');
+    assert.equal(ui.view.game.grounded, true);
+    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowUp' }));
     for (now = 200; now <= 10000 && menus.dataset.screen === 'play'; now += 100)
         ui.view.frame(now);
     assert.equal(menus.dataset.screen, 'over');

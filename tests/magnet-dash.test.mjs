@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGame, stepGame } from '../src/game.js';
+import { launch } from './launch.mjs';
+import { stepGame } from '../src/game.js';
 import { createInventory } from '../src/inventory.js';
 import { parseParams } from '../src/params.js';
 import { advance } from '../src/sim.js';
@@ -12,7 +13,7 @@ function scene(params = p)
 {
     let game;
 
-    game = stepGame(createGame('magnet-dash', params), { start: true }, dt);
+    game = launch('magnet-dash', params);
     return ({
         ...game, player: { ...game.player, x: 270, y: -120, vy: 0 },
         tower: { ...game.tower, platforms: [], enemies: [] },
@@ -68,12 +69,14 @@ test('in-range coins launch, then arrive on schedule even after magnet expiry', 
     let game;
     let inside;
     let outside;
+    let start_tick;
     let ticks;
     let i;
 
     params = { ...p, gravity: 0 };
     game = { ...scene(), params };
-    game.effects = { magnetUntil: 2 };
+    start_tick = game.tick;
+    game.effects = { magnetUntil: start_tick + 2 };
     inside = { offset: 20, y: -140, size: p.rules.coinSize };
     outside = { offset: 20, y: -430, size: p.rules.coinSize };
     game = place(game, 350, -100, { coin: inside });
@@ -90,7 +93,7 @@ test('in-range coins launch, then arrive on schedule even after magnet expiry', 
         assert.equal(game.coins, 0);
         game = step(game);
     }
-    assert.equal(game.tick, ticks);
+    assert.equal(game.tick - start_tick, ticks);
     assert.ok(game.tick > game.effects.magnetUntil);
     assert.equal(game.coins, 1);
     assert.equal(game.coinStreak, 1);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGame, stepGame } from '../src/game.js';
+import { launch } from './launch.mjs';
+import { stepGame } from '../src/game.js';
 import { consumeItem, createInventory, selectSlot, storeItem } from '../src/inventory.js';
 import { parseParams } from '../src/params.js';
 import { advance } from '../src/sim.js';
@@ -43,7 +44,7 @@ test('selection precedes use and a multi-step frame preserves the automatic swit
     let next;
 
     p = parseParams('?esya=wings');
-    game = stepGame(createGame('select-use', p), { start: true }, p.rules.step);
+    game = launch('select-use', p);
     game = stepGame(game, { slot: 1, use: true }, p.rules.step);
     assert.deepEqual(game.inventory, { slots: ['wings', null], selected: 1 });
     assert.deepEqual(game.events, []);

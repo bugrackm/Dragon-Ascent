@@ -178,11 +178,11 @@ test('tutorial hints follow the last input silently and skip saves once before n
     game = stepGame(game, { start: true }, dt);
     ui.update(game, game.events, 4 / 34, false, 'touch');
     assert.equal(ui.parts['.hint'].textContent, translate('en', 'hint.move.touch'));
-    assert.equal(ui.parts['.spoken'].textContent, 'I ju');
+    assert.equal(ui.parts['.spoken'].textContent, 'Make');
     blips = ui.blips.length;
     ui.update(game, [{ type: 'pickup', kind: 'wings' }], 0, false, 'keys');
     assert.equal(ui.parts['.hint'].textContent, translate('en', 'hint.move.keys'));
-    assert.equal(ui.parts['.spoken'].textContent, 'I ju');
+    assert.equal(ui.parts['.spoken'].textContent, 'Make');
     assert.equal(ui.blips.length, blips);
     assert.equal(ui.writes.length, 0);
     ui.update(game, [], 9, false);
@@ -201,6 +201,33 @@ test('tutorial hints follow the last input silently and skip saves once before n
     ui.update(game, game.events, dt, false);
     assert.equal(ui.button.hidden, true);
     assert.equal(ui.writes.length, 1);
+});
+
+test('the tutorial drops its jump hint on takeoff even when the speed lesson was queued', () =>
+{
+    let ui;
+    let game;
+    let dt;
+    let speed;
+    let jump;
+
+    dt = READY.params.rules.step;
+    game = createGame('next', READY.params, READY.viewHeight, 'tutorial');
+    game = stepGame(game, { start: true }, dt);
+    speed = { type: 'say', key: 'tut.speed', hints: ['hint.jump'] };
+    jump = stepGame(game, { use: true }, dt);
+    ui = setup();
+    ui.update(game, [speed], 0, false, 'keys');
+    assert.equal(ui.parts['.hint'].textContent, translate('en', 'hint.jump.keys'));
+    ui.update(jump, jump.events, 0, false, 'keys');
+    assert.equal(ui.parts['.hint'].textContent, '');
+    assert.equal(ui.blips.length, 0);
+
+    ui = setup();
+    ui.update(game, [...game.events, speed], 0, false, 'touch');
+    ui.update(jump, jump.events, 2.2, false, 'touch');
+    assert.equal(ui.parts['.spoken'].textContent + ui.parts['.remaining'].textContent, translate('en', 'tut.speed'));
+    assert.equal(ui.parts['.hint'].textContent, '');
 });
 
 test('switching language updates visible speech, paused hints and new purchase lines', () =>

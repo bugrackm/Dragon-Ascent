@@ -65,7 +65,7 @@ test('the complete event stream issues the ordered teaching, spawn, wake and fin
     game = { ...game, player: { vx: -0.59 * DEFAULTS.maxSpeed } };
     check('run', []);
     game = { ...game, player: { vx: -0.6 * DEFAULTS.maxSpeed } };
-    check('speed', [], say('speed'));
+    check('speed', [], say('speed', 'hint.jump'));
     check('speed', [{ type: 'jump' }]);
     check('wall', [{ type: 'jump_big' }], say('wings_open'), say('wall'));
     check('boost', [{ type: 'wall_kick' }], pickup('boost'), say('boost'));
@@ -208,6 +208,7 @@ test('a fall returns to the last landing, while an awake Ember kills and allows 
     let i;
 
     game = stepGame(initial, { start: true }, dt);
+    game = stepGame(game, { use: true }, dt);
     for (i = 0; i < 1 / dt; i++)
         game = stepGame(game, {}, dt);
     landing = game.tutorial.landing;
@@ -274,6 +275,8 @@ function controls(game)
     let slot;
 
     step = game.tutorial.lesson.step;
+    if (game.grounded)
+        return ({ right: true, use: step === 'speed' });
     kind = step;
     if (step === 'use_wings')
         kind = 'wings';
@@ -300,6 +303,7 @@ test('steering, slot selection, use and swipe finish a real tutorial within a mi
     let i;
 
     game = stepGame(initial, { start: true }, dt);
+    assert.equal(game.grounded, true);
     lessons = [];
     seen = new Set();
     for (i = 0; i < 60 / dt && game.tutorial; i++)
@@ -338,6 +342,7 @@ test('spending a claw relic early replaces it on a reachable platform without du
     let platform;
 
     game = stepGame(initial, { start: true }, dt);
+    game = stepGame(game, { use: true }, dt);
     game.tutorial = { ...game.tutorial, lesson: lessonAt('claws') };
     game.inventory = { slots: ['wings', null], selected: 0 };
     game = stepGame(game, { use: true }, dt);

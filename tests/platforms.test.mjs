@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGame, stepGame } from '../src/game.js';
+import { launch } from './launch.mjs';
+import { stepGame } from '../src/game.js';
 import { DEFAULTS as p } from '../src/params.js';
 import { jumpSpeed, stepPlayer } from '../src/physics.js';
 import {
@@ -13,19 +14,19 @@ const falling = { x: 270, y: -121, vx: 0, vy: 180 };
 
 test('crumbling kicks off a normal jump before shaking, falling, and staying gone', () => {
   const crumble = { ...slab, type: 'crumbling', backbone: false };
-  let game = stepGame(createGame('crumble', p), { start: true }, dt);
+  let game = launch('crumble', p);
   game = { ...game, player: falling, tower: { ...game.tower, platforms: [crumble] } };
   game = stepGame(game, {}, dt);
   const [landed] = game.tower.platforms;
   assert.equal(game.player.vy, -p.jumpBase);
   assert.equal(game.player.y, slab.y);
   assert.equal(crumble.landedAt, undefined);
-  assert.equal(landed.landedAt, dt);
-  assert.equal(platformState(landed, dt + CRUMBLE_DELAY - 0.001), 'shaking');
-  assert.ok(isLandable(landed, dt + CRUMBLE_DELAY - 0.001));
-  assert.equal(platformState(landed, dt + CRUMBLE_DELAY), 'falling');
-  assert.equal(stepPlayer(falling, {}, [landed], p, dt, dt + CRUMBLE_DELAY).events.landing, null);
-  assert.equal(platformState(landed, dt + CRUMBLE_DELAY + CRUMBLE_FALL), 'gone');
+  assert.equal(landed.landedAt, game.tick * dt);
+  assert.equal(platformState(landed, landed.landedAt + CRUMBLE_DELAY - 0.001), 'shaking');
+  assert.ok(isLandable(landed, landed.landedAt + CRUMBLE_DELAY - 0.001));
+  assert.equal(platformState(landed, landed.landedAt + CRUMBLE_DELAY), 'falling');
+  assert.equal(stepPlayer(falling, {}, [landed], p, dt, landed.landedAt + CRUMBLE_DELAY).events.landing, null);
+  assert.equal(platformState(landed, landed.landedAt + CRUMBLE_DELAY + CRUMBLE_FALL), 'gone');
   assert.equal(platformState(landed, 40), 'gone');
 });
 

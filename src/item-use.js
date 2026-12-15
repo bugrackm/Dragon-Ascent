@@ -55,6 +55,8 @@ export function applyItemInput(game, input, tick, dt, events)
     inventory = selectSlot(game.inventory, input.slot);
     if (inventory !== game.inventory)
         game = { ...game, inventory };
+    if (game.grounded)
+        return (game);
     kind = inventory.slots[inventory.selected];
     if (!kind || !(input.use || (input.swipe && kind === 'dash')))
         return (game);

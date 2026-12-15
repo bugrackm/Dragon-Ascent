@@ -107,7 +107,20 @@ function momentumDecision(game, held, delay, p) {
   return best;
 }
 
-export function runBot(seed, p, mode) {
+function firstJump(game, mode)
+{
+  let p;
+
+  p = game.params;
+  if (mode !== 'momentum')
+    return ({ use: true });
+  return ({ right: true, use: game.player.vx >= 0.9 * p.maxSpeed || game.tick >= 120 });
+}
+
+export function runBot(seed, p, mode)
+{
+  let input;
+
   const dt = p.rules.step;
   const delay = Math.round(0.15 / dt);
   const pending = Array(delay).fill(idle);
@@ -122,8 +135,12 @@ export function runBot(seed, p, mode) {
   let landedHigher = 0;
   let maxSpeed = 0;
   let bumps = 0;
-  while (game.state === 'running') {
-    if (mode === 'base') {
+  while (game.state === 'running')
+  {
+    if (game.grounded)
+      input = firstJump(game, mode);
+    else if (mode === 'base')
+    {
       const slot = game.tick % delay;
       held = pending[slot];
       const intent = towardNext(game, p);
@@ -131,11 +148,19 @@ export function runBot(seed, p, mode) {
       const release = jumpSpeed(driven.vx, p) > p.jumpBase;
       pending[slot] = release ? idle : intent;
       projected = release ? stepPlayer(projected, idle, [], p, dt).player : driven;
-    } else if (mode === 'momentum' && game.tick % delay === 0) {
-      held = planned;
-      planned = momentumDecision(game, held, delay, p);
+      input = held;
     }
-    const input = mode === 'momentum' ? itemInput(game, p, held) : held;
+    else if (mode === 'momentum')
+    {
+      if ((game.tick - game.firstJumpTick) % delay === 0)
+      {
+        held = planned;
+        planned = momentumDecision(game, held, delay, p);
+      }
+      input = itemInput(game, p, held);
+    }
+    else
+      input = idle;
     const next = stepGame(game, input, dt);
     if (next.events.some(({ type }) => type === 'enemy_bump')) bumps++;
     maxSpeed = Math.max(maxSpeed, Math.abs(next.player.vx));

@@ -35,6 +35,7 @@ for (const type of ['visibilitychange', 'pagehide'])
         ui = await boot(t, '?seed=m-0&coin=1&kayma0=500&event=' + type, storage);
         ui.view.frame(0);
         menuClick(ui.root, 'climb');
+        ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyW' }));
         ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowRight' }));
         for (now = 16; now <= 5000 && !ui.view.game.coins && ui.view.game.state === 'running'; now += 16)
             ui.view.frame(now);
