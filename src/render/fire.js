@@ -1,52 +1,8 @@
 import { FIRE_FRAMES } from '../fire-frames.js';
+import { createEmber, fireFrameIndex, stepEmber } from '../fire-motion.js';
 import { drawFrame } from './sprites.js';
 
-const FRAME_TIME = 0.08;
-const FRAME_COUNT = 6;
-const FLAME_SCALE = 0.38;
-const SPACING = 20;
-const SURFACE_LIP = 20;
-const LIP_DEPTH = 7;
-const BODY_TOP = '#ab2926';
-const GLOW_HEIGHT = 120;
-const EMBER_COUNT = 12;
-
-export function fireLayout(width, back)
-{
-    let flames;
-    let i;
-    let x;
-    let offset;
-    let scale;
-    let frame;
-    let half_width;
-
-    flames = [];
-    offset = 0;
-    if (back)
-        offset = SPACING / 2;
-    frame = FIRE_FRAMES.front_0;
-    for (i = 0; i <= Math.ceil((width + offset) / SPACING); i++)
-    {
-        x = i * SPACING - offset;
-        scale = FLAME_SCALE * (0.85 + 0.3 * ((i * 17 + offset) % 23) / 22);
-        if (back)
-            scale *= 0.82;
-        half_width = frame.w * scale / 2;
-        if (x + half_width <= 0 || x - half_width >= width)
-            continue;
-        flames.push({
-            left: x - half_width, width: 2 * half_width, scale,
-            phase: FRAME_COUNT * ((i * 37 + offset * 4) % 101) / 101,
-        });
-    }
-    return (flames);
-}
-
-export function fireFrameIndex(time, phase)
-{
-    return (Math.floor(time / FRAME_TIME + phase) % FRAME_COUNT);
-}
+export { fireFrameIndex, fireLayout } from '../fire-motion.js';
 
 function fireFrames(layer)
 {
@@ -54,140 +10,166 @@ function fireFrames(layer)
     let i;
 
     frames = [];
-    for (i = 0; i < FRAME_COUNT; i++)
+    for (i = 0; i < 6; i++)
         frames.push(FIRE_FRAMES[layer + '_' + i]);
     return (frames);
 }
 
-function drawRow(ctx, atlas, flames, frames, base_y, height, time)
+export const FRONT_FRAMES = fireFrames('front');
+const BACK_FRAMES = fireFrames('back');
+
+function drawRow(ctx, atlas, flames, frames, base_y, height, clock, intensity)
 {
+    let i;
     let flame;
     let frame;
-    let top;
+    let left;
+    let h;
 
-    for (flame of flames)
+    for (i = 0; i < flames.length; i++)
     {
-        frame = frames[fireFrameIndex(time, flame.phase)];
-        top = base_y - frame.base_y * flame.scale;
-        if (top >= height || top + frame.h * flame.scale <= 0)
+        flame = flames[i];
+        h = flame.height * (1 + 0.24 * intensity);
+        if (base_y - h >= height || base_y <= 0)
             continue;
-        drawFrame(ctx, atlas, frame, flame.left, top, flame.width, frame.h * flame.scale);
+        frame = frames[fireFrameIndex(clock, flame.phase)];
+        left = flame.left;
+        if (frames === BACK_FRAMES)
+            left += Math.sin(clock * 1.7 + flame.phase) * 3.5;
+        drawFrame(ctx, atlas, frame, left, base_y - h, flame.width, h);
     }
 }
 
-function drawRipples(ctx, width, y, depth, time)
+function drawTongues(ctx, atlas, tongues, base_y, height)
 {
     let i;
-    let wave;
-    let centre;
+    let tongue;
+    let top;
 
-    ctx.strokeStyle = '#ff7246';
-    ctx.lineWidth = 1.2;
+    for (i = 0; i < tongues.length; i++)
+    {
+        tongue = tongues[i];
+        top = base_y - tongue.height;
+        if (tongue.alpha <= 0 || top >= height || base_y <= 0)
+            continue;
+        ctx.globalAlpha = tongue.alpha;
+        drawFrame(ctx, atlas, FRONT_FRAMES[tongue.frame], tongue.x - 19, top, 38, tongue.height);
+    }
+    ctx.globalAlpha = 1;
+}
+
+function drawShimmer(ctx, ember)
+{
+    let i;
+    let x;
+    let y;
+    let wave;
+    let phase;
+
+    ctx.strokeStyle = '#ffdf98';
+    ctx.lineWidth = 1.3;
     for (i = 0; i < 3; i++)
     {
-        wave = Math.sin(time * 1.1 + i * 2.4);
-        centre = y + depth * (i + 1) / 4 + wave * 1.4;
-        ctx.globalAlpha = 0.10 + 0.045 * wave;
+        phase = ember.clock * 2.3 + i * 4.2;
+        wave = 4 * Math.sin(phase);
+        x = ember.width * (i + 0.5) / 3 + 26 * Math.cos(phase * 0.6);
+        y = -83 - 16 * ember.intensity + wave;
+        ctx.globalAlpha = 0.1 + 0.06 * Math.cos(phase);
         ctx.beginPath();
-        ctx.moveTo(0, centre);
-        ctx.bezierCurveTo(width / 3, centre - 3 * wave, width * 2 / 3, centre + 3 * wave, width, centre);
+        ctx.moveTo(x - 42, y);
+        ctx.bezierCurveTo(x - 20, y - wave, x + 20, y + wave, x + 42, y);
         ctx.stroke();
     }
     ctx.globalAlpha = 1;
 }
 
-function drawEmbers(ctx, width, height, surface_y, time)
+export function createSparkGlow(ctx)
 {
-    let i;
-    let age;
-    let x;
-    let y;
-    let size;
+    let gradient;
 
-    for (i = 0; i < EMBER_COUNT; i++)
-    {
-        age = (time * (0.66 + i % 4 * 0.09) + i * 0.618) % 1;
-        x = width * (i + 0.5) / EMBER_COUNT + Math.sin(time * 1.7 + i * 2.3) * 11;
-        y = surface_y - 8 - age * (63 + i % 5 * 9);
-        size = 1.3 + i % 3 * 0.5;
-        if (y < -size * 2 || y > height + size * 2)
-            continue;
-        ctx.globalAlpha = Math.sin(Math.PI * age) * 0.8;
-        ctx.fillStyle = '#ff773b65';
-        ctx.fillRect(x - size, y - size, 2 * size, 2 * size);
-        ctx.fillStyle = '#ffe2a6';
-        ctx.fillRect(x - size / 2, y - size / 2, size, size);
-    }
-    ctx.globalAlpha = 1;
+    gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gradient.addColorStop(0, '#fffac9');
+    gradient.addColorStop(0.28, '#ffdf6d');
+    gradient.addColorStop(0.45, '#ff661ddd');
+    gradient.addColorStop(1, '#ff490000');
+    return (gradient);
 }
 
-export function createRisingFire(ctx, atlas, width)
+export function drawParticles(ctx, pool, gradient, x, y, stretch)
 {
-    let front;
-    let back;
-    let front_frames;
-    let back_frames;
-    let glow;
-    let lip;
-    let body;
+    let i;
+    let particle;
+    let size;
 
-    front = fireLayout(width, false);
-    back = fireLayout(width, true);
-    front_frames = fireFrames('front');
-    back_frames = fireFrames('back');
-    glow = ctx.createLinearGradient(0, -GLOW_HEIGHT, 0, 0);
-    glow.addColorStop(0, '#ff7a3000');
-    glow.addColorStop(0.54, '#ff7a301c');
-    glow.addColorStop(1, '#ff7a3066');
-    lip = ctx.createLinearGradient(0, 0, 0, LIP_DEPTH);
-    lip.addColorStop(0, '#ab292600');
-    lip.addColorStop(1, BODY_TOP);
-    body = ctx.createLinearGradient(0, 0, 0, 1);
-    body.addColorStop(0, BODY_TOP);
-    body.addColorStop(0.42, '#811c22');
-    body.addColorStop(1, '#420f1d');
-
-    return (function drawRisingFire(height, death_line_y, time)
+    ctx.fillStyle = gradient;
+    for (i = 0; i < pool.length; i++)
     {
-        let surface_y;
-        let body_y;
-        let depth;
-
-        // The collision line sits at the viewport edge. Leave a visible lip above it.
-        surface_y = death_line_y - SURFACE_LIP;
-        if (surface_y - GLOW_HEIGHT >= height)
-            return;
+        particle = pool[i];
+        if (particle.alpha <= 0)
+            continue;
+        size = particle.size;
         ctx.save();
-        if (surface_y > 0)
+        ctx.translate(x + particle.x, y + particle.y);
+        ctx.scale(size, size * stretch);
+        ctx.globalAlpha = particle.alpha;
+        ctx.fillRect(-1, -1, 2, 2);
+        ctx.restore();
+    }
+}
+
+export function createRisingFire(ctx, atlas, width, spark_glow = '#ffcf65')
+{
+    let ember;
+    let glow;
+    let body;
+    let lip;
+
+    ember = createEmber(width);
+    glow = ctx.createLinearGradient(0, -140, 0, 24);
+    glow.addColorStop(0, '#ff742400');
+    glow.addColorStop(0.42, '#eb421340');
+    glow.addColorStop(0.81, '#ff9214ef');
+    glow.addColorStop(1, '#ff600000');
+    body = ctx.createLinearGradient(0, -36, 0, 105);
+    body.addColorStop(0, '#ff802500');
+    body.addColorStop(0.15, '#ff8a20');
+    body.addColorStop(0.32, '#cd341a');
+    body.addColorStop(0.65, '#8a191c');
+    body.addColorStop(1, '#420f1d');
+    lip = ctx.createLinearGradient(0, -25, 0, 0);
+    lip.addColorStop(0, '#ff9e2100');
+    lip.addColorStop(0.6, '#ffac24');
+    lip.addColorStop(1, '#e7551800');
+
+    return (function drawRisingFire(height, line, time, danger = 0, hurry = false, seed = 0)
+    {
+        let breath;
+
+        if (line - 140 >= height)
+            return;
+        stepEmber(ember, time, danger, hurry, seed);
+        breath = Math.sin(time * 2.1);
+        ctx.save();
+        ctx.translate(0, line);
+        if (line - 36 < height)
         {
-            ctx.translate(0, surface_y);
-            ctx.fillStyle = glow;
-            ctx.fillRect(0, -GLOW_HEIGHT, width, GLOW_HEIGHT);
-            ctx.translate(0, -surface_y);
-        }
-        drawRow(ctx, atlas, back, back_frames, surface_y + 8, height, time);
-        drawRow(ctx, atlas, front, front_frames, surface_y + 10, height, time);
-        body_y = surface_y + LIP_DEPTH;
-        depth = height - body_y;
-        if (surface_y < height && body_y > 0)
-        {
-            ctx.translate(0, surface_y);
-            ctx.fillStyle = lip;
-            ctx.fillRect(0, 0, width, LIP_DEPTH);
-            ctx.translate(0, -surface_y);
-        }
-        if (depth > 0)
-        {
-            ctx.save();
-            ctx.translate(0, body_y);
-            ctx.scale(1, depth);
             ctx.fillStyle = body;
-            ctx.fillRect(0, 0, width, 1);
-            ctx.restore();
-            if (depth > 6)
-                drawRipples(ctx, width, body_y, depth, time);
+            ctx.fillRect(0, -36, width, height - line + 36);
         }
-        drawEmbers(ctx, width, height, surface_y, time);
+        ctx.globalAlpha = 0.62 + 0.1 * breath + 0.28 * ember.intensity;
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, -140, width, 164);
+        ctx.translate(0, -line);
+        ctx.globalAlpha = 1;
+        // Grow from fixed bases so the danger boundary never moves with the animation.
+        drawRow(ctx, atlas, ember.back, BACK_FRAMES, line - 12, height, ember.clock * 0.64, ember.intensity);
+        drawRow(ctx, atlas, ember.front, FRONT_FRAMES, line - 10, height, ember.clock, ember.intensity);
+        drawTongues(ctx, atlas, ember.tongues, line - 10, height);
+        ctx.translate(0, line);
+        ctx.fillStyle = lip;
+        ctx.fillRect(0, -25, width, 25);
+        drawParticles(ctx, ember.sparks, spark_glow, 0, 0, 1.5);
+        drawShimmer(ctx, ember);
         ctx.restore();
     });
 }
