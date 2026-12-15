@@ -73,13 +73,13 @@ test('the tutorial runs before the first jump and holds its pose during feedback
     assert.deepEqual(dragonPose(game, p, game.tick * dt), pose);
 });
 
-test('only a grounded boss pose runs, free flight keeps its soar', () =>
+test('only a grounded boss pose runs, free flight keeps flapping', () =>
 {
     let game;
 
     game = createFight('boss', p);
     game.player.vx = -p.maxSpeed;
-    assert.equal(bossDragonPose(game, 1 / 18).frame, 'soar');
+    assert.match(bossDragonPose(game, 1 / 18).frame, /^flap_[1-4]$/);
     game.grounded = true;
     assert.equal(bossDragonPose(game, 1 / 18).frame, 'run_2');
     assert.equal(bossDragonPose(game, 1 / 18).facing, -1);
