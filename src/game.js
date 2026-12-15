@@ -94,6 +94,7 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight, mode = '
     accumulator: 0,
     takeoff: null,
     pop: null,
+    bonusPop: null,
     kick: null,
     trail: [],
     scroll: { speed: 0, from: 0, target: 0, changedAt: 0, hurryUntil: 0 },
@@ -221,6 +222,8 @@ function stepRun(game, input, dt)
   let facing;
   let death_history;
   let death_cause;
+  let milestone_bonus;
+  let bonus_pop;
 
   const p = game.params;
   const rules = p.rules;
@@ -257,6 +260,9 @@ function stepRun(game, input, dt)
     dash = null;
   }
   let { floor, takeoff, pop, kick, trail, milestones } = game;
+  bonus_pop = game.bonusPop;
+  if (bonus_pop && (tick - bonus_pop.tick) * dt >= rules.popTime)
+    bonus_pop = null;
   if (pop && (tick - pop.tick) * dt >= rules.popTime) pop = null;
   if (kick && (tick - kick.tick) * dt >= KICK_TIME) kick = null;
   if (wallBounce) {
@@ -270,7 +276,9 @@ function stepRun(game, input, dt)
     emitJump(events, result.player.vx, takeoff.speed, p);
     game = { ...game, grounded: false, firstJumpTick: tick };
   }
-  if (landing) {
+  milestone_bonus = 0;
+  if (landing)
+  {
     if (game.tutorial)
       game = { ...game, tutorial: { ...game.tutorial, landing } };
     const index = landing.index;
@@ -281,14 +289,18 @@ function stepRun(game, input, dt)
     floor = Math.max(floor, index);
     if (landing.type === 'spring') events.push({ type: 'spring' });
     emitJump(events, result.player.vx, takeoff.speed, p);
-    if (index > 0 && index % rules.milestoneEvery === 0 && !milestones.includes(index)) {
+    if (index > 0 && index % rules.milestoneEvery === 0 && !milestones.includes(index))
+    {
       milestones = [...milestones, index];
+      milestone_bonus = rules.milestoneScales;
+      bonus_pop = { amount: milestone_bonus, tick };
       events.push({ type: 'milestone', floor: index });
     }
   }
 
   let { player, coins, coinStreak, lastCoinTick, tower, inventory, effects, flyingCoins: flying_coins } =
     updatePlatforms(game, result.player, landing, dt, events);
+  coins += milestone_bonus;
   if (game.fireUntil === tick) events.push({ type: 'fire_end' });
   let immuneUntil = game.immuneUntil;
   if (tower.enemies.length && (!game.dash || game.fireUntil > tick)) {
@@ -330,6 +342,7 @@ function stepRun(game, input, dt)
   return {
     ...game, state, player, inventory, dash, facing, effects, flyingCoins: flying_coins, immuneUntil,
     cameraY, floor, coins, coinStreak, lastCoinTick, milestones, takeoff, pop, kick, tick, trail, scroll, danger, events,
+    bonusPop: bonus_pop,
     deathCause: death_cause, deathHistory: death_history,
     dragon: stepDragonMotion(game, player, kick || dash, dt, events),
     warning: stepFireWarning(game, playerTop, deathLine, danger, dt),

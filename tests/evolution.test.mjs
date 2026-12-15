@@ -87,34 +87,40 @@ function funded(scales)
     return (Object.freeze(save));
 }
 
-test('evolution takes about twenty average runs and charges exactly once per stage', () =>
+test('evolution to Efsane takes about 42 average 100-floor runs and charges once per stage', () =>
 {
     let save;
     let next;
     let price;
-    let previous;
     let total;
     let runs;
     let stage;
+    let prices;
+    let run_floors;
+    let run_scales;
 
-    save = funded(1000);
-    previous = 0;
+    save = funded(740);
+    prices = [100, 220, 420];
     total = 0;
     for (stage = 0; stage < 3; stage++)
     {
         price = evolveCost(stage);
-        assert.ok(Number.isInteger(price) && price > previous);
+        assert.equal(price, prices[stage]);
         assert.ok(canEvolve(save));
         next = evolve(save);
         assert.equal(save.dragon.stage, stage);
         assert.equal(next.dragon.stage, stage + 1);
         assert.equal(next.wallet.scales, save.wallet.scales - price);
         total += price;
-        previous = price;
         save = next;
     }
-    runs = total / (100 * SCALES_PER_FLOOR);
-    assert.ok(runs >= 17 && runs <= 23);
+    run_floors = 100;
+    run_scales = run_floors * SCALES_PER_FLOOR
+        + Math.floor(run_floors / DEFAULTS.rules.milestoneEvery) * DEFAULTS.rules.milestoneScales;
+    runs = total / run_scales;
+    assert.equal(total, 740);
+    assert.equal(Number(run_scales.toFixed(1)), 17.6);
+    assert.ok(Math.abs(runs - 42) <= 42 * 0.15);
     assert.equal(evolveCost(3), null);
     assert.equal(canEvolve(save), false);
     assert.equal(evolve(save), save);
@@ -124,30 +130,29 @@ test('evolution takes about twenty average runs and charges exactly once per sta
     assert.equal(evolve(funded(evolveCost(0))).wallet.scales, 0);
 });
 
-test('upgrade prices rise, failed purchases preserve the save and only the selected level changes', () =>
+test('both upgrades use the five prices, and only a successful purchase changes the selected level', () =>
 {
     let id;
     let save;
     let next;
     let price;
-    let previous;
+    let prices;
     let level;
 
     assert.deepEqual(Object.keys(UPGRADES), ['magnetTime', 'magnetRadius']);
+    prices = [50, 80, 130, 210, 340];
     for (id of Object.keys(UPGRADES))
     {
         save = funded(1000);
-        previous = 0;
         for (level = 0; level < 5; level++)
         {
             price = upgradeCost(id, level);
-            assert.ok(Number.isInteger(price) && price > previous);
+            assert.equal(price, prices[level]);
             assert.ok(canBuyUpgrade(save, id));
             next = buyUpgrade(save, id);
             assert.equal(save.upgrades[id], level);
             assert.deepEqual(next.upgrades, { ...save.upgrades, [id]: level + 1 });
             assert.equal(next.wallet.scales, save.wallet.scales - price);
-            previous = price;
             save = next;
         }
         assert.equal(upgradeCost(id, 5), null);

@@ -153,7 +153,7 @@ test('result labels advertise the available purchase in both languages', async (
     save = loadSave();
     game = { state: 'dead', mode: 'normal', coins: 0, floor: 3, params: { rules: { step: 1 / 120 } } };
     button = ui.root.querySelector('#over [data-action="dragon"]');
-    save.wallet.scales = 14;
+    save.wallet.scales = 50;
     for (lang of ['en', 'tr'])
     {
         render({ screen: 'over', lang, save, game });

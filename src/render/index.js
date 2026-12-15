@@ -19,6 +19,24 @@ import { drawPlatform } from './platforms.js';
 import { createSky } from './sky.js';
 import { createBackdropCache } from './backdrop-cache.js';
 
+function drawBonusPop(ctx, atlas, game, alpha, x, feet)
+{
+  let progress;
+  let center_x;
+  let baseline;
+
+  progress = (game.tick - game.bonusPop.tick + alpha) * game.params.rules.step / game.params.rules.popTime;
+  center_x = clamp(x + 12, 40, game.params.rules.width - 40);
+  baseline = feet - game.params.rules.playerHeight - 40 - 25 * progress;
+  ctx.save();
+  ctx.globalAlpha = clamp(1 - progress, 0, 1);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  drawFrame(ctx, atlas, WORLD_FRAMES.coin_front, center_x - 30, baseline - 20, 22, 22);
+  drawHudText(ctx, '+' + game.bonusPop.amount, center_x - 3, baseline, 23, '#ffd66c');
+  ctx.restore();
+}
+
 function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, glow)
 {
   const p = game.params;
@@ -59,6 +77,8 @@ function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_
     drawHudText(ctx, `+${game.pop.gained}`, clamp(x, 24, width - 24), feet - playerHeight - 10 - 25 * t, 23);
     ctx.restore();
   }
+  if (game.bonusPop)
+    drawBonusPop(ctx, atlas, game, alpha, x, feet);
 }
 
 function createEffectsHud(atlas)

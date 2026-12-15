@@ -104,18 +104,48 @@ test('spring, crumble and on-screen vanish warning cues fire at their transition
   assert.deepEqual(step(game).events, []);
 });
 
-test('milestones are awarded once per landed floor and reset on retry', () => {
+test('a big jump onto a milestone keeps the floor pop and shows a separate two-scale bonus', () =>
+{
+  let game;
+
+  game = running();
+  game = land({ ...game, takeoff: { ...game.takeoff, floor: 46 } }, platform(50));
+  assert.deepEqual(game.pop, { gained: 4, tick: game.tick });
+  assert.deepEqual(game.bonusPop, { amount: 2, tick: game.tick });
+  assert.equal(game.coins, 2);
+  game = step({ ...game, tick: game.tick + Math.ceil(p.rules.popTime / dt) });
+  assert.equal(game.pop, null);
+  assert.equal(game.bonusPop, null);
+});
+
+test('milestones award two scales with a pop and cue once per landed floor and reset on retry', () =>
+{
+  let game;
+  let retry;
   const cues = (game) => game.events.filter(({ type }) => type === 'milestone');
-  let game = land({ ...running(), floor: 51 }, platform(50));
+
+  game = land({ ...running(), floor: 51 }, platform(50));
   assert.deepEqual(cues(game), [{ type: 'milestone', floor: 50 }]);
-  assert.deepEqual(cues(land(game, platform(50))), []);
+  assert.deepEqual(game.bonusPop, { amount: 2, tick: game.tick });
+  assert.equal(game.coins, 2);
+  game = land(game, platform(50));
+  assert.deepEqual(cues(game), []);
+  assert.equal(game.coins, 2);
   game = land(game, platform(100));
   assert.deepEqual(cues(game), [{ type: 'milestone', floor: 100 }]);
-  assert.deepEqual(cues(land(game, platform(100))), []);
-  const retry = step({ ...game, state: 'dead', deadTicks: p.rules.retryDelay / dt }, start);
+  assert.deepEqual(game.bonusPop, { amount: 2, tick: game.tick });
+  assert.equal(game.coins, 4);
+  game = land(game, platform(100));
+  assert.deepEqual(cues(game), []);
+  assert.equal(game.coins, 4);
+  retry = step({ ...game, state: 'dead', deadTicks: p.rules.retryDelay / dt }, start);
   assert.deepEqual(retry.events, []);
   assert.equal(retry.grounded, true);
-  assert.deepEqual(cues(land(step(retry, { use: true }), platform(50))), [{ type: 'milestone', floor: 50 }]);
+  assert.equal(retry.coins, 0);
+  assert.equal(retry.bonusPop, null);
+  game = land(step(retry, { use: true }), platform(50));
+  assert.deepEqual(cues(game), [{ type: 'milestone', floor: 50 }]);
+  assert.equal(game.coins, 2);
 });
 
 test('each scroll speed increase emits its stage at the start of the hurry flash', () => {

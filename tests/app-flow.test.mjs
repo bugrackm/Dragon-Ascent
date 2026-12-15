@@ -245,7 +245,7 @@ test('purchases refresh the next run and maxed rows have no price', () =>
     let bar;
     let i;
 
-    flow = transition(returning(2000), 'dragon');
+    flow = transition(returning(2360), 'dragon');
     assert.equal(shopView(flow.save).disabled, false);
     for (upgrade of shopView(flow.save).upgrades)
     {
@@ -255,6 +255,7 @@ test('purchases refresh the next run and maxed rows have no price', () =>
     }
     for (i = 0; i < 3; i++)
         flow = transition(flow, 'evolve');
+    assert.equal(flow.save.wallet.scales, 0);
     shop = shopView(flow.save);
     assert.equal(shop.price, null);
     assert.equal(shop.disabled, true);
