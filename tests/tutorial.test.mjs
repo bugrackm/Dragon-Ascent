@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createGame, stepGame } from '../src/game.js';
 import { DEFAULTS, parseParams } from '../src/params.js';
 import { advance } from '../src/sim.js';
-import { practiceHints, stepTutorial, tutorialPaused } from '../src/tutorial.js';
+import { PRAISE_DELAY, practiceHints, stepTutorial, tutorialPaused } from '../src/tutorial.js';
 import { ensureFloors } from '../src/world/tower.js';
 
 const dt = DEFAULTS.rules.step;
@@ -122,6 +122,8 @@ test('every lesson waits for each line, checks its own goal and spawns only in p
         assert.deepEqual(result, { lesson, actions: [] });
         result = goal(lesson, game);
         assert.equal(result.lesson.step, step);
+        if (['boost', 'magnet', 'wings', 'fire', 'dash'].includes(step))
+            result = stepTutorial(result.lesson, { ...game, tick: game.tick + Math.round(PRAISE_DELAY / dt) }, []);
         assert.equal(result.lesson.beat, 'success');
         assert.deepEqual(result.actions, [say('tut2.' + step + '_ok')]);
         checkPause(result.lesson, game);
@@ -297,7 +299,8 @@ test('the Fire Orb in the second claw needs selection, and only a burn succeeds'
     assert.equal(game.tower.enemies[0].floor, 4);
     game = stepGame(game, { slot: 1, use: true }, dt);
     assert.equal(game.events[0].type, 'enemy_burned');
-    assert.equal(game.tutorial.lesson.beat, 'success');
+    assert.equal(game.tutorial.lesson.beat, 'practice');
+    assert.equal(game.tutorial.lesson.praiseTick, game.tick + Math.round(PRAISE_DELAY / dt));
     assert.deepEqual(game.inventory.slots, ['wings', null]);
 });
 
