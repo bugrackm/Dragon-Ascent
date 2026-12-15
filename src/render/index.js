@@ -225,7 +225,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     if (game.mode === 'boss')
     {
       draw_boss ??= createBossPainter(ctx, cache, item_atlas);
-      draw_boss(game, lang, skin, dragon);
+      draw_boss(game, lang, skin, dragon, frame_dt);
       return;
     }
     if (tutorialPaused(game.tutorial?.lesson))
