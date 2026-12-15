@@ -57,11 +57,12 @@ test('each win opens the next fight and replays pay one fifth', () =>
     flow = transition(finish(transition(flow, 'fight', 'meander'), 59), 'back');
     assert.equal(flow.screen, 'selection');
     assert.equal(transition(flow, 'fight', 'thunderanvil'), flow);
-    total = 150;
-    for ([id, reward] of [['sailwing', 250], ['thunderanvil', 400]])
+    total = 100;
+    for ([id, reward] of [['sailwing', 150], ['thunderanvil', 220]])
     {
         card = wardenCard(flow.save.progress, id, flow.save.dragon.stage);
         assert.ok(card.enabled && card.unlocked);
+        assert.equal(card.reward, reward);
         flow = transition(flow, 'fight', id);
         assert.equal(flow.game.id, id);
         flow = finish(flow, 73);
@@ -86,8 +87,8 @@ test('victory banks exactly once, retains the fastest clear across reloads and p
     assert.equal(fight.game.mode, 'boss');
     win = finish(fight, 76.5);
     assert.equal(win.screen, 'boss-result');
-    assert.equal(win.reward, 150);
-    assert.equal(win.save.wallet.scales, 150);
+    assert.equal(win.reward, 100);
+    assert.equal(win.save.wallet.scales, 100);
     assert.equal(finish(win, 77).save, win.save);
     assert.equal(fight.save.wallet.scales, 0);
     saved = loadSave({ getItem: () => JSON.stringify(win.save) });
@@ -96,12 +97,12 @@ test('victory banks exactly once, retains the fastest clear across reloads and p
     again = transition({ ...win, save: saved }, 'again', 'retry');
     assert.equal(again.game.tick, 0);
     win = finish(again, 78);
-    assert.equal(win.reward, 30);
+    assert.equal(win.reward, 20);
     assert.equal(win.save.progress.wardens.meander.bestTime, 76.5);
     win = finish(transition(win, 'again'), 63);
     assert.equal(win.save.progress.wardens.meander.bestTime, 63);
-    assert.equal(win.save.wallet.scales, 210);
-    assert.deepEqual(win.save.stats, { bestFloor: 200, runs: 1, scalesEarned: 210 });
+    assert.equal(win.save.wallet.scales, 140);
+    assert.deepEqual(win.save.stats, { bestFloor: 200, runs: 1, scalesEarned: 140 });
     lost = finish(transition(win, 'again'), 14, 'defeat');
     assert.equal(lost.reward, 0);
     assert.equal(lost.save, win.save);

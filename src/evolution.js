@@ -1,13 +1,14 @@
 // Total coins / total floors at death, momentum bot on m-0 through m-59 with default params.
 export const SCALES_PER_FLOOR = 2396 / 17633;
-const average_run = SCALES_PER_FLOOR * 100;
+const stage_prices = Object.freeze([0, 100, 220, 420]);
+const upgrade_prices = Object.freeze([50, 80, 130, 210, 340]);
 
-function stageEntry(index, multiplier, runs)
+function stageEntry(index, multiplier)
 {
     return (Object.freeze({
         index,
         nameKey: 'stage.' + index,
-        price: Math.round(average_run * runs),
+        price: stage_prices[index],
         wingLaunch: multiplier,
         fireAura: multiplier,
         dashSpeed: multiplier,
@@ -15,10 +16,10 @@ function stageEntry(index, multiplier, runs)
 }
 
 export const STAGES = Object.freeze([
-    stageEntry(0, 0.70, 0),
-    stageEntry(1, 0.80, 3),
-    stageEntry(2, 0.90, 6),
-    stageEntry(3, 1.00, 11),
+    stageEntry(0, 0.70),
+    stageEntry(1, 0.80),
+    stageEntry(2, 0.90),
+    stageEntry(3, 1.00),
 ]);
 
 export const UPGRADES = Object.freeze({
@@ -75,7 +76,7 @@ export function upgradeCost(id, level)
         return (null);
     if (level < 0 || level + 1 >= UPGRADES[id].values.length)
         return (null);
-    return (Math.round(average_run * 1.6 ** level));
+    return (upgrade_prices[level]);
 }
 
 export function canBuyUpgrade(save, id)
