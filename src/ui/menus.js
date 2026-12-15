@@ -17,7 +17,6 @@ function showMain(root, save, lang)
     wardens.hidden = !options.wardens;
     wardens.disabled = options.locked;
     wardens.querySelector('small').hidden = !options.locked;
-    root.querySelector('#main .crest img').src = './assets/zeryn/portrait-' + save.dragon.stage + '.webp';
     root.querySelector('#best').textContent = translate(lang, 'menu.best', { n: save.stats.bestFloor });
 }
 
@@ -56,6 +55,8 @@ function showSettings(root, settings, lang)
 
     for (button of root.querySelectorAll('[data-action="language"]'))
         button.setAttribute('aria-pressed', String(lang === button.dataset.value));
+    for (button of root.querySelectorAll('[data-action="theme"]'))
+        button.setAttribute('aria-pressed', String(settings.theme === button.dataset.value));
     for (key of ['music', 'sfx'])
     {
         volume = Math.round(settings[key] * 100);

@@ -6,6 +6,15 @@ const FIRST_LENGTH = 100;
 const GROWTH = 50;
 const FADE = 12;
 
+export const MENU_THEMES = Object.freeze(['auto', 'light', 'dark']);
+
+export function resolveMenuTheme(choice, prefers_dark)
+{
+    if (choice === 'light' || choice === 'dark')
+        return (choice);
+    return (prefers_dark ? 'dark' : 'light');
+}
+
 export const PLAYFIELD_EDGE = Object.freeze({ light: '#EDF7E8' });
 export const DANGER = '#F2613E';
 // HUD speed bar above the wing threshold.

@@ -41,7 +41,8 @@ function present(dt, events)
 {
   if (!updateUi(flow, dt, events))
     return;
-  render(flow.game, alpha, dt, flow.screen !== 'play', flow.lang);
+  render(flow.game, alpha, dt, flow.screen !== 'play', flow.lang,
+    flow.screen === 'main' ? flow.save.settings.theme : null);
   death_log?.show(flow.screen !== 'over');
 }
 

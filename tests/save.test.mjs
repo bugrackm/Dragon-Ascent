@@ -5,8 +5,8 @@ import { bankRun, bankVictory, checkpointRun, clearSave, loadSave, markItemSeen,
 
 const KEY = 'dragon-ascent.save';
 const EMPTY = {
-    version: 1,
-    settings: { lang: null, music: 0.7, sfx: 1, muted: false },
+    version: 2,
+    settings: { lang: null, theme: 'auto', music: 0.7, sfx: 1, muted: false },
     wallet: { scales: 0 },
     dragon: { stage: 0 },
     upgrades: { magnetTime: 0, magnetRadius: 0 },
@@ -85,7 +85,7 @@ test('a newer save loads defaults and ignores writes for the session', () =>
     let save;
 
     storage = fakeStorage();
-    raw = '  {"version":2,"settings":{"lang":"tr"},"future":"keep me"} ';
+    raw = '  {"version":3,"settings":{"lang":"tr"},"future":"keep me"} ';
     storage.setItem(KEY, raw);
     save = loadSave(storage);
     assert.deepEqual(save, EMPTY);
@@ -178,7 +178,7 @@ test('v1 progress survives new defaults and economy fields clamp independently',
         stats: { runs: 2.9, bestFloor: '70', scalesEarned: 1e30 },
     });
     save = loadSave(storage);
-    assert.deepEqual(save.settings, { lang: null, music: 0, sfx: 1, muted: false });
+    assert.deepEqual(save.settings, { lang: null, theme: 'auto', music: 0, sfx: 1, muted: false });
     assert.equal(save.wallet.scales, 0);
     assert.equal(save.dragon.stage, 3);
     assert.deepEqual(save.upgrades, { magnetTime: 5, magnetRadius: 0 });

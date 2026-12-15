@@ -288,6 +288,8 @@ test('settings persist the resolved language and clamp both sliders, reset requi
     flow = transition(returning(60), 'settings');
     flow = transition(flow, 'language', 'tr');
     assert.equal(flow.lang, 'tr');
+    assert.equal(transition(flow, 'theme', 'unknown'), flow);
+    flow = transition(flow, 'theme', 'dark');
     flow = transition(flow, 'sound');
     flow = transition(flow, 'music', 132);
     flow = transition(flow, 'sfx', -10);
@@ -297,7 +299,7 @@ test('settings persist the resolved language and clamp both sliders, reset requi
     store.update(flow.save);
     restored = loadSave(storage);
     assert.equal(resolveLanguage(null, restored.settings.lang, ['en']), 'tr');
-    assert.deepEqual(restored.settings, { lang: 'tr', music: 0.27, sfx: 0, muted: true });
+    assert.deepEqual(restored.settings, { lang: 'tr', theme: 'dark', music: 0.27, sfx: 0, muted: true });
     assert.equal(transition(flow, 'confirm'), flow);
     confirm = transition(flow, 'reset');
     assert.equal(confirm.screen, 'confirm');

@@ -1,5 +1,6 @@
 import { createBossPainter, loadBossArt } from './boss/index.js';
-import { DEFAULT_DRAGON_STAGE, DRAGON_SKINS, DRAGON_STAGES } from '../dragon-skins.js';
+import { dragonSkin } from '../dragon-skins.js';
+import { createMenuPainter } from './menu.js';
 import { drawFrame, loadAtlas } from './sprites.js';
 import { WORLD_FRAMES } from '../world-frames.js';
 import { drawHudText, hudFont } from './lettering.js';
@@ -121,7 +122,9 @@ function renderEffects(hud, game) {
 
 export async function createRenderer(canvas, p, opening_y, fire_preview, lang, mode)
 {
-  let stage;
+  let requested_skin;
+  let draw_menu;
+  let in_menu;
   let skin;
   let icon;
   let dragon;
@@ -134,10 +137,8 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   let seed;
   let fire_seed;
 
-  stage = p.dragonStage ?? DEFAULT_DRAGON_STAGE;
-  skin = DRAGON_STAGES[stage];
-  if (stage === DEFAULT_DRAGON_STAGE)
-    skin = DRAGON_SKINS[p.skin] ?? skin;
+  skin = dragonSkin(p);
+  requested_skin = skin;
   const cache = createBackdropCache();
   opening_zone = 0;
   if (mode !== 'boss')
@@ -193,15 +194,13 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     draw_aura(game, x, feet, camera_y, alpha, fire_seed);
   }
 
-  async function changeStage(params)
+  async function changeStage(params, next)
   {
-    let next;
     let image;
 
-    stage = params.dragonStage;
-    next = DRAGON_STAGES[stage];
+    requested_skin = next;
     image = await loadAtlas(next.atlas);
-    if (stage === params.dragonStage)
+    if (requested_skin === next)
     {
       skin = next;
       dragon = image;
@@ -209,13 +208,34 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     }
   }
 
-  return (function render(game, alpha, frame_dt, paused, language = lang)
+  return (function render(game, alpha, frame_dt, paused, language = lang, menu_theme = null)
   {
     let time;
     let death_line_y;
+    let next;
+    let dpr;
 
-    if (stage !== game.params.dragonStage)
-      changeStage(game.params);
+    next = dragonSkin(game.params);
+    if (next !== requested_skin)
+      changeStage(game.params, next);
+    if (menu_theme)
+    {
+      draw_menu ??= createMenuPainter(ctx, game.seed);
+      if (!in_menu)
+      {
+        in_menu = true;
+        status.hidden = true;
+        render_inventory(game.inventory, false, language);
+      }
+      dpr = Math.min(window.devicePixelRatio || 1, p.rules.maxDpr);
+      draw_menu(menu_theme, skin, skin === next ? dragon : null, frame_dt, canvas.width / dpr, canvas.height / dpr);
+      return;
+    }
+    if (in_menu)
+    {
+      in_menu = false;
+      draw_menu(null);
+    }
     if (language !== lang)
     {
       lang = language;

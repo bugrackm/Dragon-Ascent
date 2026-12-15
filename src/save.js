@@ -1,6 +1,7 @@
 import { WARDENS, wardenCard } from './boss/wardens.js';
 import { STAGES, UPGRADES } from './evolution.js';
 import { LANGUAGES } from './i18n.js';
+import { MENU_THEMES } from './theme.js';
 
 const SAVE_KEY = 'dragon-ascent.save';
 const BACKUP_KEY = SAVE_KEY + '.bak';
@@ -10,8 +11,8 @@ const read_only_storage = new WeakSet();
 function defaults()
 {
     return ({
-        version: 1,
-        settings: { lang: null, music: 0.7, sfx: 1, muted: false },
+        version: 2,
+        settings: { lang: null, theme: 'auto', music: 0.7, sfx: 1, muted: false },
         wallet: { scales: 0 },
         dragon: { stage: 0 },
         upgrades: { magnetTime: 0, magnetRadius: 0 },
@@ -72,6 +73,8 @@ function restore(save, data)
     settings = data.settings;
     if (LANGUAGES.includes(settings?.lang))
         save.settings.lang = settings.lang;
+    if (MENU_THEMES.includes(settings?.theme))
+        save.settings.theme = settings.theme;
     for (key of ['music', 'sfx'])
     {
         if (Number.isFinite(settings?.[key]))
@@ -125,6 +128,9 @@ export function loadSave(storage)
         raw = storage?.getItem(SAVE_KEY);
         if (raw != null)
             data = JSON.parse(raw);
+        // Version 1 gains the default theme on the next normal write.
+        if (data?.version === 1)
+            data.version = save.version;
         if (typeof data?.version === 'number' && data.version > save.version)
             read_only_storage.add(storage);
         if (data?.version === save.version)
