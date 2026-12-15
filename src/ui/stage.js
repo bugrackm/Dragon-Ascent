@@ -113,6 +113,7 @@ export function createStage(store, dispatch, get_flow)
         let width;
         let height;
         let css_width;
+        let pixel_height;
         let dpr;
 
         width = window.visualViewport?.width ?? window.innerWidth;
@@ -123,8 +124,12 @@ export function createStage(store, dispatch, get_flow)
         dpr = Math.min(window.devicePixelRatio || 1, rules.maxDpr);
         stage.style.width = css_width + 'px';
         stage.style.height = height + 'px';
-        canvas.width = Math.max(1, Math.round(css_width * dpr));
-        canvas.height = Math.max(1, Math.round(height * dpr));
+        width = Math.max(1, Math.round(css_width * dpr));
+        pixel_height = Math.max(1, Math.round(height * dpr));
+        if (canvas.width !== width)
+            canvas.width = width;
+        if (canvas.height !== pixel_height)
+            canvas.height = pixel_height;
         return (Math.max(rules.minViewHeight, rules.width * height / css_width));
     }
 

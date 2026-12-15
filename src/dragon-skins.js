@@ -36,3 +36,13 @@ export const DRAGON_STAGES = Object.freeze([
     }),
     DRAGON_SKINS[DEFAULT_DRAGON_SKIN],
 ]);
+
+export function dragonSkin(params)
+{
+    let stage;
+
+    stage = params.dragonStage ?? DEFAULT_DRAGON_STAGE;
+    if (stage === DEFAULT_DRAGON_STAGE)
+        return (DRAGON_SKINS[params.skin] ?? DRAGON_STAGES[stage]);
+    return (DRAGON_STAGES[stage]);
+}

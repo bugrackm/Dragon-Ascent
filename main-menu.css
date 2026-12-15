@@ -1,0 +1,78 @@
+#menus[data-screen="main"] {
+    background: linear-gradient(transparent 60%, #080e1b4d);
+    container-type: inline-size;
+    padding-bottom: max(3dvh, env(safe-area-inset-bottom));
+}
+
+#menus[data-screen="main"] #menu-speech {
+    min-height: max(74px, 9dvh);
+}
+
+#main {
+    width: 100%;
+    flex: 1 0 auto;
+    grid-template-rows: 1fr auto;
+    gap: 16px;
+    padding: 0;
+    border-image: none;
+    filter: none;
+}
+
+#main header {
+    margin-top: 1dvh;
+    margin-left: 33%;
+    width: 57%;
+    align-self: start;
+}
+
+#game-title {
+    font-size: min(13.2cqw, 5.9dvh, 68px);
+    line-height: 0.98;
+    max-width: 4.5em;
+    filter: drop-shadow(0 2px #72411e) drop-shadow(0 1px 1px #352030) drop-shadow(0 3px 5px #230f2abf);
+}
+
+#main .divider {
+    font-size: min(4.2cqw, 2.2dvh, 20px);
+    margin-top: 0.55em;
+    gap: 6px;
+    color: #fff1b8;
+    text-shadow: 0 1px 2px #36152a, 0 1px 4px #35142b, 0 1px 7px #321629;
+}
+
+#main .divider::before, #main .divider::after {
+    background: linear-gradient(90deg, transparent, #fff1b8);
+    box-shadow: 0 1px 2px #35142b;
+}
+
+.menu-actions {
+    display: grid;
+    justify-self: center;
+    gap: clamp(6px, 1dvh, 10px);
+    width: min(94%, 336px);
+    padding: clamp(10px, 1.7dvh, 16px);
+    background: linear-gradient(#162137bf, #090f1dde);
+    border: 1px solid var(--rim);
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 3px #10192291, inset 0 0 0 4px #d6ac654d, 0 6px 14px #070c17a8;
+}
+
+#main footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 3px 8px;
+    color: var(--parchment);
+    padding-top: 4px;
+    font-size: clamp(12px, 4cqw, 15px);
+}
+
+@media (max-height: 700px) {
+    #menus[data-screen="main"] { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+    #main .primary { min-height: 48px; font-size: 22px; }
+    #main .menu-grid { gap: 6px; }
+    #main .menu-grid button { font-size: 14px; }
+    #main header { margin-top: 0; }
+    .menu-actions { width: 100%; }
+}

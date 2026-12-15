@@ -15,6 +15,8 @@ const BOSS_HOVER_SPEED = 100;
 const RUN_THRESHOLD = 0.08;
 const RUN_FRAMES = ['run_1', 'run_2', 'run_3', 'run_4'];
 
+export { FLAP_FRAMES, FLAP_FRAME_TIME, flapFrameIndex };
+
 function runRate(vx, p)
 {
     let fraction;
