@@ -1,5 +1,6 @@
 import { DASH_COOLDOWN } from '../../boss/fight.js';
 import { holdingThrow } from '../../boss/patterns.js';
+import { RIGS } from '../../boss/rig.js';
 import { PROJECTILE_FRAMES, WARDEN_FRAMES } from '../../boss-frames.js';
 import { bossDragonPose } from '../../dragon.js';
 import { translate } from '../../i18n.js';
@@ -9,6 +10,7 @@ import { createDustPainter } from '../dust.js';
 import { drawItemIcon } from '../items.js';
 import { createArenaSky } from '../sky.js';
 import { drawAnchored, drawFrame, loadAtlas } from '../sprites.js';
+import { createRigPainter, shakeArena } from './rig.js';
 import { drawProjectiles } from './hazards.js';
 
 let loading;
@@ -28,7 +30,16 @@ async function optionalAtlas(path)
 
 export async function loadBossArt()
 {
-    loading ??= Promise.all([optionalAtlas('assets/boss/wardens.png'), optionalAtlas('assets/boss/projectiles.png')]);
+    let atlases;
+    let id;
+
+    if (!loading)
+    {
+        atlases = [optionalAtlas('assets/boss/wardens.png'), optionalAtlas('assets/boss/projectiles.png')];
+        for (id of Object.keys(RIGS))
+            atlases.push(optionalAtlas('assets/boss/rig-' + id + '.png'));
+        loading = Promise.all(atlases);
+    }
     art = await loading;
     return (art[0]);
 }
@@ -218,19 +229,32 @@ export function createBossPainter(ctx, cache, items)
     let label;
     let hp;
     let motion;
+    let rigs;
+    let id;
+    let atlas;
+    let i;
     let draw_dust;
 
     [wardens, projectiles] = art;
     wardens ??= fallbackAtlas(WARDEN_FRAMES);
     projectiles ??= fallbackAtlas(PROJECTILE_FRAMES);
     sky = createArenaSky(ctx, cache);
-    flash = tinted(wardens, { all: '#fff' });
+    rigs = {};
+    i = 2;
+    for (id of Object.keys(RIGS))
+    {
+        atlas = art[i++];
+        if (atlas)
+            rigs[id] = createRigPainter(ctx, atlas, tinted(atlas, { all: '#fff' }), projectiles);
+        else
+            flash ??= tinted(wardens, { all: '#fff' });
+    }
     warm = tinted(projectiles, { rock: '#ff5b172e', fist: '#ed5c203f', fireball: '#ffed4994' });
     label = document.querySelector('#boss-health label');
     hp = document.querySelector('#boss-hp');
     motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    return (function paint(game, lang, skin, dragon)
+    return (function paint(game, lang, skin, dragon, dt = 0)
     {
         let name;
         let time;
@@ -243,12 +267,19 @@ export function createBossPainter(ctx, cache, items)
             hp.max = game.boss.maxHp;
         if (hp.value !== game.boss.hp)
             hp.value = game.boss.hp;
+        ctx.save();
+        if (rigs[game.id] && !motion.matches)
+            shakeArena(ctx, game);
         sky(game, time);
-        drawWarden(ctx, game, wardens, flash, !motion.matches);
+        if (rigs[game.id])
+            rigs[game.id](game, !motion.matches, dt);
+        else
+            drawWarden(ctx, game, wardens, flash, !motion.matches);
         drawProjectiles(ctx, warm, game);
         if (game.grounded)
             draw_dust ??= createDustPainter(ctx, game.zone);
         drawPlayer(ctx, game, skin, dragon, time, !motion.matches, draw_dust);
+        ctx.restore();
         drawStatus(ctx, game, items);
     });
 }
