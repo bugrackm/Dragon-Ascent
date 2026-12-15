@@ -124,17 +124,8 @@ function hazard(ctx, atlas, threat)
 
 export function drawProjectiles(ctx, atlas, game)
 {
-    let shot;
     let threat;
 
-    for (shot of game.shots)
-    {
-        ctx.fillStyle = '#ffcf4370';
-        ctx.beginPath();
-        ctx.arc(shot.x, shot.y, 14, 0, Math.PI * 2);
-        ctx.fill();
-        drawFrame(ctx, atlas, PROJECTILE_FRAMES.fireball, shot.x - 10, shot.y - 10, 20, 32);
-    }
     if (!game.attack)
         return;
     if (game.id !== 'meander')

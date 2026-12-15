@@ -211,11 +211,19 @@ export function dragonPose(game, p, time)
     return (pose);
 }
 
+export function bossFlapRate(vx, full_speed)
+{
+    let fraction;
+
+    fraction = (Math.abs(vx) - BOSS_HOVER_SPEED) / (full_speed - BOSS_HOVER_SPEED);
+    return (1 + 0.6 * clamp(fraction, 0, 1));
+}
+
 export function bossDragonPose(game, time)
 {
     let player;
-    let speed;
     let lean;
+    let phase;
     let beat;
 
     if (game.grounded)
@@ -223,15 +231,12 @@ export function bossDragonPose(game, time)
     player = game.player;
     if (game.tick < player.dashUntil)
         return ({ frame: 'glide', tilt: 0, bob: 0 });
-    speed = Math.abs(player.vx);
-    if (speed > BOSS_HOVER_SPEED)
-    {
-        lean = clamp((speed - BOSS_HOVER_SPEED) / 300, 0, 1);
-        return ({ frame: 'soar', tilt: Math.sign(player.vx) * MAX_TILT * lean, bob: 0 });
-    }
-    beat = time / (FLAP_FRAME_TIME * FLAP_FRAMES.length);
+    lean = clamp((Math.abs(player.vx) - BOSS_HOVER_SPEED) / 300, 0, 1);
+    phase = player.flap_phase + (time - game.tick * game.params.rules.step) * player.flap_rate;
+    beat = phase / (FLAP_FRAME_TIME * FLAP_FRAMES.length);
     return ({
-        frame: FLAP_FRAMES[flapFrameIndex(time) % FLAP_FRAMES.length],
-        tilt: 0, bob: -2.5 * Math.sin(beat * 2 * Math.PI),
+        frame: FLAP_FRAMES[flapFrameIndex(phase) % FLAP_FRAMES.length],
+        tilt: lean ? Math.sign(player.vx) * MAX_TILT * lean : 0,
+        bob: -(2.5 - 1.75 * lean) * Math.sin(beat * 2 * Math.PI),
     });
 }

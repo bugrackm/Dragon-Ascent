@@ -1,4 +1,5 @@
 import { WARDEN_FRAMES } from '../boss-frames.js';
+import { bossFlapRate } from '../dragon.js';
 import { clamp } from '../params.js';
 import { hashString } from '../rng.js';
 import { stepMeander, threatsAt } from './meander.js';
@@ -29,8 +30,9 @@ export function createFight(seed, params, height = params.rules.minViewHeight, i
         mode: 'boss', id, zone: warden.zone, params, seed, rng: hashString(seed + ':' + id),
         state: 'running', tick: 0, viewHeight: height, accumulator: 0, danger: 1,
         boss: { x, y: height * 0.22, drift: 0, phase: 1, hp: warden.hp, maxHp: warden.hp,
-            scale, rx: box.w * scale / 2, ry: box.h * scale / 2, hitTick: -100, phaseTick: -100 },
+            scale, rx: box.w * scale / 2, ry: box.h * scale / 2, hitTick: -100, phaseTick: -100, impacts: [] },
         player: { x, y: height * 0.74, facing: 1, rising: false, hearts: 3,
+            flap_phase: 0, flap_rate: 1,
             immuneUntil: 0, dashUntil: 0, dashReady: 0, dx: 0, dy: 0, vx: 0 },
         shots: [], fired: 0, hits: 0, attack: null, nextAttack: 150, nextKind: warden.first,
         threats: [], events: [],
@@ -45,7 +47,7 @@ export function resizeFight(game, height)
     let shot;
 
     ratio = height / game.viewHeight;
-    player = { ...game.player, y: game.player.y * ratio, dx: 0, dy: 0, vx: 0 };
+    player = { ...game.player, y: game.player.y * ratio, dx: 0, dy: 0, vx: 0, flap_rate: 1 };
     player.y = Math.min(player.y, height - 100);
     // The next collision check is at tick + 1 and immuneUntil is exclusive.
     player.immuneUntil = Math.max(player.immuneUntil, game.tick + 1 + 60);
@@ -117,10 +119,12 @@ function move(game, input)
     player.x = clamp(player.x + dx, MARGIN, game.params.rules.width - MARGIN);
     player.y = clamp(player.y + dy, game.viewHeight * 0.4, game.viewHeight - 100);
     player.vx = (player.x - old_x) / game.params.rules.step;
+    player.flap_rate = bossFlapRate(player.vx, SPEED);
+    player.flap_phase += player.flap_rate * game.params.rules.step;
     player.rising = player.y < old_y;
 }
 
-function damageBoss(game)
+function damageBoss(game, x, y)
 {
     let boss;
     let damage;
@@ -130,6 +134,9 @@ function damageBoss(game)
     game.hits++;
     boss.hp = Math.max(0, Math.round((boss.hp - damage) * 100) / 100);
     boss.hitTick = game.tick;
+    // Keep contact points across paints without changing the boss_hit event payload.
+    boss.impacts = boss.impacts.slice(-3);
+    boss.impacts.push({ x, y: y / game.viewHeight, tick: game.tick });
     game.events.push({ type: 'boss_hit', damage });
     if (boss.phase === 1 && boss.hp <= boss.maxHp / 2)
     {
@@ -159,16 +166,16 @@ function fire(game, shots)
     // Schedule against total elapsed time so 26.4 ticks per shot never rounds cumulatively.
     if (game.tick * game.params.rules.step >= game.fired * 0.22)
     {
-        game.shots.push({ x: game.player.x, y: game.player.y - 12 });
+        game.shots.push({ x: game.player.x, y: game.player.y - 12, born: game.tick });
         game.fired++;
     }
     for (shot of shots)
     {
         y = shot.y - travel;
         if (Math.abs(shot.x - boss.x) <= boss.rx + 7 && Math.abs(y - boss.y) <= boss.ry + 7)
-            damageBoss(game);
+            damageBoss(game, shot.x, y);
         else if (y > -20)
-            game.shots.push({ x: shot.x, y });
+            game.shots.push({ x: shot.x, y, born: shot.born });
         if (game.state === 'victory')
             break;
     }

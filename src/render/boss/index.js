@@ -12,6 +12,7 @@ import { createArenaSky } from '../sky.js';
 import { drawAnchored, drawFrame, loadAtlas } from '../sprites.js';
 import { createRigPainter, shakeArena } from './rig.js';
 import { drawProjectiles } from './hazards.js';
+import { createShotPainter } from './shots.js';
 
 let loading;
 let art;
@@ -137,7 +138,7 @@ export function drawWarden(ctx, game, atlas, flash, motion)
     }
 }
 
-function drawPlayer(ctx, game, skin, atlas, time, motion, draw_dust)
+function drawPlayer(ctx, game, skin, atlas, time, motion, draw_dust, draw_muzzle)
 {
     let player;
     let pose;
@@ -164,6 +165,7 @@ function drawPlayer(ctx, game, skin, atlas, time, motion, draw_dust)
     ctx.translate(player.x, y);
     ctx.rotate(pose.tilt);
     drawAnchored(ctx, atlas, frame, 0, 0, frame.anchor_x, chest, scale, facing < 0);
+    draw_muzzle(game, frame, scale, facing);
     ctx.restore();
 }
 
@@ -219,7 +221,7 @@ function drawStatus(ctx, game, items)
     ctx.globalAlpha = 1;
 }
 
-export function createBossPainter(ctx, cache, items)
+export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
 {
     let wardens;
     let projectiles;
@@ -234,6 +236,7 @@ export function createBossPainter(ctx, cache, items)
     let atlas;
     let i;
     let draw_dust;
+    let shots;
 
     [wardens, projectiles] = art;
     wardens ??= fallbackAtlas(WARDEN_FRAMES);
@@ -249,7 +252,7 @@ export function createBossPainter(ctx, cache, items)
         else
             flash ??= tinted(wardens, { all: '#fff' });
     }
-    warm = tinted(projectiles, { rock: '#ff5b172e', fist: '#ed5c203f', fireball: '#ffed4994' });
+    warm = tinted(projectiles, { rock: '#ff5b172e', fist: '#ed5c203f' });
     label = document.querySelector('#boss-health label');
     hp = document.querySelector('#boss-hp');
     motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -275,10 +278,12 @@ export function createBossPainter(ctx, cache, items)
             rigs[game.id](game, !motion.matches, dt);
         else
             drawWarden(ctx, game, wardens, flash, !motion.matches);
+        shots ??= createShotPainter(ctx, fire_atlas, spark_glow);
+        shots.drawShots(game, !motion.matches, dt);
         drawProjectiles(ctx, warm, game);
         if (game.grounded)
             draw_dust ??= createDustPainter(ctx, game.zone);
-        drawPlayer(ctx, game, skin, dragon, time, !motion.matches, draw_dust);
+        drawPlayer(ctx, game, skin, dragon, time, !motion.matches, draw_dust, shots.drawMuzzle);
         ctx.restore();
         drawStatus(ctx, game, items);
     });
