@@ -1,6 +1,7 @@
 import { DASH_COOLDOWN } from '../../boss/fight.js';
 import { holdingThrow } from '../../boss/patterns.js';
 import { PROJECTILE_FRAMES, WARDEN_FRAMES } from '../../boss-frames.js';
+import { bossDragonPose } from '../../dragon.js';
 import { translate } from '../../i18n.js';
 import { clamp } from '../../params.js';
 import { HUD } from '../../theme.js';
@@ -124,25 +125,30 @@ export function drawWarden(ctx, game, atlas, flash, motion)
     }
 }
 
-function drawPlayer(ctx, game, skin, atlas)
+function drawPlayer(ctx, game, skin, atlas, time, motion)
 {
     let player;
+    let pose;
     let frame;
     let scale;
     let chest;
+    let y;
 
     player = game.player;
-    frame = skin.frames.glide;
-    if (player.rising)
-        frame = skin.frames['flap_' + (1 + Math.floor(game.tick / 11) % 4)];
-    else if (game.tick < player.dashUntil)
-        frame = skin.frames.soar;
+    pose = bossDragonPose(game, time);
+    frame = skin.frames[pose.frame];
     scale = 40 * skin.draw_scale / skin.foot_span;
     chest = frame.foot_y - skin.frames.glide.h * 0.42;
+    y = player.y;
+    if (motion)
+        y += pose.bob;
+    ctx.save();
     if (game.tick < player.immuneUntil && Math.floor(game.tick / 7) % 2 === 0)
         ctx.globalAlpha = 0.38;
-    drawAnchored(ctx, atlas, frame, player.x, player.y, frame.anchor_x, chest, scale, player.facing < 0);
-    ctx.globalAlpha = 1;
+    ctx.translate(player.x, y);
+    ctx.rotate(pose.tilt);
+    drawAnchored(ctx, atlas, frame, 0, 0, frame.anchor_x, chest, scale, player.facing < 0);
+    ctx.restore();
 }
 
 function heart(ctx, x, y, full)
@@ -221,7 +227,9 @@ export function createBossPainter(ctx, cache, items)
     return (function paint(game, lang, skin, dragon)
     {
         let name;
+        let time;
 
+        time = game.tick * game.params.rules.step;
         name = translate(lang, 'boss.' + game.id);
         if (label.textContent !== name)
             label.textContent = name;
@@ -229,10 +237,10 @@ export function createBossPainter(ctx, cache, items)
             hp.max = game.boss.maxHp;
         if (hp.value !== game.boss.hp)
             hp.value = game.boss.hp;
-        sky(game, game.tick * game.params.rules.step);
+        sky(game, time);
         drawWarden(ctx, game, wardens, flash, !motion.matches);
         drawProjectiles(ctx, warm, game);
-        drawPlayer(ctx, game, skin, dragon);
+        drawPlayer(ctx, game, skin, dragon, time, !motion.matches);
         drawStatus(ctx, game, items);
     });
 }

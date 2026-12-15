@@ -57,9 +57,11 @@ test('every variant has deterministic valid layers at the limits of its state', 
     for (const [name, sound] of Object.entries(CATALOG))
     {
         expected = 'B';
-        if (name === 'jump_big')
+        if (name === 'jump')
+            expected = 'D';
+        if (name === 'jump_big' || name === 'fire_breath')
             expected = 'C';
-        if (name === 'boost' || name === 'talk_blip')
+        if (name === 'boost' || name === 'talk_blip' || name === 'fire_start' || name === 'fire_end')
             expected = 'A';
         assert.equal(sound.defaultVariant, expected);
         assert.equal(sound.gainDb, sound.variants[expected]);
@@ -79,6 +81,46 @@ test('every variant has deterministic valid layers at the limits of its state', 
         }
     }
     assert.deepEqual(recipe('toString'), []);
+});
+
+test('new jump candidates have distinct attacks and finish between jumps at three per second', () =>
+{
+    let variant, layer, pop, airy, muted;
+
+    for (variant of ['D', 'E', 'F'])
+    {
+        for (layer of recipe('jump', { speed: 1 }, variant))
+            assert.ok(layer.start + layer.dur < 1 / 3);
+    }
+    pop = recipe('jump');
+    assert.equal(pop[0].wave, 'sine');
+    assert.ok(pop[0].f1 > pop[0].f0);
+    assert.ok(recipe('jump', { speed: 1 })[0].f0 > pop[0].f0);
+    airy = recipe('jump', {}, 'E');
+    assert.equal(airy[0].filter.type, 'bandpass');
+    assert.equal(airy[1].f0, pentatonic(1));
+    assert.ok(airy[1].fm);
+    muted = recipe('jump', {}, 'F');
+    assert.equal(muted[0].filter.type, 'bandpass');
+    assert.ok(muted[1].f1 < muted[1].f0 && muted[1].f0 < 200);
+});
+
+test('Fire Orb C has two ongoing crackles and a separate ignition and ending', () =>
+{
+    let loop;
+
+    loop = recipe('fire_breath');
+    assert.equal(loop.length, 4);
+    assert.equal(loop[0].filter.type, 'lowpass');
+    assert.ok(loop[1].rhythm && loop[2].rhythm);
+    assert.notEqual(loop[1].filter.f0, loop[2].filter.f0);
+    assert.equal(loop[3].lfo.target, 'cutoff');
+    for (const layer of loop)
+        assert.equal(layer.once, undefined);
+    assert.equal(recipe('fire_start')[0].role, 'ignition');
+    assert.equal(recipe('fire_end')[0].role, 'extinguish');
+    assert.equal(CATALOG.fire_start.loop, false);
+    assert.equal(CATALOG.fire_end.loop, false);
 });
 
 test('invalid, missing and inherited choices fall back independently', () =>
@@ -173,7 +215,7 @@ test('the small flap is unpitched, the optional chirp follows speed and coins cl
 {
     let streak, layers;
 
-    for (const layer of recipe('jump'))
+    for (const layer of recipe('jump', {}, 'B'))
         assert.equal(layer.kind, 'noise');
     assert.ok(recipe('jump', { speed: 1 }, 'C').at(-1).f0 > recipe('jump', { speed: 0 }, 'C').at(-1).f0);
     for (streak = 1; streak <= 8; streak++)

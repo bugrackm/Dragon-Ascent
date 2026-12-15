@@ -1,5 +1,6 @@
 import { createAudioEngine } from './audio/engine.js';
-import { parseVariants, VARIANT_KEY, variationFor } from './audio/variants.js';
+import { FIRE_ORB_VARIANT } from './audio/catalog.js';
+import { parseVariants, variantFor, VARIANT_KEY, variationFor } from './audio/variants.js';
 import { createMusicPlayer } from './audio/music/player.js';
 import { createSaveStore } from './save.js';
 import { zoneAtCamera, zoneId } from './theme.js';
@@ -128,6 +129,7 @@ export function createAudioBridge(button, {
   let dangerLoop = false;
   let fireWanted = false;
   let firePlaying = false;
+  const fire_cues = variantFor(FIRE_LOOP, picks[FIRE_LOOP]) === FIRE_ORB_VARIANT;
 
   function stopDanger() {
     if (dangerLoop) engine.stopLoop('danger');
@@ -142,6 +144,16 @@ export function createAudioBridge(button, {
       engine.stopLoop(FIRE_LOOP);
       firePlaying = false;
     }
+  }
+
+  function fireEvent(type, paused)
+  {
+    let starting;
+
+    starting = type === 'fire_start';
+    if (fire_cues && !paused && starting !== fireWanted)
+      play(type);
+    fireWanted = starting;
   }
 
   function syncMusic()
@@ -251,7 +263,8 @@ export function createAudioBridge(button, {
           score.fill = true;
         if (type === 'dash' && game.dash)
           state.direction = game.dash.direction;
-        if (type === 'fire_start' || type === 'fire_end') fireWanted = type === 'fire_start';
+        if (type === 'fire_start' || type === 'fire_end')
+          fireEvent(type, paused);
         else if (type === 'enemy_burned') play('crumble', state);
         else if (type === 'magnet')
           play('pickup', state);

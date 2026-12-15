@@ -52,8 +52,8 @@ test('level controls select an individual candidate and validate its own layer c
 
     options = readOptions('?sound=jump&variant=C&layer=2');
     assert.deepEqual(variantsFor('jump', options), ['C']);
-    assert.deepEqual(variantsFor('jump', readOptions('?sound=jump&layer=0')), ['B']);
-    assert.deepEqual(variantsFor('jump', readOptions('')), ['A', 'B', 'C']);
+    assert.deepEqual(variantsFor('jump', readOptions('?sound=jump&layer=0')), ['D']);
+    assert.deepEqual(variantsFor('jump', readOptions('')), ['A', 'B', 'C', 'D', 'E', 'F']);
     for (const query of ['?variant=A', '?sound=boost&variant=B', '?sound=jump&variant=B&layer=2'])
         assert.throws(() => readOptions(query), RangeError);
 });
@@ -76,7 +76,7 @@ test('all browser candidates meet class and peak targets in the Node dry estimat
             results.push({ sound, name, variant, levels });
         }
     }
-    assert.equal(results.length, 44);
+    assert.equal(results.length, 50);
     for (const result of results)
     {
         target = LEVEL_CLASSES[result.sound.class];

@@ -105,7 +105,8 @@ test('routes item and enemy cues and manages the fire loop across gameplay state
   update(['pickup', 'magnet', 'item_full', 'wings', 'dash', 'enemy_bump', 'enemy_burned', 'fire_burst', 'fire_start']);
   assert.deepEqual(calls.slice(2), [
     ['play', 'pickup', { kind: 'wings' }], ['play', 'pickup', {}], ['play', 'coin', { kind: 'wings' }],
-    ['play', 'wings', {}], ['play', 'dash', {}], ['play', 'enemy_bump', {}], ['play', 'crumble', {}], ['startLoop', 'fire_breath', {}],
+    ['play', 'wings', {}], ['play', 'dash', {}], ['play', 'enemy_bump', {}], ['play', 'crumble', {}],
+    ['play', 'fire_start', {}], ['startLoop', 'fire_breath', {}],
   ]);
   calls.length = 0;
   update(['fire_start']);
@@ -119,10 +120,28 @@ test('routes item and enemy cues and manages the fire loop across gameplay state
   update(['fire_start']);
   update([], { state: 'ready' });
   update([]);
-  assert.deepEqual(calls.filter(([action]) => action.endsWith('Loop')), [
-    ['stopLoop', 'fire_breath'], ['startLoop', 'fire_breath', {}], ['stopLoop', 'fire_breath'],
-    ['startLoop', 'fire_breath', {}], ['stopLoop', 'fire_breath'], ['startLoop', 'fire_breath', {}], ['stopLoop', 'fire_breath'],
+  assert.deepEqual(calls.filter(([, name]) => name.startsWith('fire_')), [
+    ['stopLoop', 'fire_breath'], ['startLoop', 'fire_breath', {}],
+    ['play', 'fire_end', {}], ['stopLoop', 'fire_breath'],
+    ['play', 'fire_start', {}], ['startLoop', 'fire_breath', {}], ['stopLoop', 'fire_breath'],
+    ['play', 'fire_start', {}], ['startLoop', 'fire_breath', {}], ['stopLoop', 'fire_breath'],
   ]);
+});
+
+test('a saved Fire Orb A or B selection keeps its original loop behavior', () =>
+{
+  let variant, storage, bridge, calls;
+
+  for (variant of ['A', 'B'])
+  {
+    storage = mockStorage({ [VARIANT_KEY]: JSON.stringify({ fire_breath: variant }) });
+    ({ bridge, calls } = setup({ storage }));
+    bridge.update(running(), [{ type: 'fire_start' }], false);
+    bridge.update(running(), [{ type: 'fire_end' }], false);
+    assert.deepEqual(calls.slice(2), [
+      ['startLoop', 'fire_breath', { variant }], ['stopLoop', 'fire_breath'],
+    ]);
+  }
 });
 
 test('an active effect loop waits for browser audio unlock', async () => {
@@ -134,7 +153,9 @@ test('an active effect loop waits for browser audio unlock', async () => {
   finish(true);
   await Promise.resolve();
   bridge.update(running(), [], false);
-  assert.deepEqual(calls.slice(2), [['play', 'ui_start', {}], ['startLoop', 'fire_breath', {}]]);
+  assert.deepEqual(calls.slice(2), [
+    ['play', 'ui_start', {}], ['play', 'fire_start', {}], ['startLoop', 'fire_breath', {}],
+  ]);
 });
 
 test('unlocks synchronously in the first trusted gesture and retains cues through async resume', async () => {
@@ -223,13 +244,14 @@ test('the bridge reads picks once and varies only new plays, including loop star
   bridge.update(game, [], false);
   bridge.blip(1);
   assert.deepEqual(event, { type: 'dash' });
-  assert.deepEqual(calls.slice(2, 6), [
+  assert.deepEqual(calls.slice(2, 7), [
     ['play', 'jump', { variant: 'C' }],
     ['play', 'dash', { direction: -1 }],
+    ['play', 'fire_start', {}],
     ['startLoop', 'fire_breath', {}],
     ['startLoop', 'danger', { danger: 0.5, variant: 'A' }],
   ]);
-  assert.equal(plays.length, 6);
+  assert.equal(plays.length, 7);
   for (i = 0; i < plays.length; i++)
     assert.equal(plays[i].variation, variationFor(i));
 });

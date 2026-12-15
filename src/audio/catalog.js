@@ -1,4 +1,5 @@
 export const DEFAULT_MIN_INTERVAL = 40; // ms
+export const FIRE_ORB_VARIANT = 'C';
 
 // Momentary LU relative to the loudest reward, with the allowed deviation.
 export const LEVEL_CLASSES = Object.freeze({
@@ -29,7 +30,8 @@ function sound(priority, level_class, send, gains, options = {})
 }
 
 export const CATALOG = Object.freeze({
-  jump: sound(0, 'small', 0, { A: 33, B: 14.6, C: 14.5 }, { maxVoices: 1 }),
+  jump: sound(0, 'small', 0, { A: 33, B: 14.6, C: 14.5, D: 10, E: 15.5, F: 12.3 },
+    { defaultVariant: 'D', maxVoices: 1 }),
   jump_big: sound(1, 'medium', 0.25, { A: 17.7, B: 12.4, C: 12.6 }, { defaultVariant: 'C' }),
   wall_kick: sound(1, 'small', 0, { A: 16, B: 10.2 }, { minInterval: 120 }),
   spring: sound(1, 'medium', 0.14, { A: 14, B: 6.5 }),
@@ -41,7 +43,10 @@ export const CATALOG = Object.freeze({
     { defaultVariant: 'A', minInterval: 120, maxVoices: 1, duck: [0.22, 1050] }),
   wings: sound(2, 'medium', 0.14, { A: 16, B: 11.8 }, { maxVoices: 1 }),
   dash: sound(2, 'medium', 0.08, { A: 27, B: 11.4 }, { maxVoices: 1 }),
-  fire_breath: sound(2, 'medium', 0.04, { A: 19, B: 13.4 }, { maxVoices: 1, loop: true }),
+  fire_start: sound(2, 'medium', 0.04, { A: 5.7 }, { defaultVariant: 'A', maxVoices: 1 }),
+  fire_breath: sound(2, 'medium', 0.04, { A: 19, B: 13.4, C: 15.9 },
+    { defaultVariant: FIRE_ORB_VARIANT, maxVoices: 1, loop: true }),
+  fire_end: sound(1, 'small', 0.04, { A: 15 }, { defaultVariant: 'A', maxVoices: 1 }),
   enemy_bump: sound(2, 'medium', 0.1, { A: 18, B: 9.5 }),
   milestone: sound(3, 'reward', 0.35, { A: 13.5, B: 13.1, C: 13.1 },
     { minInterval: 150, maxVoices: 1, duck: [0.32, 850] }),

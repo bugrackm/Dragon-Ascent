@@ -31,7 +31,7 @@ export function createFight(seed, params, height = params.rules.minViewHeight, i
         boss: { x, y: height * 0.22, drift: 0, phase: 1, hp: warden.hp, maxHp: warden.hp,
             scale, rx: box.w * scale / 2, ry: box.h * scale / 2, hitTick: -100, phaseTick: -100 },
         player: { x, y: height * 0.74, facing: 1, rising: false, hearts: 3,
-            immuneUntil: 0, dashUntil: 0, dashReady: 0, dx: 0, dy: 0 },
+            immuneUntil: 0, dashUntil: 0, dashReady: 0, dx: 0, dy: 0, vx: 0 },
         shots: [], fired: 0, hits: 0, attack: null, nextAttack: 150, nextKind: warden.first,
         threats: [], events: [],
     });
@@ -45,7 +45,7 @@ export function resizeFight(game, height)
     let shot;
 
     ratio = height / game.viewHeight;
-    player = { ...game.player, y: game.player.y * ratio, dx: 0, dy: 0 };
+    player = { ...game.player, y: game.player.y * ratio, dx: 0, dy: 0, vx: 0 };
     player.y = Math.min(player.y, height - 100);
     // The next collision check is at tick + 1 and immuneUntil is exclusive.
     player.immuneUntil = Math.max(player.immuneUntil, game.tick + 1 + 60);
@@ -77,6 +77,7 @@ function move(game, input)
     let dy;
     let speed;
     let distance;
+    let old_x;
     let old_y;
 
     player = game.player;
@@ -111,9 +112,11 @@ function move(game, input)
     if (Math.abs(dx) > 0.01)
         player.facing = Math.sign(dx);
     dx += windSpeed(game) * game.params.rules.step;
+    old_x = player.x;
     old_y = player.y;
     player.x = clamp(player.x + dx, MARGIN, game.params.rules.width - MARGIN);
     player.y = clamp(player.y + dy, game.viewHeight * 0.4, game.viewHeight - 100);
+    player.vx = (player.x - old_x) / game.params.rules.step;
     player.rising = player.y < old_y;
 }
 

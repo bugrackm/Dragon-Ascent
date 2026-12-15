@@ -15,6 +15,29 @@ function jump({ speed }, variant)
 {
     let layers, hz;
 
+    if (variant === 'D')
+    {
+        hz = 420 + 70 * limit(speed, 0, 1);
+        return ([
+            tone('sine', hz, hz * 1.12, 0.068, 0.115, { attack: 0.009, hold: 0.009 }),
+            tone('triangle', hz * 2, hz * 2.16, 0.041, 0.02, { attack: 0.01 }),
+        ]);
+    }
+    if (variant === 'E')
+    {
+        hz = pentatonic(1);
+        return ([
+            noise(bandpass(620, 2600, 1.15), 0.086, 0.155, { attack: 0.021, hold: 0.012 }),
+            bell(hz, 0.024, 0.069, 0.052, 2.01, 0.25),
+        ]);
+    }
+    if (variant === 'F')
+    {
+        return ([
+            noise(bandpass(950, 490, 0.85), 0.076, 0.18, { attack: 0.009, hold: 0.015 }),
+            tone('sine', 188, 112, 0.062, 0.083, { attack: 0.009, hold: 0.012 }),
+        ]);
+    }
     layers = [wingBeat(0, 0.23), flap(0.004, 0.14)];
     if (variant === 'C')
     {
@@ -141,8 +164,25 @@ function dash({ direction })
     return ([noise(bandpass(650, 2900, 1), 0.16, pan ? 0.45 : 0.32, { attack: 0.019, hold: 0.056, pan })]);
 }
 
-function fireBreath()
+function fireBreath(state, variant)
 {
+    if (variant === 'C')
+    {
+        return ([
+            noise(lowpass(480, 480, 0.7), 2, 0.135, {
+                lfo: { target: 'gain', rate: 1.35, depth: 0.023 }, role: 'flame_rumble',
+            }),
+            noise(bandpass(1060, 1060, 0.9), 2, 0.16, {
+                rhythm: { type: 'crackle', minInterval: 0.07, maxInterval: 0.19 }, role: 'soft_crackle',
+            }),
+            noise(bandpass(2920, 2920, 1.15), 2, 0.093, {
+                rhythm: { type: 'crackle', minInterval: 0.12, maxInterval: 0.31 }, role: 'ember_crackle',
+            }),
+            noise(bandpass(640, 640, 0.8), 2, 0.026, {
+                lfo: { target: 'cutoff', rate: 3.1, depth: 150 }, role: 'flame_flicker',
+            }),
+        ]);
+    }
     return ([
         noise(lowpass(400, 400, 0.7), 2, 0.22, {
             lfo: { target: 'cutoff', rate: 0.32, depth: 90 }, role: 'flame_rumble',

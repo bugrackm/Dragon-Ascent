@@ -209,6 +209,8 @@ test('coin cues advance within 1.5 seconds and can also accept an explicit strea
 });
 
 test('all one-shots render, and the original loops retain ignition and live danger crossfades', async (t) => {
+  let first_node, source;
+
   const mock = mockBrowser(t);
   const engine = createAudioEngine({ rng: () => 0.5 });
   mock.gesture();
@@ -216,7 +218,13 @@ test('all one-shots render, and the original loops retain ignition and live dang
   for (const [name, sound] of Object.entries(CATALOG)) {
     engine.context.currentTime++;
     if (!sound.loop) {
+      first_node = mock.nodes.length;
       assert.equal(engine.play(name), true, name);
+      for (source of mock.nodes.slice(first_node))
+      {
+        if (source.started)
+          source.end();
+      }
       continue;
     }
     const firstNode = mock.nodes.length;
