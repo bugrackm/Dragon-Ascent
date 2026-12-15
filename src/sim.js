@@ -27,8 +27,10 @@ export function advance(game, frameDt, input, p = game.params, on_step) {
       events.push(...game.events);
       continue;
     }
-    game = stepGame(game, i && (current.start || current.use || current.swipe || current.slot !== undefined)
-      ? { ...current, start: false, use: false, swipe: 0, slot: undefined } : current, dt);
+    if (i && (current.continue || current.start || current.use || current.swipe || current.slot !== undefined))
+      game = stepGame(game, { ...current, continue: false, start: false, use: false, swipe: 0, slot: undefined }, dt);
+    else
+      game = stepGame(game, current, dt);
     events.push(...game.events);
     on_step?.(game);
   }

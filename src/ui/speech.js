@@ -2,41 +2,25 @@ import { createDialogue, queueLine, skipDialogue, stepDialogue } from '../dialog
 import { translate } from '../i18n.js';
 import { createZeryn, stepZeryn, variantChooser } from '../zeryn.js';
 
-function hintText(line, lang, device, grounded)
-{
-    let text;
-    let hint;
-
-    text = '';
-    for (hint of line.hints ?? [])
-    {
-        if (hint === 'hint.jump' && !grounded)
-            continue;
-        if (text)
-            text += ' · ';
-        text += translate(lang, hint + '.' + device);
-    }
-    return (text);
-}
-
 function createBalloon(root, skip)
 {
+    let balloon;
     let button;
+    let proceed;
     let portrait;
     let spoken;
     let remaining;
     let announcement;
     let current;
     let count;
-    let hint;
-    let last_device;
-    let last_grounded;
+    let last_hint;
 
-    button = root.querySelector('#speech');
+    balloon = root.querySelector('#speech');
+    button = balloon.querySelector('.speech-line');
+    proceed = root.querySelector('#continue-tutorial');
     portrait = button.querySelector('img');
     spoken = button.querySelector('.spoken');
     remaining = button.querySelector('.remaining');
-    hint = button.querySelector('.hint');
     announcement = root.querySelector('#speech-text');
     button.addEventListener('pointerdown', (event) =>
     {
@@ -57,33 +41,30 @@ function createBalloon(root, skip)
             button.blur();
     });
 
-    return (function render(dialogue, lang, disabled, device = last_device, grounded = last_grounded)
+    return (function render(dialogue, lang, disabled, paused = false, hint = '')
     {
         let line;
-        let text;
+        let ready;
 
         line = dialogue.current;
+        ready = line?.hold && dialogue.visible === line.text.length;
+        if (proceed.hidden !== (paused || !ready))
+            proceed.hidden = paused || !ready;
         if (button.disabled !== disabled)
             button.disabled = disabled;
-        if (current !== line || last_device !== device || last_grounded !== grounded)
+        if (current !== line || last_hint !== hint)
         {
             current = line;
-            last_device = device;
-            last_grounded = grounded;
+            last_hint = hint;
             count = -1;
-            button.hidden = !line;
+            balloon.hidden = !line;
             if (!line)
             {
-                announcement.textContent = '';
+                announcement.textContent = hint;
                 return;
             }
             portrait.src = './assets/zeryn/portrait-' + line.portrait + '.webp';
-            text = hintText(line, lang, device, grounded);
-            if (hint)
-                hint.textContent = text;
-            if (text)
-                text = ' ' + text;
-            announcement.textContent = translate(lang, 'zeryn.name') + '. ' + line.text + text;
+            announcement.textContent = translate(lang, 'zeryn.name') + '. ' + line.text;
         }
         if (line && count !== dialogue.visible)
         {
@@ -138,15 +119,11 @@ export function createSpeech(root, audio, store, lang, seed)
             dialogue = createDialogue();
         if (game.state !== previous_state && dialogue.current?.key === 'tut.done')
             dialogue = createDialogue();
+        if (reaction.lines?.length || (dialogue.current?.hold && game.tutorial?.lesson?.beat === 'practice'))
+            dialogue = createDialogue();
         previous_state = game.state;
         for (line of reaction.lines ?? [])
-        {
-            if (line.key === 'tut.done' || dialogue.current?.key.startsWith('zeryn.'))
-                dialogue = createDialogue();
-            dialogue = queueLine(dialogue, line, Infinity);
-            if (line.reminder && dialogue.current === line)
-                dialogue = skipDialogue(dialogue);
-        }
+            dialogue = queueLine(dialogue, line);
         if (reaction.line)
         {
             if (dialogue.current?.key.startsWith('zeryn.welcome.'))
@@ -162,7 +139,7 @@ export function createSpeech(root, audio, store, lang, seed)
     choose = variantChooser(seed);
     render = createBalloon(root, skip);
 
-    function update(game, events, dt, paused, device = 'keys', portrait = 3)
+    function update(game, events, dt, paused, hint = '', portrait = 3)
     {
         let next;
         let blip;
@@ -173,15 +150,14 @@ export function createSpeech(root, audio, store, lang, seed)
                 fightLine(game, events, game.params.dragonStage);
             else
                 react(game, events, portrait);
-            // Early jumps can trigger several lessons before the first line ends.
-            if (dialogue.current?.hints && dialogue.waiting.length)
-                dt *= 2 + dialogue.waiting.length;
             next = stepDialogue(dialogue, dt);
             dialogue = next.dialogue;
             for (blip of next.blips)
                 audio.blip(blip.pitch);
         }
-        render(dialogue, lang, paused || game.state === 'running', device, game.grounded);
+        if (!game.tutorial)
+            hint = '';
+        render(dialogue, lang, paused || game.state === 'running', paused, hint);
     }
 
     function localize(line)

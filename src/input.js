@@ -10,7 +10,7 @@ const slot_keys = new Map([
   ['Digit1', 0], ['Numpad1', 0], ['Digit2', 1], ['Numpad2', 1],
 ]);
 
-export function createInput(stage, slot_group, skip_button, playing = () => true)
+export function createInput(stage, slot_group, skip_button, playing = () => true, continue_button)
 {
   const pointers = new Map();
   const keys = new Map();
@@ -20,12 +20,24 @@ export function createInput(stage, slot_group, skip_button, playing = () => true
   let swipe = 0;
   let slot;
   let skip = false;
+  let proceed = false;
   let touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
   function trackDevice(event)
   {
     touch = event.pointerType === 'touch';
   }
+
+  continue_button?.addEventListener('pointerdown', (event) =>
+  {
+    event.stopPropagation();
+  });
+  continue_button?.addEventListener('click', (event) =>
+  {
+    event.stopPropagation();
+    if (playing() && !continue_button.hidden)
+      proceed = true;
+  });
 
   skip_button?.addEventListener('pointerdown', (event) =>
   {
@@ -143,6 +155,11 @@ export function createInput(stage, slot_group, skip_button, playing = () => true
     if (!direction && !startKeys.has(event.code) && !useKeys.has(event.code)) return;
     event.preventDefault();
     if (event.repeat) return;
+    if (startKeys.has(event.code) && continue_button && !continue_button.hidden)
+    {
+      proceed = true;
+      return;
+    }
     if (direction) keys.set(event.code, { direction, order: ++order });
     if (startKeys.has(event.code)) start = true;
     if (useKeys.has(event.code)) use = true;
@@ -150,6 +167,7 @@ export function createInput(stage, slot_group, skip_button, playing = () => true
   window.addEventListener('keyup', (event) => keys.delete(event.code));
 
   function consumePresses() {
+    proceed = false;
     skip = false;
     start = false;
     use = false;
@@ -185,6 +203,13 @@ export function createInput(stage, slot_group, skip_button, playing = () => true
           if (pressed.order > last.order)
             last = pressed;
         }
+      }
+      if (proceed)
+      {
+        return ({
+          left: last.direction === -1, right: last.direction === 1, skip,
+          continue: true, lineReady: !continue_button.hidden,
+        });
       }
       return ({ left: last.direction === -1, right: last.direction === 1, start, use, swipe, slot, skip });
     },

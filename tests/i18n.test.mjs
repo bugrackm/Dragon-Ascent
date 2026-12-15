@@ -32,7 +32,7 @@ test('both frozen dictionaries have the same nonempty keys and matching placehol
     assert.deepEqual(Object.keys(STRINGS.tr).sort(), keys);
     for (key of keys)
     {
-        assert.match(key, /^(?:intro\.[1-5]|stage\.[0-3]|upgrade\.magnet(?:Time|Radius)|[a-z]+\.[a-z_]+(?:\.[a-z_]+)*(?:\.\d+)?)$/);
+        assert.match(key, /^(?:tut2\.[a-z_]+|intro\.[1-5]|stage\.[0-3]|upgrade\.magnet(?:Time|Radius)|[a-z]+\.[a-z_]+(?:\.[a-z_]+)*(?:\.\d+)?)$/);
         assert.ok(STRINGS.en[key].trim(), key);
         assert.ok(STRINGS.tr[key].trim(), key);
         assert.deepEqual(placeholders(STRINGS.tr[key]), placeholders(STRINGS.en[key]), key);
@@ -200,17 +200,17 @@ test('the dictionaries match the keys used by game markup, source and dynamic lo
     names = new Set();
     for (file of files)
     {
-        if (!file.endsWith('.js') || file === 'i18n.js')
+        if (!file.endsWith('.js') || file === 'i18n.js' || file === 'tutorial-strings.js')
             continue;
         source = await readFile(new URL(file, root), 'utf8');
-        for (match of source.matchAll(/['"]((?:app|boss|intro|hud|aria|item|status|menu|dragon|settings|common|pause|over|upgrade|zeryn|tut|death|zone|debug)\.[\w.]*\w)['"]/g))
+        for (match of source.matchAll(/['"]((?:app|boss|intro|hud|aria|item|status|menu|dragon|settings|common|pause|over|upgrade|zeryn|tut2?|death|zone|debug)\.[\w.]*\w)['"]/g))
             names.add(match[1]);
         if (file === 'tutorial.js')
         {
             for (match of source.matchAll(/name: '([a-z_]+)'/g))
             {
-                if (match[1] !== 'finish')
-                    names.add('tut.' + match[1]);
+                names.add('tut2.' + match[1]);
+                names.add('tut2.' + match[1] + '_ok');
             }
             for (match of source.matchAll(/'(hint\.[a-z_]+)'/g))
             {

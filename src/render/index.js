@@ -4,6 +4,7 @@ import { drawFrame, loadAtlas } from './sprites.js';
 import { WORLD_FRAMES } from '../world-frames.js';
 import { drawHudText, hudFont } from './lettering.js';
 import { deathLineAt } from '../fire-warning.js';
+import { tutorialPaused } from '../tutorial.js';
 import { KICK_TIME } from '../game.js';
 import { translate } from '../i18n.js';
 import { clamp, tuningEntries, wingThreshold } from '../params.js';
@@ -188,6 +189,11 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       draw_boss ??= createBossPainter(ctx, cache, item_atlas);
       draw_boss(game, lang, skin, dragon);
       return;
+    }
+    if (tutorialPaused(game.tutorial?.lesson))
+    {
+      alpha = 1;
+      paused = true;
     }
     const speed = Math.abs(game.player.vx);
     const fast = speed >= threshold;

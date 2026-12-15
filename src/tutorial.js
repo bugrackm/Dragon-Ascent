@@ -1,156 +1,128 @@
-function hasEvent(events, type)
+const lessons = [
+    { name: 'run' },
+    { name: 'jump', hints: ['hint.jump'] },
+    { name: 'speed', event: 'jump_big' },
+    { name: 'wall' },
+    { name: 'boost', pickup: 'boost', event: 'boost' },
+    { name: 'magnet', pickup: 'magnet', event: 'magnet' },
+    { name: 'wings', pickup: 'wings', hints: ['hint.use'] },
+    { name: 'fire', pickup: 'fire', hints: ['hint.select', 'hint.use'], event: 'enemy_burned' },
+    { name: 'dash', pickup: 'dash', hints: ['hint.dash'], event: 'dash' },
+    { name: 'ember' },
+];
+
+export function tutorialPaused(lesson)
+{
+    return (lesson?.beat === 'explain' || lesson?.beat === 'success');
+}
+
+export function practiceHints(lesson, grounded)
+{
+    if (lesson?.beat !== 'practice')
+        return ([]);
+    if (grounded && lesson.step !== 'run')
+        return (['hint.jump']);
+    return (lessons[lesson.index].hints ?? ['hint.move']);
+}
+
+function say(key)
+{
+    return ({ type: 'say', key });
+}
+
+function finish()
+{
+    return ({ lesson: { step: 'finish' }, actions: [say('tut.done'), { type: 'finish' }] });
+}
+
+function explain(index)
+{
+    let step;
+
+    if (index === lessons.length)
+        return (finish());
+    step = lessons[index].name;
+    return ({ lesson: { index, step, beat: 'explain' }, actions: [say('tut2.' + step)] });
+}
+
+function practice(lesson, game)
+{
+    let actions;
+    let kind;
+
+    actions = [];
+    kind = lessons[lesson.index].pickup;
+    if (kind && !game.inventory.slots.includes(kind))
+        actions.push({ type: 'spawnPickup', kind, floorsAhead: 3 });
+    if (lesson.step === 'ember')
+        actions.push({ type: 'wakeEmber' });
+    lesson = {
+        ...lesson, beat: 'practice', start: game.tick, floor: game.floor,
+        pickup: kind, kicks: 0, collected: false,
+    };
+    return ({ lesson, actions });
+}
+
+function reachedGoal(lesson, game, events)
 {
     let event;
 
+    if (lesson.step === 'run')
+        return (game.grounded && Math.abs(game.player.vx) >= 0.6 * game.params.maxSpeed);
+    if (lesson.step === 'jump')
+        return (game.firstJumpTick === game.tick);
+    if (lesson.step === 'ember')
+        return (game.floor >= lesson.floor + 10);
     for (event of events)
     {
-        if (event.type === type)
+        if (lesson.step === 'wall' && event.type === 'wall_kick')
+            lesson.kicks++;
+        if (lesson.step === 'wings')
+        {
+            if (event.type === 'pickup' && event.kind === 'wings')
+                lesson.collected = true;
+            if (event.type === 'wings' && lesson.collected)
+                return (true);
+        }
+        if (event.type && event.type === lessons[lesson.index].event)
             return (true);
     }
-    return (false);
+    return (lesson.step === 'wall' && lesson.kicks >= 2);
 }
 
-function running(game)
-{
-    return (Math.abs(game.player.vx) >= 0.6 * game.params.maxSpeed || game.floor >= 3);
-}
-
-function bounced(game, lesson, events)
-{
-    return (hasEvent(events, 'wall_kick') || game.floor >= lesson.floor + 8);
-}
-
-function filled(game)
-{
-    return (!game.inventory.slots.includes(null));
-}
-
-function burned(game, lesson, events)
-{
-    return (hasEvent(events, 'enemy_burned') || (lesson.fireFloor != null && game.floor >= lesson.fireFloor + 6));
-}
-
-function escaped(game, lesson)
-{
-    return (game.floor >= lesson.floor + 10 || (game.tick - lesson.start) * game.params.rules.step >= 8);
-}
-
-const steps = [
-    { name: 'run', hint: 'hint.move', done: running },
-    { name: 'speed', event: 'jump_big' },
-    { name: 'wall', done: bounced },
-    { name: 'boost', pickup: 'boost', event: 'boost' },
-    { name: 'magnet', pickup: 'magnet', event: 'magnet' },
-    { name: 'claws', done: filled },
-    { name: 'use_wings', hint: 'hint.use', event: 'wings', timeout: 40 },
-    { name: 'fire', hint: 'hint.use', done: burned, timeout: 40 },
-    { name: 'dash', hint: 'hint.dash', pickup: 'dash', event: 'dash', timeout: 40 },
-    { name: 'ember', done: escaped },
-    { name: 'finish', key: 'tut.done' },
-];
-
-function say(step, game)
-{
-    let hints;
-    let selected;
-
-    hints = [];
-    selected = game.inventory.slots[game.inventory.selected];
-    if (step.name === 'fire' || (step.name === 'use_wings' && selected !== 'wings'))
-        hints.push('hint.select');
-    if (step.hint)
-        hints.push(step.hint);
-    if (step.name === 'speed' && game.grounded)
-        hints.push('hint.jump');
-    return ({ type: 'say', key: step.key ?? 'tut.' + step.name, hints });
-}
-
-function enter(step, game, actions)
-{
-    let slots;
-
-    slots = game.inventory.slots;
-    if (step.pickup && !slots.includes(step.pickup))
-        actions.push({ type: 'spawnPickup', kind: step.pickup, floorsAhead: 3 });
-    if (step.name === 'claws' && !filled(game))
-    {
-        if (!slots.includes('wings'))
-            actions.push({ type: 'spawnPickup', kind: 'wings', floorsAhead: 3 });
-        if (!slots.includes('fire'))
-            actions.push({ type: 'spawnPickup', kind: 'fire', floorsAhead: 5 });
-    }
-    if (step.name === 'fire')
-        actions.push({ type: 'spawnEnemy', kind: 'flyer', floorsAhead: 4 });
-    actions.push(say(step, game));
-    if (step.name === 'ember')
-        actions.push({ type: 'wakeEmber' });
-    if (step.name === 'finish')
-        actions.push({ type: 'finish' });
-}
-
-function begin(index, game, actions)
-{
-    let step;
-
-    step = steps[index];
-    enter(step, game, actions);
-    return ({
-        index, step: step.name, floor: game.floor, start: game.tick,
-        lastProgress: game.tick, lastFloor: game.floor, repeated: false, fireFloor: null,
-    });
-}
-
-function progress(lesson, game, events)
-{
-    if (lesson.step === 'fire' && hasEvent(events, 'fire_start'))
-        return ({ ...lesson, fireFloor: game.floor, lastProgress: game.tick });
-    if (hasEvent(events, 'pickup'))
-        return ({ ...lesson, lastProgress: game.tick });
-    if (lesson.step === 'run' || lesson.step === 'wall' || lesson.fireFloor != null)
-    {
-        if (game.floor > lesson.lastFloor)
-            return ({ ...lesson, lastProgress: game.tick, lastFloor: game.floor });
-    }
-    return (lesson);
-}
-
-export function stepTutorial(lesson, game, events, skip = false)
+function checkPractice(lesson, game, events)
 {
     let actions;
-    let step;
     let done;
-    let reminder;
 
     actions = [];
-    if (skip)
-        lesson = begin(steps.length - 1, game, actions);
-    if (!lesson)
-        lesson = begin(0, game, actions);
-    while (lesson.step !== 'finish')
+    lesson = { ...lesson };
+    done = reachedGoal(lesson, game, events);
+    if (done || (game.tick - lesson.start) * game.params.rules.step >= 40)
     {
-        step = steps[lesson.index];
-        lesson = progress(lesson, game, events);
-        if (step.event)
-            done = hasEvent(events, step.event);
-        else
-            done = step.done(game, lesson, events);
         if (!done)
-        {
-            if (!step.timeout || (game.tick - lesson.start) * game.params.rules.step < step.timeout)
-                break;
-            actions.push({ type: 'say', key: 'tut.later', hints: [] });
-        }
-        if (step.name === 'speed')
-            actions.push({ type: 'say', key: 'tut.wings_open', hints: [] });
-        lesson = begin(lesson.index + 1, game, actions);
+            actions.push(say('tut.later'));
+        actions.push(say('tut2.' + lesson.step + '_ok'));
+        return ({ lesson: { ...lesson, beat: 'success' }, actions });
     }
-    if (lesson.step !== 'finish' && !lesson.repeated && (game.tick - lesson.lastProgress) * game.params.rules.step >= 14)
-    {
-        reminder = say(step, game);
-        if (step.hint)
-            reminder = { ...reminder, key: step.hint, context: reminder.key };
-        actions.push(reminder);
-        lesson = { ...lesson, repeated: true };
-    }
+    if (lesson.step === 'fire' && game.inventory.slots.includes('fire') && !game.tower.enemies.length)
+        actions.push({ type: 'spawnEnemy', kind: 'flyer', floorsAhead: 4 });
     return ({ lesson, actions });
+}
+
+export function stepTutorial(lesson, game, events, input = {})
+{
+    if (lesson?.step === 'finish')
+        return ({ lesson, actions: [] });
+    if (input.skip)
+        return (finish());
+    if (!lesson)
+        return (explain(0));
+    if (lesson.beat === 'practice')
+        return (checkPractice(lesson, game, events));
+    if (!input.continue || !input.lineReady)
+        return ({ lesson, actions: [] });
+    if (lesson.beat === 'explain')
+        return (practice(lesson, game));
+    return (explain(lesson.index + 1));
 }
