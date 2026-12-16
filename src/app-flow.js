@@ -18,6 +18,18 @@ export function menuOptions(save, flags = features)
     });
 }
 
+export function menuTheme(flow)
+{
+    let screen;
+
+    screen = flow.screen;
+    if (screen === 'settings' || screen === 'confirm' || screen === 'dragon')
+        screen = flow.from;
+    if (screen === 'main' || screen === 'selection')
+        return (flow.save.settings.theme);
+    return (null);
+}
+
 export function createFlow(query, save, lang, seed, height)
 {
     let params;
