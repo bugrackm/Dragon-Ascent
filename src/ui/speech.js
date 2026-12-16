@@ -2,6 +2,8 @@ import { createDialogue, queueLine, skipDialogue, stepDialogue } from '../dialog
 import { translate } from '../i18n.js';
 import { createZeryn, stepZeryn, variantChooser } from '../zeryn.js';
 
+const DOUBLE_TAP_MS = 350;
+
 function createBalloon(root, skip)
 {
     let balloon;
@@ -82,11 +84,34 @@ export function createSpeech(root, audio, store, lang, seed)
     let choose;
     let render;
     let previous_state;
+    let paused;
+    let disabled;
+    let first_press;
 
     function skip()
     {
+        if (dialogue.current?.hold)
+            return;
         dialogue = skipDialogue(dialogue);
         render(dialogue, lang, false);
+    }
+
+    function press(time, kind)
+    {
+        let line;
+
+        line = dialogue.current;
+        if (paused || !line?.hold || dialogue.visible === line.text.length)
+            return (false);
+        if (first_press?.line === line && first_press.kind === kind && time - first_press.time <= DOUBLE_TAP_MS)
+        {
+            first_press = null;
+            dialogue = skipDialogue(dialogue);
+            render(dialogue, lang, disabled);
+            return (true);
+        }
+        first_press = { line, time, kind };
+        return (false);
     }
 
     function fightLine(game, events, portrait)
@@ -138,12 +163,22 @@ export function createSpeech(root, audio, store, lang, seed)
     dialogue = createDialogue();
     choose = variantChooser(seed);
     render = createBalloon(root, skip);
+    root.addEventListener('click', (event) =>
+    {
+        if (event.detail > 0 && press(event.timeStamp, 'click'))
+        {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }, true);
 
-    function update(game, events, dt, paused, hint = '', portrait = 3)
+    function update(game, events, dt, is_paused, hint = '', portrait = 3)
     {
         let next;
         let blip;
 
+        paused = is_paused;
+        disabled = paused || game.state === 'running';
         if (!paused)
         {
             if (game.mode === 'boss')
@@ -155,9 +190,11 @@ export function createSpeech(root, audio, store, lang, seed)
             for (blip of next.blips)
                 audio.blip(blip.pitch);
         }
+        else
+            first_press = null;
         if (!game.tutorial)
             hint = '';
-        render(dialogue, lang, paused || game.state === 'running', paused, hint);
+        render(dialogue, lang, disabled, paused, hint);
     }
 
     function localize(line)
@@ -194,5 +231,6 @@ export function createSpeech(root, audio, store, lang, seed)
     {
         dialogue = queueLine(createDialogue(), localize({ key, portrait }));
     };
+    update.press = press;
     return (update);
 }
