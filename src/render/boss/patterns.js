@@ -2,7 +2,7 @@ import { PROJECTILE_FRAMES } from '../../boss-frames.js';
 import { windSpeed } from '../../boss/sailwing.js';
 import { drawFrame } from '../sprites.js';
 
-function streaks(ctx, game, progress)
+function streaks(ctx, game)
 {
     let width;
     let x;
@@ -15,7 +15,7 @@ function streaks(ctx, game, progress)
         ctx.translate(width, 0);
         ctx.scale(-1, 1);
     }
-    ctx.globalAlpha = 0.65 * progress;
+    ctx.globalAlpha = 0.65;
     ctx.beginPath();
     for (i = 0; i < 23; i++)
     {
@@ -23,12 +23,6 @@ function streaks(ctx, game, progress)
         y = (0.4 + i * 0.022) * game.viewHeight;
         ctx.moveTo(x, y);
         ctx.lineTo(x + 95, y);
-        if (i % 3 === 0)
-        {
-            ctx.lineTo(x + 84, y - 6);
-            ctx.moveTo(x + 95, y);
-            ctx.lineTo(x + 84, y + 6);
-        }
     }
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#285581';
@@ -38,7 +32,7 @@ function streaks(ctx, game, progress)
     ctx.stroke();
 }
 
-function chain(ctx, atlas, threat, direction, warning)
+function chain(ctx, atlas, threat, direction)
 {
     let width;
     let x;
@@ -46,16 +40,6 @@ function chain(ctx, atlas, threat, direction, warning)
     width = threat.rx * 2;
     ctx.translate(threat.x - direction * threat.rx, threat.y);
     ctx.scale(direction, 1);
-    if (warning)
-    {
-        ctx.fillStyle = '#84254330';
-        ctx.fillRect(0, -threat.ry, width, 2 * threat.ry);
-        ctx.fillStyle = '#8a2039';
-        ctx.fillRect(0, -2, width, 4);
-        ctx.fillStyle = '#ffcd62';
-        ctx.fillRect(0, -1, width, 2);
-        width = 50;
-    }
     for (x = width - 25; x > -25; x -= 38)
     {
         ctx.save();
@@ -66,7 +50,7 @@ function chain(ctx, atlas, threat, direction, warning)
     }
 }
 
-function column(ctx, atlas, threat, warning, progress)
+function column(ctx, atlas, threat)
 {
     let width;
     let height;
@@ -75,30 +59,15 @@ function column(ctx, atlas, threat, warning, progress)
     width = threat.rx * 2;
     height = threat.ry * 2;
     ctx.translate(threat.x - threat.rx, 0);
-    ctx.globalAlpha = 0.14 + progress * 0.36;
+    ctx.globalAlpha = 0.5;
     ctx.fillStyle = '#85ebff';
     ctx.fillRect(0, 0, width, height);
     ctx.globalAlpha = 1;
     ctx.strokeStyle = '#a7ffff';
     ctx.lineWidth = 3;
     ctx.strokeRect(0, 0, width, height);
-    if (warning)
-    {
-        drawFrame(ctx, atlas, PROJECTILE_FRAMES.lightning, 15, height * 0.32, 24, 75);
-        return;
-    }
     for (y = 0; y < height; y += 124)
         drawFrame(ctx, atlas, PROJECTILE_FRAMES.lightning, -3, y, width + 6, 154);
-}
-
-function aim(ctx, angle, length, progress)
-{
-    ctx.rotate(-angle);
-    ctx.globalAlpha = 0.58 + 0.42 * progress;
-    ctx.fillStyle = '#572539';
-    ctx.fillRect(-3, 0, 6, length);
-    ctx.fillStyle = '#ffcc62';
-    ctx.fillRect(-1, 0, 2, length);
 }
 
 function projectile(ctx, atlas, threat, tick)
@@ -135,73 +104,23 @@ function projectile(ctx, atlas, threat, tick)
     drawFrame(ctx, atlas, frame, -size / 2, -size / 2, size, size);
 }
 
-function spiral(ctx, attack, y, progress)
-{
-    let arm;
-    let i;
-    let angle;
-    let radius;
-
-    ctx.translate(attack.x, y);
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = '#663376';
-    ctx.fillStyle = '#faffff';
-    for (arm of [-1, 1])
-    {
-        for (i = 0; i < 8; i++)
-        {
-            radius = arm * (45 + i * 17);
-            angle = attack.direction * (progress * 1.6 - i * 0.32 - 0.9);
-            ctx.beginPath();
-            ctx.arc(radius * Math.sin(angle), radius * Math.cos(angle), 10 - i * 0.55, 0, 2 * Math.PI);
-            ctx.stroke();
-            ctx.fill();
-        }
-    }
-}
-
 export function drawPatterns(ctx, atlas, game)
 {
-    let attack;
-    let warning;
-    let progress;
     let threat;
-    let angle;
 
-    attack = game.attack;
-    warning = game.tick < attack.launch;
-    progress = Math.min(1, (game.tick - attack.start) / (attack.launch - attack.start));
-    if (windSpeed(game) || (warning && (attack.kind === 'wind' || attack.kind === 'spiral')))
+    if (windSpeed(game))
     {
         ctx.save();
-        streaks(ctx, game, progress);
-        ctx.restore();
-    }
-    if (warning && attack.kind === 'spiral')
-    {
-        ctx.save();
-        spiral(ctx, attack, game.boss.y, progress);
+        streaks(ctx, game);
         ctx.restore();
     }
     for (threat of game.threats)
     {
         ctx.save();
         if (threat.kind === 'chain')
-            chain(ctx, atlas, threat, attack.direction, warning);
+            chain(ctx, atlas, threat, game.attack.direction);
         else if (threat.kind === 'lightning')
-            column(ctx, atlas, threat, warning, progress);
-        else if (warning)
-        {
-            ctx.translate(threat.x, threat.y);
-            if (threat.kind === 'bolt')
-                aim(ctx, threat.angle, game.viewHeight * 1.2, progress);
-            else
-            {
-                angle = Math.atan2(threat.speed, game.viewHeight * 0.82 * 120 / attack.duration);
-                aim(ctx, angle, 165, progress);
-                drawFrame(ctx, atlas, PROJECTILE_FRAMES.gear, -22, 85 + 42 * progress, 44, 44);
-            }
-        }
+            column(ctx, atlas, threat);
         else
             projectile(ctx, atlas, threat, game.tick);
         ctx.restore();

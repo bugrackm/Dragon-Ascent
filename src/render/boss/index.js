@@ -11,6 +11,8 @@ import { drawItemIcon } from '../items.js';
 import { createArenaSky } from '../sky.js';
 import { drawAnchored, drawFrame, loadAtlas } from '../sprites.js';
 import { createRigPainter, shakeArena } from './rig.js';
+import { createHeartPainter } from './hearts.js';
+import { createMedallions } from './medallions.js';
 import { drawProjectiles } from './hazards.js';
 import { createShotPainter } from './shots.js';
 
@@ -37,6 +39,9 @@ export async function loadBossArt()
     if (!loading)
     {
         atlases = [optionalAtlas('assets/boss/wardens.png'), optionalAtlas('assets/boss/projectiles.png')];
+        atlases.push(optionalAtlas('assets/hud/hearts.png'));
+        atlases.push(optionalAtlas('assets/hud/bar.webp'));
+        atlases.push(optionalAtlas('assets/hud/socket.webp'));
         for (id of Object.keys(RIGS))
             atlases.push(optionalAtlas('assets/boss/rig-' + id + '.png'));
         loading = Promise.all(atlases);
@@ -169,41 +174,15 @@ function drawPlayer(ctx, game, skin, atlas, time, motion, draw_dust, draw_muzzle
     ctx.restore();
 }
 
-function heart(ctx, x, y, full)
-{
-    ctx.beginPath();
-    ctx.moveTo(x, y + 16);
-    ctx.bezierCurveTo(x - 36, y - 7, x - 12, y - 24, x, y - 11);
-    ctx.bezierCurveTo(x + 12, y - 24, x + 36, y - 7, x, y + 16);
-    ctx.fillStyle = full ? '#ea422f' : HUD.slate;
-    ctx.fill();
-    ctx.strokeStyle = HUD.ink;
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.strokeStyle = '#ffdc8c';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    if (full)
-    {
-        ctx.fillStyle = '#ffbda1';
-        ctx.beginPath();
-        ctx.arc(x - 8, y - 7, 3, 0, Math.PI * 2);
-        ctx.fill();
-    }
-}
-
 function drawStatus(ctx, game, items)
 {
     let y;
     let x;
-    let i;
     let ready;
 
     y = game.viewHeight - 53;
     x = game.params.rules.width - 49;
     ready = clamp(1 - (game.player.dashReady - game.tick) / DASH_COOLDOWN, 0, 1);
-    for (i = 0; i < 3; i++)
-        heart(ctx, 43 + 44 * i, y, i < game.player.hearts);
     ctx.beginPath();
     ctx.arc(x, y, 28, 0, 2 * Math.PI);
     ctx.fillStyle = HUD.slate;
@@ -237,13 +216,18 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
     let i;
     let draw_dust;
     let shots;
+    let hearts;
+    let badges;
+    let heart_atlas;
+    let bar;
+    let socket;
 
-    [wardens, projectiles] = art;
+    [wardens, projectiles, heart_atlas, bar, socket] = art;
     wardens ??= fallbackAtlas(WARDEN_FRAMES);
     projectiles ??= fallbackAtlas(PROJECTILE_FRAMES);
     sky = createArenaSky(ctx, cache);
     rigs = {};
-    i = 2;
+    i = 5;
     for (id of Object.keys(RIGS))
     {
         atlas = art[i++];
@@ -252,6 +236,7 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
         else
             flash ??= tinted(wardens, { all: '#fff' });
     }
+    hearts = createHeartPainter(ctx, heart_atlas, bar);
     warm = tinted(projectiles, { rock: '#ff5b172e', fist: '#ed5c203f' });
     label = document.querySelector('#boss-health label');
     hp = document.querySelector('#boss-hp');
@@ -278,13 +263,15 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
             rigs[game.id](game, !motion.matches, dt);
         else
             drawWarden(ctx, game, wardens, flash, !motion.matches);
+        badges ??= createMedallions(socket);
         shots ??= createShotPainter(ctx, fire_atlas, spark_glow);
         shots.drawShots(game, !motion.matches, dt);
-        drawProjectiles(ctx, warm, game);
+        drawProjectiles(ctx, warm, game, badges, !motion.matches);
         if (game.grounded)
             draw_dust ??= createDustPainter(ctx, game.zone);
         drawPlayer(ctx, game, skin, dragon, time, !motion.matches, draw_dust, shots.drawMuzzle);
         ctx.restore();
+        hearts.drawHearts(game, !motion.matches, dt);
         drawStatus(ctx, game, items);
     });
 }
