@@ -41,18 +41,18 @@ function goal(lesson, game)
     if (step === 'run')
     {
         game = { ...game, player: { vx: -0.6 * DEFAULTS.maxSpeed } };
-        assert.equal(stepTutorial(lesson, { ...game, grounded: false }, []).lesson.beat, 'practice');
+        assert.equal(stepTutorial(lesson, { ...game, grounded: false }, []).lesson.praiseTick, null);
         return (stepTutorial(lesson, game, []));
     }
     if (step === 'jump')
     {
-        assert.equal(stepTutorial(lesson, game, [{ type: 'jump' }]).lesson.beat, 'practice');
+        assert.equal(stepTutorial(lesson, game, [{ type: 'jump' }]).lesson.praiseTick, null);
         return (stepTutorial(lesson, { ...game, firstJumpTick: game.tick }, [{ type: 'jump' }]));
     }
     if (step === 'wall')
     {
         result = stepTutorial(lesson, game, [{ type: 'wall_kick' }]);
-        assert.equal(result.lesson.beat, 'practice');
+        assert.equal(result.lesson.praiseTick, null);
         assert.equal(lesson.kicks, 0);
         return (stepTutorial(result.lesson, game, [{ type: 'wall_kick' }]));
     }
@@ -122,8 +122,17 @@ test('every lesson waits for each line, checks its own goal and spawns only in p
         assert.deepEqual(result, { lesson, actions: [] });
         result = goal(lesson, game);
         assert.equal(result.lesson.step, step);
-        if (['boost', 'magnet', 'wings', 'fire', 'dash'].includes(step))
-            result = stepTutorial(result.lesson, { ...game, tick: game.tick + Math.round(PRAISE_DELAY / dt) }, []);
+        assert.equal(result.lesson.praiseTick, game.tick + Math.round(PRAISE_DELAY / dt));
+        assert.equal(tutorialPaused(result.lesson), false);
+        assert.deepEqual(practiceHints(result.lesson, true), []);
+        assert.deepEqual(practiceHints(result.lesson, false), []);
+        assert.deepEqual(result.actions, []);
+        result = stepTutorial(result.lesson, { ...game, tick: result.lesson.praiseTick - 1 }, []);
+        assert.equal(result.lesson.beat, 'practice');
+        assert.equal(tutorialPaused(result.lesson), false);
+        assert.deepEqual(practiceHints(result.lesson, true), []);
+        assert.deepEqual(result.actions, []);
+        result = stepTutorial(result.lesson, { ...game, tick: result.lesson.praiseTick }, []);
         assert.equal(result.lesson.beat, 'success');
         assert.deepEqual(result.actions, [say('tut2.' + step + '_ok')]);
         checkPause(result.lesson, game);
@@ -152,7 +161,11 @@ test('all goals have 40 seconds of practice, then later and praise wait for Cont
         assert.deepEqual(result.actions, [say('tut.later'), say('tut2.' + step + '_ok')]);
         checkPause(result.lesson, game);
         if (step === 'speed')
-            assert.deepEqual(goal(lesson, game).actions, [say('tut2.speed_ok')]);
+        {
+            result = goal(lesson, game);
+            assert.deepEqual(result.actions, []);
+            assert.equal(result.lesson.praiseTick, game.tick + Math.round(PRAISE_DELAY / dt));
+        }
     }
 });
 
@@ -265,6 +278,7 @@ test('paused frames never simulate or repeat speech and a premature jump cannot 
     let game;
     let frame;
     let input;
+    let praise_tick;
 
     game = stepGame(initial, { start: true }, dt);
     input = { right: true, use: true, continue: true, lineReady: false };
@@ -274,9 +288,17 @@ test('paused frames never simulate or repeat speech and a premature jump cannot 
     assert.equal(frame.game.player, game.player);
     game = advance(frame.game, 4 * dt, proceed).game;
     assert.equal(game.tick, 3);
-    while (game.tutorial.lesson.beat === 'practice' && game.tick < 100)
+    while (game.tutorial.lesson.praiseTick == null && game.tick < 100)
         game = stepGame(game, input, dt);
-    assert.equal(game.grounded, true);
+    praise_tick = game.tutorial.lesson.praiseTick;
+    assert.equal(praise_tick, game.tick + Math.round(PRAISE_DELAY / dt));
+    while (game.tick < praise_tick)
+    {
+        assert.equal(game.tutorial.lesson.beat, 'practice');
+        assert.equal(game.grounded, true);
+        assert.equal(game.firstJumpTick, null);
+        game = stepGame(game, input, dt);
+    }
     assert.equal(game.tutorial.lesson.beat, 'success');
     frame = advance(game, 10 * dt, input);
     assert.equal(frame.game.tick, game.tick);
@@ -285,6 +307,10 @@ test('paused frames never simulate or repeat speech and a premature jump cannot 
     frame = advance(frame.game, 10 * dt, proceed);
     assert.equal(frame.game.tutorial.lesson.beat, 'explain');
     assert.deepEqual(frame.events, [say('tut2.jump')]);
+    game = stepGame(frame.game, proceed, dt);
+    game = stepGame(game, { use: true }, dt);
+    assert.equal(game.firstJumpTick, game.tick);
+    assert.equal(game.tutorial.lesson.praiseTick, game.tick + Math.round(PRAISE_DELAY / dt));
 });
 
 test('the Fire Orb in the second claw needs selection, and only a burn succeeds', () =>

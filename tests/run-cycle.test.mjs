@@ -5,6 +5,7 @@ import { bossDragonPose, dragonPose } from '../src/dragon.js';
 import { createGame, stepGame } from '../src/game.js';
 import { DEFAULTS as p, parseParams } from '../src/params.js';
 import { createDust, stepDust } from '../src/render/dust.js';
+import { PRAISE_DELAY } from '../src/tutorial.js';
 
 const dt = p.rules.step;
 const right = { right: true };
@@ -64,7 +65,7 @@ test('the tutorial runs before the first jump and holds its pose during feedback
 
     game = start(p, 'tutorial');
     game = stepGame(game, { continue: true, lineReady: true }, dt);
-    for (i = 0; i < 40 && game.tutorial.lesson.beat === 'practice'; i++)
+    for (i = 0; i < 40 + Math.round(PRAISE_DELAY / dt) && game.tutorial.lesson.beat === 'practice'; i++)
         game = stepGame(game, right, dt);
     assert.equal(game.tutorial.lesson.beat, 'success');
     pose = dragonPose(game, p, game.tick * dt);

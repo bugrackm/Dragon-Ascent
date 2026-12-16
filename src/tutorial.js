@@ -11,7 +11,7 @@ const lessons = [
     { name: 'ember' },
 ];
 
-// Seconds of play after a power-up works, so the player sees what it does before Zeryn pauses to praise it.
+// Give the player time to see the result before Zeryn pauses play.
 export const PRAISE_DELAY = 1.5;
 
 export function tutorialPaused(lesson)
@@ -111,11 +111,7 @@ function checkPractice(lesson, game, events)
     actions = [];
     lesson = { ...lesson };
     if (lesson.praiseTick == null && reachedGoal(lesson, game, events))
-    {
-        if (!lessons[lesson.index].pickup)
-            return (praise(lesson, true));
         lesson.praiseTick = game.tick + Math.round(PRAISE_DELAY / game.params.rules.step);
-    }
     if (lesson.praiseTick != null)
     {
         if (game.tick >= lesson.praiseTick)
