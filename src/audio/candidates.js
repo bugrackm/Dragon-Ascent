@@ -47,10 +47,53 @@ function jump({ speed }, variant)
     return (layers);
 }
 
+function downstroke(start, gain)
+{
+    return ([
+        noise(lowpass(780, 180), 0.074, gain * 0.55, { start, attack: 0.009, hold: 0.014 }),
+        tone('sine', 116, 84, 0.082, gain * 0.096, { start, attack: 0.007, hold: 0.012 }),
+        noise(bandpass(2400, 720, 1.2), 0.021, gain * 0.16, { start, attack: 0.002 }),
+        // Carry the pulse on speakers that lose the fundamental.
+        tone('triangle', 348, 252, 0.052, gain * 0.061, { start, attack: 0.005 }),
+    ]);
+}
+
+function ruffle(start, hz, gain)
+{
+    return ([
+        noise(bandpass(hz, 380, 1.3), 0.054, gain, { start, attack: 0.005, hold: 0.008 }),
+        noise(lowpass(670, 240), 0.048, gain * 0.8, { start, attack: 0.009 }),
+    ]);
+}
+
 function jumpBig(state, variant)
 {
     let layers;
 
+    if (variant === 'D')
+    {
+        return ([
+            ...downstroke(0, 0.86),
+            ...downstroke(0.07, 1),
+            noise(bandpass(1200, 480), 0.14, 0.09, { start: 0.124, attack: 0.022 }),
+        ]);
+    }
+    if (variant === 'E')
+    {
+        return ([
+            ...downstroke(0, 1.3),
+            noise(bandpass(430, 2900, 1.25), 0.25, 0.22, { start: 0.028, attack: 0.084, hold: 0.035 }),
+        ]);
+    }
+    if (variant === 'F')
+    {
+        return ([
+            tone('sine', 145, 86, 0.132, 0.115, { attack: 0.006, hold: 0.018 }),
+            ...ruffle(0, 1400, 0.4),
+            ...ruffle(0.051, 1850, 0.31),
+            ...ruffle(0.094, 1150, 0.26),
+        ]);
+    }
     layers = [
         wingBeat(0, 0.26), flap(0, 0.26),
         wingBeat(0.07, 0.32), flap(0.07, 0.32),
