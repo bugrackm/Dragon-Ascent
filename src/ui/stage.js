@@ -54,7 +54,7 @@ export function createStage(store, dispatch, get_flow)
     audio = createAudioBridge(document.querySelector('#mute-sound'), { store });
     speech = createSpeech(document, audio, store, flow.lang, flow.game.tutorial?.normalSeed ?? flow.game.seed);
     climbing = createInput(stage, document.querySelector('#item-slots'), document.querySelector('#skip-tutorial'),
-        () => mode() === 'normal' || mode() === 'tutorial', document.querySelector('#continue-tutorial'));
+        () => mode() === 'normal' || mode() === 'tutorial', document.querySelector('#continue-tutorial'), speech.press);
     input = flightInput(stage, climbing, mode);
     menus = createMenus(document, dispatch, audio);
     intro = createIntro(document, canvas, audio, dispatch, !store.current.progress.introSeen);

@@ -37,7 +37,7 @@ function setup()
     announcements = [];
     blips = [];
     writes = [];
-    root = {
+    root = Object.assign(new EventTarget(), {
         querySelector(selector)
         {
             if (selector === '#speech')
@@ -52,7 +52,7 @@ function setup()
                 },
             });
         },
-    };
+    });
     audio = {
         blip(pitch)
         {
@@ -67,7 +67,7 @@ function setup()
         },
     };
     update = createSpeech(root, audio, createSaveStore(storage), 'en', READY.seed);
-    return ({ button, balloon, proceed, parts, announcements, blips, writes, update });
+    return ({ root, button, balloon, proceed, parts, announcements, blips, writes, update });
 }
 
 function tap(button)
@@ -231,6 +231,35 @@ test('a timeout reads later at normal tutorial speed, then waits at praise', () 
     ui.update(game, [], 100, false);
     assert.equal(ui.parts['.spoken'].textContent, translate('en', 'tut2.run_ok'));
     assert.equal(ui.proceed.hidden, false);
+});
+
+test('a double click reveals a held line and stops letter sounds', () =>
+{
+    let ui;
+    let game;
+    let time;
+    let blips;
+    let click;
+
+    ui = setup();
+    game = stepGame(createGame('next', READY.params, READY.viewHeight, 'tutorial'), { start: true }, READY.params.rules.step);
+    ui.update(game, game.events, 4 / 20, false);
+    blips = ui.blips.length;
+    for (time of [100, 451, 801])
+    {
+        click = Object.assign(new Event('click', { cancelable: true }), { detail: 1 });
+        Object.defineProperty(click, 'timeStamp', { value: time });
+        ui.root.dispatchEvent(click);
+        if (time < 801)
+        {
+            assert.equal(ui.proceed.hidden, true);
+            assert.equal(ui.parts['.spoken'].textContent, 'Firs');
+        }
+    }
+    assert.equal(ui.proceed.hidden, false);
+    assert.equal(ui.parts['.spoken'].textContent, translate('en', 'tut2.run'));
+    ui.update(game, [], 1, false);
+    assert.equal(ui.blips.length, blips);
 });
 
 test('switching language updates visible speech, paused lessons and new purchase lines', () =>

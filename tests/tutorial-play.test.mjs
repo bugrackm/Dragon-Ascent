@@ -29,13 +29,18 @@ function steer(game)
         return ({});
     vx = game.player.vx;
     distance = platformX(target, game.tick * dt) + target.width / 2 - game.player.x;
-    distance -= vx * Math.abs(vx) / (2 * DEFAULTS.decel);
+    // Leave room to brake when a practice window carries momentum into the next lesson.
+    distance -= vx * Math.abs(vx) / (2 * DEFAULTS.decel * 0.7);
     return ({ left: distance < -8, right: distance > 8 });
 }
 
-function press(ui, code)
+function press(ui, code, time_stamp = 0, repeat = false)
 {
-    ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code }));
+    let event;
+
+    event = Object.assign(new Event('keydown'), { code, repeat });
+    Object.defineProperty(event, 'timeStamp', { value: time_stamp });
+    ui.events.dispatchEvent(event);
 }
 
 function practice(ui, game, step)
@@ -221,4 +226,34 @@ test('early keys and stage presses cannot continue, button clicks and touch hint
     press(ui, 'KeyD');
     ui.view.frame(5150);
     assert.equal(hint.textContent, translate('en', 'hint.move.keys'));
+});
+
+test('double Space reveals the explanation and double Enter reveals the praise', async (t) =>
+{
+    let ui;
+    let button;
+    let spoken;
+    let i;
+
+    ui = await start(t, 'double-key', []);
+    button = ui.root.querySelector('#continue-tutorial');
+    spoken = ui.root.querySelector('#speech .speech-line .spoken');
+    press(ui, 'Space', 20);
+    press(ui, 'Space', 120, true);
+    assert.equal(button.hidden, true);
+    press(ui, 'Space', 170);
+    assert.equal(button.hidden, false);
+    assert.equal(spoken.textContent, translate('en', 'tut2.run'));
+    ui.view.frame(180);
+    assert.equal(ui.view.game.tutorial.lesson.beat, 'explain');
+    press(ui, 'Enter', 190);
+    press(ui, 'KeyD', 190);
+    for (i = 12; i < 240 && ui.view.game.tutorial.lesson.beat !== 'success'; i++)
+        ui.view.frame(i * dt * 1000);
+    assert.equal(ui.view.game.tutorial.lesson.beat, 'success');
+    press(ui, 'Enter', 4100);
+    assert.equal(button.hidden, true);
+    press(ui, 'Enter', 4310);
+    assert.equal(button.hidden, false);
+    assert.equal(spoken.textContent, translate('en', 'tut2.run_ok'));
 });

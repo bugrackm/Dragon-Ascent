@@ -10,7 +10,7 @@ const slot_keys = new Map([
   ['Digit1', 0], ['Numpad1', 0], ['Digit2', 1], ['Numpad2', 1],
 ]);
 
-export function createInput(stage, slot_group, skip_button, playing = () => true, continue_button)
+export function createInput(stage, slot_group, skip_button, playing = () => true, continue_button, speech_press)
 {
   const pointers = new Map();
   const keys = new Map();
@@ -160,6 +160,8 @@ export function createInput(stage, slot_group, skip_button, playing = () => true
       proceed = true;
       return;
     }
+    if (startKeys.has(event.code) && speech_press?.(event.timeStamp, 'key'))
+      return;
     if (direction) keys.set(event.code, { direction, order: ++order });
     if (startKeys.has(event.code)) start = true;
     if (useKeys.has(event.code)) use = true;
