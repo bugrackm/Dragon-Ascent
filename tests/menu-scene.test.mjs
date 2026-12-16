@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bossDragonPose, FLAP_FRAME_TIME } from '../src/dragon.js';
-import { dragonSkin, DRAGON_SKINS, DRAGON_STAGES } from '../src/dragon-skins.js';
-import { DEFAULTS, parseParams } from '../src/params.js';
-import { createMenuPainter, drawMenuDragon, fitMenuView } from '../src/render/menu.js';
+import { createMenuPainter, fitMenuView } from '../src/render/menu.js';
 import { createMenuParticles, stepMenuParticles } from '../src/render/menu-particles.js';
 import { loadSave, writeSave } from '../src/save.js';
 import { resolveMenuTheme } from '../src/theme.js';
@@ -126,55 +123,13 @@ test('particle pools reuse every slot, follow the painted anchors and replay for
     }
 });
 
-test('the menu samples the active atlas at boss hover frame boundaries for every stage', () =>
-{
-    let game;
-    let stage;
-    let ctx;
-    let drawn;
-    let params;
-    let skin;
-    let expected;
-    let frame;
-    let i;
-    let time;
-
-    game = {
-        tick: 0, grounded: false, params: DEFAULTS,
-        player: { vx: 0, dashUntil: 0, flap_phase: 0, flap_rate: 1 },
-    };
-    ctx = {
-        save() {}, restore() {}, translate() {},
-        drawImage(...args)
-        {
-            drawn = args;
-        },
-    };
-    for (stage = 0; stage < 4; stage++)
-    {
-        params = parseParams('?skin=emerald', { ...loadSave(), dragon: { stage } });
-        skin = dragonSkin(params);
-        expected = stage === 3 ? DRAGON_SKINS.emerald : DRAGON_STAGES[stage];
-        assert.equal(skin, expected);
-        for (i = 0; i < 16; i++)
-        {
-            time = i * FLAP_FRAME_TIME / 2;
-            drawMenuDragon(ctx, skin, skin.atlas, 390, 844, time);
-            frame = expected.frames[bossDragonPose(game, time).frame];
-            assert.deepEqual(drawn.slice(0, 5), [expected.atlas, frame.x, frame.y, frame.w, frame.h]);
-            assert.ok(drawn[7] >= 390 * 0.27 && drawn[7] < 390 * 0.34);
-        }
-    }
-});
-
-test('a still menu loads on demand, reacts to live system changes and sleeps while hidden', (t) =>
+test('a still menu draws only the painting, reacts to system changes and sleeps while hidden', (t) =>
 {
     let scheme;
     let loaded;
     let drawn;
     let ctx;
     let paint;
-    let skin;
 
     scheme = { matches: false };
     loaded = [];
@@ -187,6 +142,7 @@ test('a still menu loads on demand, reacts to live system changes and sleeps whi
         naturalWidth = 768;
         set src(path)
         {
+            this.path = path;
             loaded.push(path);
         }
     };
@@ -198,27 +154,30 @@ test('a still menu loads on demand, reacts to live system changes and sleeps whi
     });
     ctx = {
         canvas: { width: 780, height: 1688 },
-        save() {}, restore() {}, setTransform() {}, translate() {},
+        save() {}, restore() {}, setTransform() {},
         drawImage(...args)
         {
             drawn.push(args);
         },
     };
-    skin = DRAGON_STAGES[0];
     paint = createMenuPainter(ctx, 'sky');
-    paint('auto', skin, skin.atlas, 1, 390, 844);
+    paint('auto', 1, 390, 844);
     assert.equal(loaded.length, 0);
     document.hidden = false;
-    paint('auto', skin, skin.atlas, 1, 390, 844);
-    paint('auto', skin, skin.atlas, 1, 390, 844);
+    paint('auto', 1, 390, 844);
+    paint('auto', 1, 390, 844);
     assert.deepEqual(loaded, ['assets/menu/light.webp']);
-    assert.equal(drawn.length, 2);
+    assert.equal(drawn.length, 1);
+    assert.equal(drawn[0][0].path, 'assets/menu/light.webp');
+    assert.equal(drawn[0].length, 5);
     scheme.matches = true;
-    paint('auto', skin, skin.atlas, 1, 390, 844);
+    paint('auto', 1, 390, 844);
     assert.deepEqual(loaded, ['assets/menu/light.webp', 'assets/menu/dark.webp']);
-    assert.deepEqual(drawn[1], drawn[3]);
+    assert.equal(drawn.length, 2);
+    assert.equal(drawn[1][0].path, 'assets/menu/dark.webp');
+    assert.equal(drawn[1].length, 5);
     paint(null);
-    paint('light', skin, skin.atlas, 1, 390, 844);
+    paint('light', 1, 390, 844);
     assert.equal(loaded.length, 2);
-    assert.deepEqual(drawn[0], drawn[4]);
+    assert.deepEqual(drawn[0], drawn[2]);
 });

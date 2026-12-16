@@ -1,6 +1,4 @@
-import { FLAP_FRAMES, FLAP_FRAME_TIME, flapFrameIndex } from '../dragon.js';
 import { resolveMenuTheme } from '../theme.js';
-import { drawAnchored } from './sprites.js';
 import { createMenuEffects } from './menu-effects.js';
 
 const TAU = 2 * Math.PI;
@@ -23,28 +21,6 @@ export function fitMenuView(view, width, height, dark, time)
         view.left = -Math.min(crop * 0.72, view.w * 0.232);
 }
 
-export function drawMenuDragon(ctx, skin, atlas, width, height, time)
-{
-    let frame;
-    let reference;
-    let phase;
-    let beat;
-    let scale;
-    let x;
-    let y;
-
-    frame = skin.frames[FLAP_FRAMES[flapFrameIndex(time) % FLAP_FRAMES.length]];
-    reference = skin.frames[FLAP_FRAMES[0]];
-    scale = width * 0.31 / skin.frames[FLAP_FRAMES[1]].w;
-    phase = time * TAU / 6;
-    beat = time / (FLAP_FRAME_TIME * FLAP_FRAMES.length);
-    x = width * 0.208 + Math.min(12, width * 0.03) * Math.sin(phase);
-    y = height * 0.27 + 8 * Math.sin(phase * 2) - 2.5 * Math.sin(beat * TAU);
-    x += (reference.anchor_x - reference.w / 2) * scale;
-    y += (reference.foot_y - reference.h / 2) * scale;
-    drawAnchored(ctx, atlas, frame, x, y, frame.anchor_x, frame.foot_y, scale, false);
-}
-
 function loadPainting(theme)
 {
     let image;
@@ -64,7 +40,6 @@ export function createMenuPainter(ctx, seed)
     let elapsed;
     let still;
     let last_image;
-    let last_atlas;
 
     scheme = window.matchMedia('(prefers-color-scheme: dark)');
     reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -73,7 +48,7 @@ export function createMenuPainter(ctx, seed)
     view = {};
     elapsed = 0;
 
-    return (function drawMenu(choice, skin, atlas, dt, width, height)
+    return (function drawMenu(choice, dt, width, height)
     {
         let theme;
         let image;
@@ -82,7 +57,6 @@ export function createMenuPainter(ctx, seed)
         if (!choice)
         {
             still = false;
-            last_atlas = null;
             return;
         }
         if (document.hidden)
@@ -92,11 +66,10 @@ export function createMenuPainter(ctx, seed)
         image = paintings[theme];
         if (!image.complete || !image.naturalWidth)
             image = null;
-        if (still && reduced.matches && image === last_image && atlas === last_atlas
+        if (still && reduced.matches && image === last_image
             && width === view.width && height === view.height)
             return;
         last_image = image;
-        last_atlas = atlas;
         still = reduced.matches;
         if (!still)
             elapsed += Math.min(dt, 0.1);
@@ -118,8 +91,6 @@ export function createMenuPainter(ctx, seed)
             ctx.fillStyle = '#192643';
             ctx.fillRect(0, 0, width, height);
         }
-        if (atlas)
-            drawMenuDragon(ctx, skin, atlas, width, height, time);
         ctx.restore();
     });
 }

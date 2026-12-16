@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { afterStep, createFlow, menuOptions, transition } from '../src/app-flow.js';
+import { afterStep, createFlow, menuOptions, menuTheme, transition } from '../src/app-flow.js';
 import { UPGRADES, evolveCost, stageAbilities, upgradeCost } from '../src/evolution.js';
 import { stepGame } from '../src/game.js';
 import { resolveLanguage } from '../src/i18n.js';
@@ -205,6 +205,39 @@ test('subscreens close on Back or Escape and feature gates respect saved Wardens
     assert.deepEqual(menuOptions(menu.save, flags), { intro: true, wardens: true, locked: true });
     unlocked = loadSave({ getItem: () => '{"version":1,"progress":{"bossUnlocked":true}}' });
     assert.equal(menuOptions(unlocked, flags).locked, false);
+});
+
+test('menu panels keep the selected painting and pause panels keep the game', () =>
+{
+    let menu;
+    let settings;
+    let confirm;
+    let action;
+    let panel;
+    let paused;
+
+    menu = returning();
+    menu.save.progress.bossUnlocked = true;
+    assert.equal(menuTheme(menu), 'auto');
+    for (action of ['settings', 'dragon', 'wardens'])
+    {
+        panel = transition(menu, action);
+        assert.equal(menuTheme(panel), 'auto');
+        assert.equal(menuTheme(transition(panel, 'back')), 'auto');
+    }
+    settings = transition(transition(menu, 'settings'), 'theme', 'dark');
+    assert.equal(menuTheme(settings), 'dark');
+    confirm = transition(settings, 'reset');
+    assert.equal(menuTheme(confirm), 'dark');
+    assert.equal(menuTheme(transition(confirm, 'cancel')), 'dark');
+    assert.equal(menuTheme(transition(settings, 'back')), 'dark');
+
+    paused = transition(transition(menu, 'climb'), 'pause');
+    settings = transition(transition(paused, 'settings'), 'theme', 'dark');
+    assert.equal(menuTheme(settings), null);
+    assert.equal(menuTheme(transition(settings, 'reset')), null);
+    assert.equal(menuTheme(transition(settings, 'back')), null);
+    assert.equal(menuTheme(transition(paused, 'resume')), null);
 });
 
 test('catalog drives prices, poor states, pips and the preview of the next stage', () =>

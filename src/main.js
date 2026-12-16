@@ -1,4 +1,4 @@
-import { afterStep, createFlow, transition } from './app-flow.js';
+import { afterStep, createFlow, menuTheme, transition } from './app-flow.js';
 import { resolveLanguage } from './i18n.js';
 import { createRenderer } from './render/index.js';
 import { createSaveStore } from './save.js';
@@ -41,8 +41,7 @@ function present(dt, events)
 {
   if (!updateUi(flow, dt, events))
     return;
-  render(flow.game, alpha, dt, flow.screen !== 'play', flow.lang,
-    flow.screen === 'main' ? flow.save.settings.theme : null);
+  render(flow.game, alpha, dt, flow.screen !== 'play', flow.lang, menuTheme(flow));
   death_log?.show(flow.screen !== 'over');
 }
 

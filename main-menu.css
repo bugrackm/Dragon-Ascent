@@ -20,7 +20,7 @@
 
 #main header {
     margin-top: 1dvh;
-    margin-left: 33%;
+    justify-self: center;
     width: 57%;
     align-self: start;
 }
