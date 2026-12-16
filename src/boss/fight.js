@@ -31,7 +31,7 @@ export function createFight(seed, params, height = params.rules.minViewHeight, i
         state: 'running', tick: 0, viewHeight: height, accumulator: 0, danger: 1,
         boss: { x, y: height * 0.22, drift: 0, phase: 1, hp: warden.hp, maxHp: warden.hp,
             scale, rx: box.w * scale / 2, ry: box.h * scale / 2, hitTick: -100, phaseTick: -100, impacts: [] },
-        player: { x, y: height * 0.74, facing: 1, rising: false, hearts: 3,
+        player: { x, y: height * 0.74, facing: 1, rising: false, hearts: 3, hitTick: -100,
             flap_phase: 0, flap_rate: 1,
             immuneUntil: 0, dashUntil: 0, dashReady: 0, dx: 0, dy: 0, vx: 0 },
         shots: [], fired: 0, hits: 0, attack: null, nextAttack: 150, nextKind: warden.first,
@@ -203,6 +203,7 @@ function checkHits(game)
         else if (dx * dx + dy * dy > 1)
             continue;
         player.hearts--;
+        player.hitTick = game.tick;
         player.immuneUntil = game.tick + 144;
         game.events.push({ type: 'player_hit', kind: hazard.kind });
         if (player.hearts === 0)
