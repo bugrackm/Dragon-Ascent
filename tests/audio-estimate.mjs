@@ -9,7 +9,7 @@ import { rhythmBuffer } from '../src/audio/synth.js';
 import { randomSource } from '../src/audio/variants.js';
 import { STATES } from '../tools/audio-levels-render.js';
 
-const RATE = 48000;
+export const RATE = 48000;
 const TAU = 2 * Math.PI;
 const context = {
     sampleRate: RATE,
@@ -211,7 +211,7 @@ function compress(samples, level)
     samples.fill(0, samples.length - 288);
 }
 
-export function estimate(name, variant)
+export function renderDry(name, variant)
 {
     let sound, rng, bank, samples, level;
 
@@ -223,5 +223,13 @@ export function estimate(name, variant)
         mix(samples, layer, sound.loop, bank, rng);
     level = DEFAULT_VOLUMES.master * DEFAULT_VOLUMES.sfx * 10 ** (sound.variants[variant] / 20);
     compress(samples, level);
+    return (samples);
+}
+
+export function estimate(name, variant)
+{
+    let samples;
+
+    samples = renderDry(name, variant);
     return (measureLoudness([samples], RATE));
 }

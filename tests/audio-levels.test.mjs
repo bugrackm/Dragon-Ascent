@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CATALOG, LEVEL_CLASSES } from '../src/audio/catalog.js';
 import { recipe } from '../src/audio/recipes.js';
-import { estimate } from './audio-estimate.mjs';
+import { estimate, RATE, renderDry } from './audio-estimate.mjs';
 import { readOptions, variantsFor } from '../tools/audio-levels-render.js';
 
 test('audio level debug URLs select catalogue sounds, zero-based layers and the raw chain', () =>
@@ -58,6 +58,23 @@ test('level controls select an individual candidate and validate its own layer c
         assert.throws(() => readOptions(query), RangeError);
 });
 
+test('new big jump variants render identically from the same seed and end within 450 ms', () =>
+{
+    let variant, samples, last, layer;
+
+    for (variant of ['D', 'E', 'F'])
+    {
+        samples = renderDry('jump_big', variant);
+        assert.deepEqual(samples, renderDry('jump_big', variant));
+        last = samples.length - 1;
+        while (last >= 0 && samples[last] === 0)
+            last--;
+        assert.ok(last >= 0 && last < RATE * 0.45);
+        for (layer of recipe('jump_big', { variation: 0.999 }, variant))
+            assert.ok(layer.start + layer.dur <= 0.45);
+    }
+});
+
 test('all browser candidates meet class and peak targets in the Node dry estimate', () =>
 {
     let results, reference, target, error, levels, label, options;
@@ -76,7 +93,7 @@ test('all browser candidates meet class and peak targets in the Node dry estimat
             results.push({ sound, name, variant, levels });
         }
     }
-    assert.equal(results.length, 50);
+    assert.equal(results.length, 53);
     for (const result of results)
     {
         target = LEVEL_CLASSES[result.sound.class];

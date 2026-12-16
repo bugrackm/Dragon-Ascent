@@ -57,9 +57,9 @@ test('every variant has deterministic valid layers at the limits of its state', 
     for (const [name, sound] of Object.entries(CATALOG))
     {
         expected = 'B';
-        if (name === 'jump')
+        if (name === 'jump' || name === 'jump_big')
             expected = 'D';
-        if (name === 'jump_big' || name === 'fire_breath')
+        if (name === 'fire_breath')
             expected = 'C';
         if (name === 'boost' || name === 'talk_blip' || name === 'fire_start' || name === 'fire_end')
             expected = 'A';
@@ -105,6 +105,32 @@ test('new jump candidates have distinct attacks and finish between jumps at thre
     assert.ok(muted[1].f1 < muted[1].f0 && muted[1].f0 < 200);
 });
 
+test('big jump adds a double beat, a lifting sweep and a triple flap', () =>
+{
+    let beats, sweep, flaps, layer;
+
+    assert.deepEqual(Object.keys(CATALOG.jump_big.variants), ['A', 'B', 'C', 'D', 'E', 'F']);
+    assert.equal(CATALOG.jump_big.class, 'medium');
+    beats = [];
+    for (layer of recipe('jump_big'))
+    {
+        if (layer.kind === 'tone' && layer.f0 <= 120 && layer.f1 >= 80 && layer.f1 < layer.f0)
+            beats.push(layer.start);
+    }
+    assert.deepEqual(beats, [0, 0.07]);
+    sweep = recipe('jump_big', {}, 'E').at(-1);
+    assert.equal(sweep.filter.type, 'bandpass');
+    assert.ok(sweep.filter.f1 > sweep.filter.f0);
+    flaps = [];
+    for (layer of recipe('jump_big', {}, 'F'))
+    {
+        if (layer.filter?.type === 'bandpass')
+            flaps.push(layer.start);
+    }
+    assert.equal(flaps.length, 3);
+    assert.ok(flaps[0] < flaps[1] && flaps[1] < flaps[2]);
+});
+
 test('Fire Orb C has two ongoing crackles and a separate ignition and ending', () =>
 {
     let loop;
@@ -131,7 +157,7 @@ test('invalid, missing and inherited choices fall back independently', () =>
         assert.deepEqual(parseVariants(json), {});
     picks = parseVariants('{"jump":"A","coin":"C","boost":"B","__proto__":"A"}');
     assert.deepEqual(picks, { jump: 'A', coin: 'C' });
-    assert.equal(variantFor('jump_big', picks.jump_big), 'C');
+    assert.equal(variantFor('jump_big', picks.jump_big), 'D');
     assert.deepEqual(recipe('coin', { variant: 'bad' }), recipe('coin'));
 });
 
@@ -160,7 +186,7 @@ test('counter hashes spread plays while keeping pitch, sweep and jitter in bound
     assert.equal(values.size, 100);
     assert.notEqual(varied[0].filter.f1, base[0].filter.f1);
     assert.notEqual(varied[2].start, base[2].start);
-    assert.notEqual(varied[4].f1, base[4].f1);
+    assert.notEqual(varied[1].f1, base[1].f1);
 });
 
 function energy(samples)
