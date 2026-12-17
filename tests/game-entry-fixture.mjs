@@ -32,7 +32,14 @@ async function boot(t, search, storage, setup)
         if (!elements.has(selector))
         {
             elements.set(selector, Object.assign(new EventTarget(), {
-                dataset: {}, style: {}, append() {}, focus() { root.activeElement = this; }, setAttribute(name, value) { this[name] = value; },
+                dataset: {},
+                style: {
+                    setProperty(name, value)
+                    {
+                        this[name] = value;
+                    },
+                },
+                append() {}, focus() { root.activeElement = this; }, setAttribute(name, value) { this[name] = value; },
                 querySelector: (child) => root.querySelector(selector + ' ' + child), querySelectorAll: () => [],
             }));
         }

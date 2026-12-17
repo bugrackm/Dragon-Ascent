@@ -162,8 +162,8 @@
         <button data-action="back" data-i18n="common.back"></button>
       </section>
       <section tabindex="-1" class="panel" id="boss-result" aria-labelledby="verdict" hidden>
-        <p class="divider" id="opponent"></p>
         <h2 id="verdict"></h2>
+        <p class="divider" id="opponent"></p>
         <p id="fight-time"></p>
         <span id="prize"><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span></span>
         <button class="primary" data-action="again" data-i18n="over.again"></button>
@@ -178,10 +178,8 @@
         <button data-action="skip" data-i18n="tut.skip"></button>
       </section>
       <section tabindex="-1" class="panel" id="dragon" aria-labelledby="dragon-title" hidden>
-        <header>
-          <h2 id="dragon-title" data-i18n="dragon.title"></h2>
-          <span class="wallet"><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span></span>
-        </header>
+        <h2 id="dragon-title" data-i18n="dragon.title"></h2>
+        <span class="wallet"><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span></span>
         <div id="species"></div>
         <div class="crest"><img alt="" draggable="false"></div>
         <div><h3 id="stage-name"></h3><span id="stage-number"></span></div>
@@ -192,34 +190,50 @@
         </button>
         <small id="poor" data-i18n="dragon.poor"></small>
         <p id="legend" data-i18n="dragon.max" hidden></p>
-        <h3 class="divider" data-i18n="dragon.upgrades"></h3>
+        <div class="meander" aria-hidden="true"></div>
+        <h3 data-i18n="dragon.upgrades"></h3>
         <div id="upgrades"></div>
         <button data-action="back" data-i18n="common.back"></button>
       </section>
       <section tabindex="-1" class="panel" id="settings" aria-labelledby="settings-title" hidden>
         <h2 id="settings-title" data-i18n="settings.title"></h2>
-        <div class="pair">
-          <span data-i18n="settings.language"></span>
-          <div class="choices">
-            <button data-action="language" data-value="tr" lang="tr">TR</button>
-            <button data-action="language" data-value="en" lang="en">EN</button>
+        <div class="setting-group" role="group" aria-labelledby="appearance-title">
+          <h3 id="appearance-title" data-i18n="settings.appearance"></h3>
+          <div class="slot pair">
+            <span class="setting-name" id="language-label" data-i18n="settings.language"></span>
+            <div class="choices" role="group" aria-labelledby="language-label">
+              <button data-action="language" data-value="tr" lang="tr">TR</button>
+              <button data-action="language" data-value="en" lang="en">EN</button>
+            </div>
+          </div>
+          <div class="slot" role="group" aria-labelledby="theme-label">
+            <div class="setting-name" id="theme-label" data-i18n="settings.theme"></div>
+            <div class="choices">
+              <button data-action="theme" data-value="auto" data-i18n="settings.auto"></button>
+              <button data-action="theme" data-value="light" data-i18n="settings.light"></button>
+              <button data-action="theme" data-value="dark" data-i18n="settings.dark"></button>
+            </div>
           </div>
         </div>
-        <div role="group" aria-labelledby="theme-label">
-          <div id="theme-label" data-i18n="settings.theme"></div>
-          <div class="choices">
-            <button data-action="theme" data-value="auto" data-i18n="settings.auto"></button>
-            <button data-action="theme" data-value="light" data-i18n="settings.light"></button>
-            <button data-action="theme" data-value="dark" data-i18n="settings.dark"></button>
+        <div class="meander" aria-hidden="true"></div>
+        <div class="setting-group" role="group" aria-labelledby="sound-title">
+          <h3 id="sound-title" data-i18n="settings.audio"></h3>
+          <label class="slot volume">
+            <span class="setting-name" data-i18n="settings.music"></span>
+            <input type="range" min="0" max="100" id="music">
+            <span id="music-value"></span>
+          </label>
+          <label class="slot volume">
+            <span class="setting-name" data-i18n="settings.effects"></span>
+            <input type="range" min="0" max="100" id="sfx">
+            <span id="sfx-value"></span>
+          </label>
+          <div class="slot pair">
+            <span class="setting-name" data-i18n="settings.sound"></span>
+            <button data-action="sound" role="switch" aria-checked="true" data-i18n-label="settings.sound"></button>
           </div>
         </div>
-        <label><span class="pair"><span data-i18n="settings.music"></span><span id="music-value"></span></span>
-          <input type="range" min="0" max="100" id="music">
-        </label>
-        <label><span class="pair"><span data-i18n="settings.effects"></span><span id="sfx-value"></span></span>
-          <input type="range" min="0" max="100" id="sfx">
-        </label>
-        <div class="pair"><span data-i18n="settings.sound"></span><button data-action="sound" role="switch" aria-checked="true" data-i18n-label="settings.sound"></button></div>
+        <div class="meander" aria-hidden="true"></div>
         <button class="danger" data-action="reset" data-i18n="settings.reset"></button>
         <button data-action="back" data-i18n="common.back"></button>
       </section>
@@ -237,8 +251,8 @@
         <small data-i18n="pause.bank_note"></small>
       </section>
       <section tabindex="-1" class="panel" id="over" aria-labelledby="result" hidden>
-        <p class="divider" id="record" data-i18n="over.new_best"></p>
         <h2 id="result"></h2>
+        <p class="divider" id="record" data-i18n="over.new_best"></p>
         <p id="cause"></p>
         <div id="reward">
           <div><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span id="earned"></span></div>
