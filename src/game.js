@@ -10,7 +10,7 @@ import { jumpHeight, jumpSpeed, stepPlayer } from './physics.js';
 import { hashString } from './rng.js';
 import { canRetry } from './status.js';
 import { tutorialPaused } from './tutorial.js';
-import { retryEmber, TUTORIAL_SEED, tutorialTower, updateTutorial } from './tutorial-run.js';
+import { TUTORIAL_SEED, tutorialTower, updateTutorial } from './tutorial-run.js';
 import { enemyInteractions } from './world/enemies.js';
 import { platformState } from './world/platforms.js';
 import { createTower, updateTower } from './world/tower.js';
@@ -52,7 +52,7 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight, mode = '
   if (mode === 'tutorial')
   {
     tower = tutorialTower(p);
-    tutorial = { normalSeed: seed, landing: tower.highest, lesson: null, awake: false };
+    tutorial = { normalSeed: seed, landing: tower.highest, lesson: null };
     seed = TUTORIAL_SEED;
     start_item = null;
   }
@@ -194,6 +194,14 @@ function startGame(game)
   return ({ ...game, state: 'running', events: [] });
 }
 
+function resetPractice(game)
+{
+  let fresh;
+
+  fresh = createGame(game.tutorial.normalSeed, game.params, game.viewHeight, 'tutorial');
+  return ({ ...fresh, state: 'running', tick: game.tick, accumulator: game.accumulator });
+}
+
 export function stepGame(game, input, dt)
 {
   let next;
@@ -205,19 +213,17 @@ export function stepGame(game, input, dt)
   {
     if (!input.skip && !input.continue)
       return ({ ...game, events: [] });
-    next = updateTutorial({ ...game, events: [] }, input);
+    next = { ...game, events: [] };
   }
-  else if (game.state === 'dead' && input.start && canRetry(game, dt))
-    return (retryEmber(game));
   else
   {
     if (game.tutorial.lesson?.step === 'run' && input.use)
       input = { ...input, use: false };
     next = stepRun(game, input, dt);
-    if (next.state === 'ready' || (next.state === 'dead' && game.tutorial.awake))
+    if (next.state === 'ready')
       return (next);
-    next = updateTutorial(next, input);
   }
+  next = updateTutorial(next, input, resetPractice);
   if (next.tutorial.lesson.step !== 'finish')
     return (next);
   normal = createGame(game.tutorial.normalSeed, game.params, game.viewHeight);
@@ -330,7 +336,7 @@ function stepRun(game, input, dt)
   emitPlatformEvents(events, tower.platforms, time, tick * dt, cameraY, deathLine);
   death_history = trackDeathHistory(game, player, landing, result.events.landingX, events, tick, dt);
   death_cause = null;
-  if (state === 'dead' && (!game.tutorial || game.tutorial.awake))
+  if (state === 'dead' && !game.tutorial)
   {
     death_cause = classifyDeath(death_history, tick, player.y, p.floorGap, dt);
     events.push({ type: 'death', floor, cause: death_cause });

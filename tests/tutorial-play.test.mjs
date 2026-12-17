@@ -6,7 +6,7 @@ import { platformX } from '../src/world/platforms.js';
 import { boot } from './game-entry-fixture.mjs';
 
 const dt = DEFAULTS.rules.step;
-const steps = ['run', 'jump', 'speed', 'wall', 'boost', 'magnet', 'wings', 'fire', 'dash', 'ember'];
+const steps = ['run', 'jump', 'leap', 'boost', 'magnet', 'wings', 'fire', 'dash'];
 
 function steer(game)
 {
@@ -50,19 +50,20 @@ function practice(ui, game, step)
 
     if (game.grounded)
     {
-        press(ui, 'KeyD');
-        if (step === 'jump')
+        if (step === 'run' || step === 'jump' || step === 'leap')
+            press(ui, 'KeyD');
+        if (step !== 'run')
             press(ui, 'Space');
         return;
     }
     slot = game.inventory.slots.indexOf(step);
-    if (slot >= 0 && (step !== 'fire' || game.tower.enemies[0]?.y >= game.cameraY))
+    if (slot >= 0 && (step !== 'fire' || game.tower.enemies.at(-1)?.y >= game.cameraY))
     {
         press(ui, 'Digit' + (slot + 1));
         press(ui, 'Space');
         return;
     }
-    if (['speed', 'wall', 'ember'].includes(step))
+    if (step === 'leap')
         movement = { right: true };
     else
         movement = steer(game);
@@ -105,6 +106,12 @@ function observe(game, lines, actions, seen)
     {
         if (!platform.pickup || seen.has(platform.pickup.kind))
             continue;
+        assert.ok(game.grounded);
+        assert.equal(game.firstJumpTick, null);
+        assert.equal(game.floor, 0);
+        assert.equal(game.player.y, 0);
+        assert.equal(game.player.vx, 0);
+        assert.equal(game.player.vy, 0);
         assert.ok(platform.backbone);
         assert.equal(platform.index, Math.round(-game.player.y / DEFAULTS.floorGap) + 3);
         assert.equal(platform.pickup.y, platform.y - DEFAULTS.rules.pickupHeight);
@@ -147,7 +154,7 @@ function playFrame(ui, game)
     }
 }
 
-test('the scripted player reads and completes all ten lessons without a timeout in under 120 seconds', async (t) =>
+test('the scripted player reads and completes all eight lessons without a timeout in under 120 seconds', async (t) =>
 {
     let ui;
     let saves;
@@ -172,7 +179,7 @@ test('the scripted player reads and completes all ten lessons without a timeout 
             break;
         assert.equal(game.state, 'running');
         lesson = game.tutorial.lesson;
-        assert.equal(game.scroll.speed, game.tutorial.awake ? DEFAULTS.scroll0 : 0);
+        assert.equal(game.scroll.speed, 0);
         observe(game, lines, actions, seen);
         playFrame(ui, game);
         ui.view.frame(i * dt * 1000);
