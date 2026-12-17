@@ -17,7 +17,8 @@
     <header id="hud" hidden>
       <div id="boss-health" hidden>
         <label for="boss-hp"></label>
-        <div class="speed-track"><progress id="boss-hp"></progress></div>
+        <canvas id="boss-gauge" aria-hidden="true"></canvas>
+        <progress id="boss-hp"></progress>
       </div>
       <div class="floor-counter"><span data-i18n="hud.floor">Floor</span> <strong id="floor">0</strong></div>
       <div class="speed-row">
