@@ -74,7 +74,7 @@ test('atlas failure leaves three labelled cards without portraits', async (t) =>
         assert.equal(row.querySelector('canvas').hidden, true);
     }
     assert.equal(cards.children[0].querySelector('h3').textContent, 'Menderes');
-    save.dragon.stage = 3;
+    save.dragons.zeryn.stage = 3;
     await showWardens(root, save, 'tr');
     assert.equal(cards.children[0].querySelector('button').disabled, false);
     assert.equal(cards.children[0].querySelector('button').textContent, 'Dövüş');

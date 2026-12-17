@@ -1,3 +1,4 @@
+import { SPECIES } from '../src/species.js';
 import { WARDENS } from '../src/boss/wardens.js';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
@@ -142,6 +143,8 @@ function dynamicNames(names)
     let id;
     let i;
 
+    for (entry of Object.values(SPECIES))
+        names.add(entry.nameKey);
     for (entry of WARDENS)
     {
         names.add('boss.' + entry.id);

@@ -198,7 +198,7 @@ test('final evolution moves focus from the hidden button to the Dragon panel', a
 
     ui = await boot(t, '?seed=focus', returningStorage());
     save = loadSave();
-    save.dragon.stage = 3;
+    save.dragons.zeryn.stage = 3;
     ui.root.querySelector('#abilities').children = Array(3).fill(ui.root.querySelector('#test-ability'));
     ui.root.querySelector('#upgrades').children = Array(2).fill(ui.root.querySelector('#test-upgrade'));
     evolve = ui.root.querySelector('[data-action="evolve"]');

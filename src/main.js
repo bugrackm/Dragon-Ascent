@@ -1,3 +1,4 @@
+import { selectedStage } from './species.js';
 import { afterStep, createFlow, menuTheme, transition } from './app-flow.js';
 import { resolveLanguage } from './i18n.js';
 import { createRenderer } from './render/index.js';
@@ -77,7 +78,7 @@ function dispatch(action, value)
     speech.clear(action === 'confirm');
   if (action === 'evolve' || action === 'upgrade')
   {
-    stage = flow.save.dragon.stage;
+    stage = selectedStage(flow.save);
     if (action === 'evolve')
       events.push({ type: 'milestone', floor: stage * rules.milestoneEvery });
     speech.say(action === 'evolve' ? 'zeryn.evolve.' + stage : 'zeryn.upgrade', stage);

@@ -1,3 +1,4 @@
+import { selectedStage } from '../species.js';
 import { WARDENS, wardenCard } from '../boss/wardens.js';
 import { WARDEN_FRAMES } from '../boss-frames.js';
 import { translate } from '../i18n.js';
@@ -49,7 +50,7 @@ export async function showWardens(root, save, lang)
     }
     for (i = 0; i < WARDENS.length; i++)
     {
-        card = wardenCard(save.progress, WARDENS[i].id, save.dragon.stage);
+        card = wardenCard(save.progress, WARDENS[i].id, selectedStage(save));
         row = cards.children[i];
         row.querySelector('h3').textContent = translate(lang, 'boss.' + card.id);
         row.querySelector('.people').textContent = translate(lang, 'boss.people.' + card.id);

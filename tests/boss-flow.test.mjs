@@ -10,7 +10,7 @@ function menu(floor, stage = 3)
     let run;
 
     save = loadSave();
-    save.dragon.stage = stage;
+    save.dragons.zeryn.stage = stage;
     save.progress.tutorialDone = true;
     run = transition(createFlow('', save, 'en', 'valley'), 'climb');
     run = afterStep(run, { ...run.game, state: 'dead', floor });
@@ -53,14 +53,14 @@ test('each win opens the next fight and replays pay one fifth', () =>
     assert.equal(transition(flow, 'back').screen, 'main');
     assert.equal(transition(flow, 'fight', 'unknown'), flow);
     assert.equal(transition(flow, 'fight', 'sailwing'), flow);
-    assert.equal(wardenCard(flow.save.progress, 'sailwing', flow.save.dragon.stage).unlocked, false);
+    assert.equal(wardenCard(flow.save.progress, 'sailwing', flow.save.dragons.zeryn.stage).unlocked, false);
     flow = transition(finish(transition(flow, 'fight', 'meander'), 59), 'back');
     assert.equal(flow.screen, 'selection');
     assert.equal(transition(flow, 'fight', 'thunderanvil'), flow);
     total = 100;
     for ([id, reward] of [['sailwing', 150], ['thunderanvil', 220]])
     {
-        card = wardenCard(flow.save.progress, id, flow.save.dragon.stage);
+        card = wardenCard(flow.save.progress, id, flow.save.dragons.zeryn.stage);
         assert.ok(card.enabled && card.unlocked);
         assert.equal(card.reward, reward);
         flow = transition(flow, 'fight', id);

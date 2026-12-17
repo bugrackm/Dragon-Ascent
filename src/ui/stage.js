@@ -1,3 +1,4 @@
+import { selectedStage } from '../species.js';
 import { flightInput } from './flight-input.js';
 import { createAudioBridge } from '../audio-bridge.js';
 import { translate } from '../i18n.js';
@@ -102,7 +103,7 @@ export function createStage(store, dispatch, get_flow)
         paused = current.screen === 'pause' || (game.state === 'running' && current.screen !== 'play');
         audio.update(game, events, paused || tutorialPaused(game.tutorial?.lesson), current.screen === 'settings');
         hint = showHint(game, current.lang, paused);
-        speech(game, events, dt, paused, hint, store.current.dragon.stage);
+        speech(game, events, dt, paused, hint, selectedStage(store.current));
         current.save = store.current;
         menus(current);
         return (true);

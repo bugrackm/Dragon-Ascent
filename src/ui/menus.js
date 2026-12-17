@@ -1,3 +1,4 @@
+import { selectedStage } from '../species.js';
 import { showFightResult, showWardens } from './wardens.js';
 import { menuOptions } from '../app-flow.js';
 import { resultShopLabel } from '../evolution.js';
@@ -217,7 +218,8 @@ export function createMenus(root, dispatch, audio)
         if (screen === flow.screen && save === flow.save && lang === flow.lang)
             return;
         changed = screen !== flow.screen;
-        evolved = !changed && screen === 'dragon' && save.dragon.stage !== flow.save.dragon.stage;
+        evolved = !changed && screen === 'dragon' && save.dragon.selected === flow.save.dragon.selected
+            && selectedStage(save) !== selectedStage(flow.save);
         save = flow.save;
         if (lang !== flow.lang)
         {

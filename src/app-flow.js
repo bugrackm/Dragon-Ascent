@@ -1,3 +1,4 @@
+import { selectedStage } from './species.js';
 import { createFight } from './boss/fight.js';
 import { wardenById, wardenCard } from './boss/wardens.js';
 import { buyUpgrade, evolve, resultShopLabel } from './evolution.js';
@@ -184,7 +185,7 @@ export function transition(flow, action, value, next_seed)
         return ({ ...flow, screen: 'main' });
     if (screen === 'selection' && action === 'fight')
     {
-        card = wardenCard(save.progress, value, save.dragon.stage);
+        card = wardenCard(save.progress, value, selectedStage(save));
         if (!features.boss || !card?.enabled || !card.unlocked)
             return (flow);
         seed = game.params.seed ?? next_seed?.() ?? game.seed;

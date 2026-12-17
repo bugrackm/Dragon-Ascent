@@ -58,7 +58,7 @@ test('saved stages and both lodestone levels apply, evre overrides only the stag
 
     save = loadSave(null);
     assert.equal(parseParams('', save).dragonStage, 0);
-    save.dragon.stage = 2;
+    save.dragons.zeryn.stage = 2;
     for (level = 0; level <= 5; level++)
     {
         save.upgrades = { magnetTime: level, magnetRadius: 5 - level };
@@ -72,7 +72,7 @@ test('saved stages and both lodestone levels apply, evre overrides only the stag
     assert.equal(params.dragonStage, 3);
     assert.equal(params.wingLaunch, 2100);
     assert.equal(params.magnetTime, 11);
-    assert.equal(save.dragon.stage, 2);
+    assert.equal(save.dragons.zeryn.stage, 2);
 });
 
 function funded(scales)
@@ -108,8 +108,8 @@ test('evolution to Efsane takes about 42 average 100-floor runs and charges once
         assert.equal(price, prices[stage]);
         assert.ok(canEvolve(save));
         next = evolve(save);
-        assert.equal(save.dragon.stage, stage);
-        assert.equal(next.dragon.stage, stage + 1);
+        assert.equal(save.dragons.zeryn.stage, stage);
+        assert.equal(next.dragons.zeryn.stage, stage + 1);
         assert.equal(next.wallet.scales, save.wallet.scales - price);
         total += price;
         save = next;

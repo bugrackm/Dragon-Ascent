@@ -1,3 +1,4 @@
+import { selectedStage } from './species.js';
 // Total coins / total floors at death, momentum bot on m-0 through m-59 with default params.
 export const SCALES_PER_FLOOR = 2396 / 17633;
 const stage_prices = Object.freeze([0, 100, 220, 420]);
@@ -50,7 +51,7 @@ export function canEvolve(save)
 {
     let cost;
 
-    cost = evolveCost(save.dragon.stage);
+    cost = evolveCost(selectedStage(save));
     return (cost !== null && save.wallet.scales >= cost);
 }
 
@@ -58,15 +59,17 @@ export function evolve(save)
 {
     let stage;
     let scales;
+    let id;
 
     if (!canEvolve(save))
         return (save);
-    stage = save.dragon.stage;
+    id = save.dragon.selected;
+    stage = selectedStage(save);
     scales = save.wallet.scales - evolveCost(stage);
     return ({
         ...save,
         wallet: { ...save.wallet, scales },
-        dragon: { ...save.dragon, stage: stage + 1 },
+        dragons: { ...save.dragons, [id]: { ...save.dragons[id], stage: stage + 1 } },
     });
 }
 

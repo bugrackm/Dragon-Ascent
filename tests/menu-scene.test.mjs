@@ -28,11 +28,11 @@ test('v1 saves gain Auto while preserving progress and all three choices round t
     storage = { getItem: data.get.bind(data), setItem: data.set.bind(data) };
     writeSave(storage, { version: 1, settings: { lang: 'tr' }, stats: { bestFloor: 215 }, dragon: { stage: 2 } });
     save = loadSave(storage);
-    assert.equal(save.version, 2);
+    assert.equal(save.version, 3);
     assert.equal(save.settings.theme, 'auto');
     assert.equal(save.settings.lang, 'tr');
     assert.equal(save.stats.bestFloor, 215);
-    assert.equal(save.dragon.stage, 2);
+    assert.equal(save.dragons.zeryn.stage, 2);
     assert.equal(data.has('dragon-ascent.save.bak'), false);
     for (theme of ['dark', 'light', 'auto'])
     {
