@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { afterStep, createFlow, menuOptions, transition } from '../src/app-flow.js';
 import { wardenCard } from '../src/boss/wardens.js';
-import { bankRun, loadSave, resetProgress } from '../src/save.js';
+import { bankRun, createSaveStore, loadSave, pendingHatch, resetProgress } from '../src/save.js';
 
 function menu(floor, stage = 3)
 {
@@ -58,6 +58,7 @@ test('each win opens the next fight and replays pay one fifth', () =>
     assert.equal(flow.screen, 'hatch');
     flow = transition(flow, 'hatchEnd');
     assert.equal(flow.screen, 'selection');
+    assert.equal(flow.save.dragons.orhun.hatched, true);
     assert.equal(transition(flow, 'fight', 'thunderanvil'), flow);
     total = 100;
     for ([id, reward] of [['sailwing', 150], ['thunderanvil', 220]])
@@ -239,29 +240,83 @@ test('only the first Meander victory hatches Orhun, without changing the active 
     let flow;
     let win;
     let id;
-    let legacy;
 
     flow = transition(menu(200), 'wardens');
     win = finish(transition(flow, 'fight', 'meander'), 55);
-    assert.deepEqual(win.save.dragons.orhun, { stage: 0, unlocked: true });
+    assert.deepEqual(win.save.dragons.orhun, { stage: 0, unlocked: true, hatched: false });
     assert.equal(win.save.dragon.selected, 'zeryn');
     assert.equal(win.hatch, 'orhun');
     assert.equal(transition(win, 'escape').screen, 'hatch');
     assert.equal(flow.save.dragons.orhun.unlocked, false);
-    legacy = { version: 2, dragon: { stage: 3 }, progress: win.save.progress };
-    assert.equal(loadSave({ getItem: () => JSON.stringify(legacy) }).dragons.orhun.unlocked, true);
-    win.save.dragons.orhun.stage = 2;
-    flow = transition(transition(win, 'back'), 'skip');
+    flow = transition(win, 'back');
+    assert.equal(flow.save.dragons.orhun.hatched, false);
+    flow = transition(flow, 'skip');
+    assert.equal(flow.save.dragons.orhun.hatched, true);
+    flow.save.dragons.orhun.stage = 2;
     for (id of ['meander', 'sailwing', 'thunderanvil'])
     {
         win = finish(transition(flow, 'fight', id), 42);
-        assert.equal(win.hatch, undefined);
+        assert.equal(win.hatch, null);
         assert.equal(win.save.dragons.orhun.stage, 2);
         assert.equal(win.save.dragons.sema.unlocked, false);
         assert.equal(win.save.dragons.bora.unlocked, false);
         flow = transition(win, 'back');
         assert.equal(flow.screen, 'selection');
     }
+});
+
+test('a migrated Meander win hatches on startup until the scene is completed and saved', () =>
+{
+    let data;
+    let storage;
+    let store;
+    let flow;
+    let action;
+
+    data = new Map();
+    storage = { getItem: data.get.bind(data), setItem: data.set.bind(data) };
+    for (action of ['hatchEnd', 'skip', 'escape'])
+    {
+        data.set('dragon-ascent.save', JSON.stringify({
+            version: 2, dragon: { stage: 3 },
+            progress: { introSeen: true, tutorialDone: true, wardens: { meander: { beaten: true } } },
+        }));
+        store = createSaveStore(storage);
+        assert.deepEqual(store.current.dragons.orhun, { stage: 0, unlocked: true, hatched: false });
+        flow = createFlow('', store.current, 'tr', 'migration');
+        assert.equal(flow.screen, 'hatch');
+        assert.equal(flow.hatch, 'orhun');
+        assert.equal(createFlow('', loadSave(storage), 'tr', 'interrupted').screen, 'hatch');
+        flow = transition(flow, action);
+        assert.equal(flow.screen, 'main');
+        store.update(flow.save);
+        flow = createFlow('', loadSave(storage), 'tr', 'reload');
+        assert.equal(flow.screen, 'main');
+        assert.equal(flow.save.dragons.orhun.hatched, true);
+        assert.equal(flow.save.dragons.zeryn.stage, 3);
+    }
+});
+
+test('a pending v3 hatch survives a preview and plays before entering the main menu', () =>
+{
+    let save;
+    let flow;
+
+    save = loadSave();
+    save.dragons.orhun = { unlocked: true, stage: 2 };
+    save = loadSave({ getItem: () => JSON.stringify(save) });
+    assert.equal(pendingHatch(save), 'orhun');
+    flow = createFlow('?yumurta=orhun', save, 'tr', 'preview');
+    flow = transition(flow, 'hatchEnd');
+    assert.equal(flow.screen, 'selection');
+    assert.equal(flow.save, save);
+    assert.equal(flow.save.dragons.orhun.hatched, false);
+    flow = transition(flow, 'back');
+    assert.equal(flow.screen, 'hatch');
+    flow = transition(flow, 'escape');
+    assert.equal(flow.screen, 'main');
+    assert.equal(flow.save.dragons.orhun.hatched, true);
+    assert.equal(flow.save.dragons.orhun.stage, 2);
 });
 
 test('yumurta preview bypasses intro without granting a dragon or victory', () =>

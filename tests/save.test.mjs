@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseParams } from '../src/params.js';
-import { bankRun, bankVictory, checkpointRun, clearSave, loadSave, markItemSeen, markZoneSeen, writeSave } from '../src/save.js';
+import {
+    bankRun, bankVictory, checkpointRun, clearSave, loadSave, markHatched, markItemSeen, markZoneSeen,
+    pendingHatch, writeSave,
+} from '../src/save.js';
 
 const KEY = 'dragon-ascent.save';
 const EMPTY = {
@@ -10,8 +13,10 @@ const EMPTY = {
     wallet: { scales: 0 },
     dragon: { selected: 'zeryn' },
     dragons: {
-        zeryn: { stage: 0 }, orhun: { stage: 0, unlocked: false },
-        sema: { stage: 0, unlocked: false }, bora: { stage: 0, unlocked: false },
+        zeryn: { stage: 0, hatched: true },
+        orhun: { stage: 0, unlocked: false, hatched: false },
+        sema: { stage: 0, unlocked: false, hatched: false },
+        bora: { stage: 0, unlocked: false, hatched: false },
     },
     upgrades: { magnetTime: 0, magnetRadius: 0 },
     stats: { bestFloor: 0, runs: 0, scalesEarned: 0 },
@@ -48,6 +53,30 @@ test('empty storage gives independent defaults and a complete save round trips',
     writeSave(storage, save);
     assert.deepEqual(JSON.parse(storage.getItem(KEY)), save);
     assert.deepEqual(loadSave(storage), save);
+});
+
+test('Zeryn is always hatched and only a true flag completes an unlocked hatch', () =>
+{
+    let storage;
+    let save;
+    let next;
+
+    storage = fakeStorage();
+    save = loadSave(storage);
+    assert.equal(pendingHatch(save), null);
+    assert.equal(markHatched(save, 'orhun'), save);
+    save.dragons.zeryn.hatched = false;
+    save.dragons.orhun = { unlocked: true, stage: 2, hatched: 'true' };
+    writeSave(storage, save);
+    save = loadSave(storage);
+    assert.equal(save.dragons.zeryn.hatched, true);
+    assert.equal(markHatched(save, 'zeryn'), save);
+    assert.equal(pendingHatch(save), 'orhun');
+    next = markHatched(save, 'orhun');
+    assert.equal(save.dragons.orhun.hatched, false);
+    assert.deepEqual(next.dragons.orhun, { unlocked: true, stage: 2, hatched: true });
+    assert.equal(markHatched(next, 'orhun'), next);
+    assert.equal(pendingHatch(next), null);
 });
 
 test('each missing or malformed field falls back independently', () =>

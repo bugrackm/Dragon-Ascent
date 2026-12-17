@@ -5,7 +5,7 @@ import { buyUpgrade, evolve, resultShopLabel } from './evolution.js';
 import { createGame, stepGame } from './game.js';
 import { LANGUAGES } from './i18n.js';
 import { clamp, parseParams } from './params.js';
-import { bankRun, bankVictory, checkpointRun, clearPendingRun, resetProgress } from './save.js';
+import { bankRun, bankVictory, checkpointRun, clearPendingRun, markHatched, pendingHatch, resetProgress } from './save.js';
 import { canRetry } from './status.js';
 import { MENU_THEMES } from './theme.js';
 
@@ -45,6 +45,16 @@ function tutorialGame(query, save, seed, params, height)
     return (game);
 }
 
+function withPendingHatch(flow)
+{
+    let hatch;
+
+    hatch = pendingHatch(flow.save);
+    if (!hatch)
+        return (flow);
+    return ({ ...flow, screen: 'hatch', hatch, afterHatch: flow.screen });
+}
+
 export function createFlow(query, save, lang, seed, height)
 {
     let params;
@@ -56,7 +66,7 @@ export function createFlow(query, save, lang, seed, height)
     if (params.hatch)
     {
         game = createGame(params.seed ?? seed, params, height);
-        return ({ query, save, lang, game, screen: 'hatch', hatch: params.hatch, replay: false });
+        return ({ query, save, lang, game, screen: 'hatch', hatch: params.hatch, afterHatch: 'selection', replay: true });
     }
     card = wardenById(new URLSearchParams(query).get('bekci'));
     if (features.boss && card?.enabled)
@@ -74,7 +84,7 @@ export function createFlow(query, save, lang, seed, height)
         game = createGame(params.seed ?? seed, params, height);
     if (params.intro || !save.progress.introSeen)
         screen = 'intro';
-    return ({ query, save, lang, game, screen, replay: false });
+    return (withPendingHatch({ query, save, lang, game, screen, replay: false }));
 }
 
 function mainMenu(flow, seed)
@@ -93,7 +103,6 @@ function fightResult(flow, game)
     let reward;
     let time;
     let hatch;
-    let id;
 
     if (flow.game.state !== 'running')
         return (flow);
@@ -106,14 +115,7 @@ function fightResult(flow, game)
         time = game.tick * game.params.rules.step;
         save = bankVictory(save, game.id, time);
         reward = save.wallet.scales - flow.save.wallet.scales;
-        if (save.dragons !== flow.save.dragons)
-        {
-            for (id of Object.keys(save.dragons))
-            {
-                if (save.dragons[id] !== flow.save.dragons[id])
-                    hatch = id;
-            }
-        }
+        hatch = pendingHatch(save);
     }
     return ({ ...flow, game, save, reward, hatch, screen: 'boss-result' });
 }
@@ -132,7 +134,7 @@ export function afterStep(flow, game)
         return ({ ...flow, game, save, newBest: new_best, screen: 'over' });
     }
     if (flow.replay && !game.tutorial)
-        return ({ ...flow, game, screen: 'main', replay: false });
+        return (withPendingHatch({ ...flow, game, screen: 'main', replay: false }));
     return ({ ...flow, game });
 }
 
@@ -197,6 +199,16 @@ function changeDragon(flow, action, id)
 
 export function transition(flow, action, value, next_seed)
 {
+    let next;
+
+    next = handleAction(flow, action, value, next_seed);
+    if (next.screen === 'main' && flow.screen !== 'main')
+        return (withPendingHatch(next));
+    return (next);
+}
+
+function handleAction(flow, action, value, next_seed)
+{
     let screen;
     let game;
     let save;
@@ -227,9 +239,13 @@ export function transition(flow, action, value, next_seed)
         return ({ ...flow, game, screen: 'play' });
     }
     if (screen === 'hatch' && (action === 'skip' || action === 'escape' || action === 'hatchEnd'))
-        return ({ ...flow, screen: 'selection', hatch: null });
+    {
+        if (!flow.replay)
+            save = markHatched(save, flow.hatch);
+        return ({ ...flow, save, screen: flow.afterHatch, hatch: null, afterHatch: null, replay: false });
+    }
     if (screen === 'boss-result' && flow.hatch && (action === 'again' || action === 'back' || action === 'escape'))
-        return ({ ...mainMenu(flow, game.seed), screen: 'hatch' });
+        return ({ ...mainMenu(flow, game.seed), screen: 'hatch', afterHatch: 'selection' });
     if (screen === 'boss-result' && action === 'again')
     {
         seed = game.params.seed ?? value ?? next_seed?.() ?? game.seed;

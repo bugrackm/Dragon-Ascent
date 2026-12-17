@@ -45,7 +45,7 @@ test('v1 and v2 keep Zeryn’s stage and wallet and start with locked companions
         assert.equal(save.version, 3);
         assert.deepEqual(save.dragon, { selected: 'zeryn' });
         assert.equal(save.dragons.zeryn.stage, 2);
-        assert.deepEqual(save.dragons.orhun, { unlocked: false, stage: 0 });
+        assert.deepEqual(save.dragons.orhun, { unlocked: false, stage: 0, hatched: false });
         assert.equal(save.wallet.scales, 321);
     }
 });
@@ -80,7 +80,7 @@ test('params, evolution prices and Warden eligibility follow the selected specie
     save = loadSave();
     save.progress = { ...save.progress, tutorialDone: true, introSeen: true, bossUnlocked: true };
     save.dragon.selected = 'orhun';
-    save.dragons.orhun.unlocked = true;
+    save.dragons.orhun = { unlocked: true, stage: 0, hatched: true };
     save.dragons.zeryn.stage = 3;
     save.wallet.scales = 100;
     flow = createFlow('', save, 'tr', 'species');
@@ -91,7 +91,7 @@ test('params, evolution prices and Warden eligibility follow the selected specie
     assert.equal(transition(flow, 'fight', 'meander'), flow);
     flow = transition(transition(transition(flow, 'back'), 'dragon'), 'evolve');
     assert.equal(flow.game.params.dragonStage, 1);
-    assert.deepEqual(flow.save.dragons.orhun, { unlocked: true, stage: 1 });
+    assert.deepEqual(flow.save.dragons.orhun, { unlocked: true, stage: 1, hatched: true });
     assert.equal(flow.save.dragons.zeryn.stage, 3);
     assert.equal(save.dragons.orhun.stage, 0);
     flow = transition(transition(flow, 'back'), 'wardens');
@@ -111,7 +111,7 @@ test('the shop persists only available species and shares magnet upgrades across
     flow = transition(createFlow('', save, 'tr', 'shop'), 'dragon');
     for (id of ['orhun', 'sema', 'bora', 'zeryn', '__proto__'])
         assert.equal(transition(flow, 'species', id), flow);
-    save.dragons.orhun.unlocked = true;
+    save.dragons.orhun = { unlocked: true, stage: 0, hatched: true };
     flow = transition(flow, 'species', 'orhun');
     assert.equal(flow.game.params.species, 'orhun');
     assert.equal(save.dragon.selected, 'zeryn');

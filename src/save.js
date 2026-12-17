@@ -9,12 +9,10 @@ function dragonProgress()
     let dragons;
     let id;
 
-    dragons = { zeryn: { stage: 0 } };
+    dragons = { zeryn: { stage: 0, hatched: true } };
     for (id of Object.keys(SPECIES))
-    {
         if (id !== 'zeryn')
-            dragons[id] = { stage: 0, unlocked: false };
-    }
+            dragons[id] = { stage: 0, unlocked: false, hatched: false };
     return (dragons);
 }
 
@@ -92,7 +90,10 @@ function restoreDragons(save, data)
             save.dragons[id].unlocked = dragon?.unlocked === true
                 || save.progress.wardens?.[SPECIES[id].warden]?.beaten === true;
         if (available(save, id))
+        {
             save.dragons[id].stage = count(dragon?.stage, STAGES.length - 1);
+            save.dragons[id].hatched = id === 'zeryn' || dragon?.hatched === true;
+        }
     }
     id = data.dragon?.selected;
     if (typeof id === 'string' && available(save, id))
@@ -325,7 +326,7 @@ export function bankVictory(save, id, time, reward)
     for (species of Object.values(SPECIES))
     {
         if (species.playable && species.warden === id && !card.beaten && !available(save, species.id))
-            dragons = { ...dragons, [species.id]: { stage: 0, unlocked: true } };
+            dragons = { ...dragons, [species.id]: { stage: 0, unlocked: true, hatched: false } };
     }
     reward ??= card.reward;
     records = save.progress.wardens;
@@ -339,6 +340,26 @@ export function bankVictory(save, id, time, reward)
         stats: { ...save.stats, scalesEarned: earned },
         progress: { ...save.progress, wardens: records },
     });
+}
+
+export function pendingHatch(save)
+{
+    let id;
+
+    for (id of Object.keys(SPECIES))
+        if (save.dragons[id].unlocked && !save.dragons[id].hatched)
+            return (id);
+    return (null);
+}
+
+export function markHatched(save, id)
+{
+    let dragon;
+
+    dragon = save.dragons[id];
+    if (!dragon?.unlocked || dragon.hatched)
+        return (save);
+    return ({ ...save, dragons: { ...save.dragons, [id]: { ...dragon, hatched: true } } });
 }
 
 export function clearSave(storage)
