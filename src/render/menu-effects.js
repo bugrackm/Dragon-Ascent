@@ -1,16 +1,7 @@
+import { makeRay, texture } from './sky-textures.js';
 import { createMenuParticles, stepMenuParticles, SUN } from './menu-particles.js';
 
 const RAYS = [-1.16, -0.78, -0.53, 0.61];
-
-function texture(width, height)
-{
-    let canvas;
-
-    canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    return (canvas.getContext('2d'));
-}
 
 function glow(ctx, core, edge)
 {
@@ -66,27 +57,6 @@ function drawMist(ctx, mist, view, time, y, speed)
     ctx.globalAlpha = 1;
 }
 
-function makeRay()
-{
-    let ctx;
-    let gradient;
-    let i;
-
-    ctx = texture(96, 256);
-    gradient = ctx.createLinearGradient(-1, 0, 1, 0);
-    gradient.addColorStop(0, '#ffda8d00');
-    gradient.addColorStop(0.5, '#ffefb9');
-    gradient.addColorStop(1, '#ffda8d00');
-    ctx.fillStyle = gradient;
-    for (i = 0; i < 256; i++)
-    {
-        ctx.setTransform(1 + i * 0.18, 0, 0, 1, 48, i);
-        ctx.globalAlpha = (1 - i / 256) ** 2;
-        ctx.fillRect(-1, 0, 2, 1);
-    }
-    return (ctx.canvas);
-}
-
 function drawRays(ctx, ray, view, time)
 {
     let i;
@@ -117,7 +87,7 @@ export function createMenuEffects(ctx, theme, seed)
     dark = theme === 'dark';
     mist = makeMist(dark);
     if (!dark)
-        ray = makeRay();
+        ray = makeRay('#ffefb9', '#ffda8d');
     pool = createMenuParticles(theme, seed);
     spark = glow(ctx, '#fffbd7', dark ? '#ff7e20' : '#ffb320');
     ember = glow(ctx, '#ff6229', '#e42e14');
