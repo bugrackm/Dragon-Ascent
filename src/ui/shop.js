@@ -49,7 +49,7 @@ function showSpecies(root, save, lang)
         if (button.disabled)
             label.textContent = translate(lang, 'dragon.unlock.' + species.warden);
         power = card.querySelector('p');
-        power.hidden = !species.power;
+        power.hidden = !species.power || save.dragon.selected !== id;
         if (species.power)
         {
             power.id = species.power;

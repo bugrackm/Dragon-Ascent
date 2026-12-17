@@ -224,12 +224,16 @@ test('Dragon cards show the active species, locked Wardens and Legend power in T
     assert.match(cards[3].querySelector('p').textContent, /Tufryn · Şimşek Atılma.*%25.*%30.*Efsane evresinde açılır/);
     assert.equal(cards[2].querySelector('p').dataset.active, 'false');
     assert.equal(cards[3].querySelector('p').dataset.active, 'false');
+    assert.equal(cards[1].querySelector('p').hidden, true);
+    assert.equal(cards[2].querySelector('p').hidden, true);
     save.dragon.selected = 'orhun';
     save.dragons.orhun = { unlocked: true, stage: 3 };
     showShop(ui.root, save, 'tr', false);
     assert.equal(cards[1].querySelector('button')['aria-pressed'], 'true');
     assert.equal(cards[1].querySelector('button').disabled, false);
     assert.equal(cards[1].querySelector('p').dataset.active, 'true');
+    assert.equal(cards[1].querySelector('p').hidden, false);
+    assert.equal(cards[2].querySelector('p').hidden, true);
     assert.doesNotMatch(cards[1].querySelector('p').textContent, /açılır/);
     assert.equal(ui.root.querySelector('#stage-name').textContent, 'Efsane');
     assert.equal(cards[1].querySelector('button img').src, './assets/orhun/portrait-3.webp');
