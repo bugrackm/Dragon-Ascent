@@ -34,7 +34,7 @@
     flex: none;
     padding: 30px 26px;
     gap: 11px;
-    border-image: url("./assets/hud/panel.webp") 40 fill / 29px stretch;
+    --panel-frame-width: 29px;
     filter: drop-shadow(0 8px 9px #0b101787);
     outline: none;
 }

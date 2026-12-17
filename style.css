@@ -49,6 +49,14 @@ body {
   height: 100%;
 }
 
+.panel:not(#main), #speech, #caption.zeryn, #skip-tutorial, #skip-intro, #jump-hint, .status-panel {
+  border-image: url("./assets/hud/panel.webp") 40 / var(--panel-frame-width, 12px) round;
+  border-radius: calc(var(--panel-frame-width, 12px) / 6);
+  background:
+    radial-gradient(ellipse, #080e1800 35%, #080e1840) center / cover no-repeat,
+    #283743 url("./assets/hud/stone-tile.webp") left top / 128px 128px repeat;
+}
+
 #hud {
   position: absolute;
   inset: 0 0 auto;
@@ -144,9 +152,7 @@ body {
   min-height: 44px;
   padding: 5px 17px;
   color: var(--parchment);
-  background: var(--slate) content-box;
-  border: 0;
-  border-image: url("./assets/hud/panel.webp") 40 fill / 12px stretch;
+  border-width: 0;
   font: inherit;
   font-size: 14px;
   pointer-events: auto;
@@ -160,8 +166,6 @@ body {
   padding: 9px 16px;
   font-size: clamp(12px, 3.04vw, 14px);
   text-align: center;
-  background: var(--slate) content-box;
-  border-image: url("./assets/hud/panel.webp") 40 fill / 12px stretch;
 }
 
 #hurry {
@@ -287,7 +291,7 @@ body {
 
 .status-panel {
   padding: 16px 24px;
-  border-image: url("./assets/hud/panel.webp") 40 fill / 20px stretch;
+  --panel-frame-width: 20px;
 }
 
 #status-title {
