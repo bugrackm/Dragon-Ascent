@@ -218,6 +218,29 @@ test('reduced motion opens directly on the still painting and caption', async (t
     assert.equal(scene.layer.calls.length, 0);
 });
 
+test('Pamryn and Tufryn reveal their own egg and hatch paintings with their captions', async (t) =>
+{
+    let id;
+    let name;
+    let scene;
+    let i;
+    let call;
+
+    for ([id, name] of [['sema', 'Pamryn'], ['bora', 'Tufryn']])
+    {
+        scene = setup(t, false, id);
+        await openScene(scene);
+        assert.deepEqual(scene.paths, ['assets/hatch/' + id + '-egg.webp', 'assets/hatch/' + id + '-hatched.webp']);
+        assert.equal(scene.canvas.calls.find(entry => entry[0] === 'drawImage')[1].src, scene.paths[0]);
+        for (i = 0; i < 28; i++)
+            scene.update(scene.flow, 0.1);
+        call = scene.canvas.calls.findLast(entry => entry[0] === 'drawImage');
+        assert.equal(call[1].src, scene.paths[1]);
+        assert.equal(scene.elements.h2.textContent, name);
+        assert.ok(scene.announcement.textContent.startsWith(name + '. Ben ' + name));
+    }
+});
+
 test('a species without a painting shows the stage zero stand frame without enlarging it', async (t) =>
 {
     let scene;
@@ -225,18 +248,15 @@ test('a species without a painting shows the stage zero stand frame without enla
     let frame;
     let call;
 
-    stage = SPECIES.sema.stages[0];
+    stage = SPECIES.zeryn.stages[0];
     frame = stage.frames.stand;
-    scene = setup(t, false, 'sema');
+    scene = setup(t, false, 'zeryn');
     await openScene(scene);
     call = scene.canvas.calls.find(entry => entry[0] === 'drawImage');
     assert.deepEqual(scene.paths, [stage.atlas]);
-    assert.equal(call[1], scene.layer);
+    assert.equal(call[1].src, stage.atlas);
     assert.deepEqual(call.slice(2, 6), [frame.x, frame.y, frame.w, frame.h]);
     assert.deepEqual(call.slice(8), [frame.w, frame.h]);
-    assert.match(scene.announcement.textContent, /^Pamryn\. Ben Pamryn\./);
-    assert.equal(scene.layer.calls.at(-1)[0], 'putImageData');
-    assert.deepEqual([...scene.layer.calls.at(-1)[1].data], [207, 232, 249, 255]);
 });
 
 test('leaving during decode cancels a pending reveal', async (t) =>
@@ -250,4 +270,20 @@ test('leaving during decode cancels a pending reveal', async (t) =>
     assert.equal(scene.announcement.textContent, '');
     assert.equal(scene.elements.div.style.visibility, 'hidden');
     assert.deepEqual(scene.actions, []);
+});
+
+test('each species lights its egg seams in its own colours', async (t) =>
+{
+    let scene;
+    let i;
+    let light;
+
+    scene = setup(t, false, 'bora');
+    await openScene(scene);
+    for (i = 0; i < 15; i++)
+        scene.update(scene.flow, 0.1);
+    light = SPECIES.bora.hatch.light;
+    assert.notEqual(light.shadow, SPECIES.orhun.hatch.light.shadow);
+    assert.equal(scene.layer.getContext().shadowColor, light.shadow);
+    assert.equal(scene.layer.getContext().strokeStyle, light.core);
 });

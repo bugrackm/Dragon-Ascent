@@ -1,6 +1,6 @@
 import { hatchParticles, hatchStateAt } from '../hatch.js';
 import { translate } from '../i18n.js';
-import { SPECIES } from '../species.js';
+import { EMBER_LIGHT, SPECIES } from '../species.js';
 import { loadDragon } from '../render/recolour.js';
 import { drawHatch, sizeHatch } from '../render/hatch.js';
 import { loadAtlas } from '../render/sprites.js';
@@ -17,12 +17,12 @@ async function loadHatch(species, reduced)
         try
         {
             if (reduced)
-                return ({ hatched: await loadAtlas(species.hatch.hatched) });
+                return ({ hatched: await loadAtlas(species.hatch.hatched), light: species.hatch.light });
             [egg, hatched] = await Promise.all([loadAtlas(species.hatch.egg), loadAtlas(species.hatch.hatched)]);
             layer = document.createElement('canvas');
             layer.width = egg.width;
             layer.height = egg.height;
-            return ({ egg, hatched, layer, particles: hatchParticles(species.id) });
+            return ({ egg, hatched, layer, particles: hatchParticles(species.id), light: species.hatch.light });
         }
         catch
         {
@@ -30,7 +30,7 @@ async function loadHatch(species, reduced)
         }
     }
     stage = species.stages[0];
-    return ({ hatched: await loadDragon(stage), frame: stage.frames.stand });
+    return ({ hatched: await loadDragon(stage), frame: stage.frames.stand, light: EMBER_LIGHT });
 }
 
 export function createHatch(root, dispatch)

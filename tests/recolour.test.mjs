@@ -3,22 +3,30 @@ import { test } from 'node:test';
 import { recolourPixels, loadDragon, setPortrait } from '../src/render/recolour.js';
 import { SPECIES } from '../src/species.js';
 
-test('Orhun has painted stages with the same poses and draw scales as Zeryn', () =>
+test('painted species have their own assets with the same poses and draw scales as Zeryn', async () =>
 {
+    let id;
     let art;
     let stage;
+    let portrait;
 
-    assert.equal(SPECIES.orhun.portrait, './assets/orhun/portrait-');
-    for (stage = 0; stage < 4; stage++)
+    for (id of ['orhun', 'sema', 'bora'])
     {
-        art = SPECIES.orhun.stages[stage];
-        assert.equal(art.atlas, 'assets/dragon/orhun-' + stage + '.png');
-        assert.notEqual(art.frames, SPECIES.zeryn.stages[stage].frames);
-        assert.deepEqual(Object.keys(art.frames), Object.keys(SPECIES.zeryn.stages[stage].frames));
-        assert.ok(art.foot_span > 0);
-        assert.equal(art.draw_scale, SPECIES.zeryn.stages[stage].draw_scale);
-        assert.equal(art.palette, undefined);
-        assert.equal(SPECIES.zeryn.stages[stage].palette, undefined);
+        assert.equal(SPECIES[id].portrait, './assets/' + id + '/portrait-');
+        for (stage = 0; stage < 4; stage++)
+        {
+            art = SPECIES[id].stages[stage];
+            assert.equal(art.atlas, 'assets/dragon/' + id + '-' + stage + '.png');
+            assert.notEqual(art.frames, SPECIES.zeryn.stages[stage].frames);
+            assert.deepEqual(Object.keys(art.frames), Object.keys(SPECIES.zeryn.stages[stage].frames));
+            assert.ok(art.foot_span > 0);
+            assert.equal(art.draw_scale, SPECIES.zeryn.stages[stage].draw_scale);
+            assert.equal(art.palette, undefined);
+            assert.equal(SPECIES.zeryn.stages[stage].palette, undefined);
+            portrait = {};
+            await setPortrait(portrait, id, stage);
+            assert.equal(portrait.src, './assets/' + id + '/portrait-' + stage + '.webp');
+        }
     }
 });
 
@@ -61,46 +69,15 @@ test('a painted stage bypasses the canvas and decodes only once', async (t) =>
     assert.equal(await loadDragon(art), image);
 });
 
-test('cloud and storm stages reuse Zeryn’s poses and shade the body, horns and wings separately', () =>
+test('a skin palette can keep horns warm and recolour the same gold on the belly', async (t) =>
 {
-    let id;
-    let stage;
+    let pixels;
     let art;
-    let base;
-    let pixels;
-
-    for (id of ['sema', 'bora'])
-    {
-        assert.equal(SPECIES[id].portrait, SPECIES.zeryn.portrait);
-        for (stage = 0; stage < 4; stage++)
-        {
-            base = SPECIES.zeryn.stages[stage];
-            art = SPECIES[id].stages[stage];
-            assert.deepEqual(art, { ...base, palette: art.palette });
-            pixels = new Uint8ClampedArray([25, 151, 27, 255, 232, 185, 56, 255, 232, 185, 56, 255]);
-            recolourPixels(pixels, art.palette, [0, 1, 0]);
-            if (id === 'sema')
-                assert.deepEqual([...pixels.slice(0, 3)], [209, 235, 252]);
-            else
-                assert.ok(pixels[2] > 2 * pixels[0] && pixels[0] < 60);
-            assert.ok(pixels[4] > pixels[5] && pixels[5] > pixels[6]);
-            assert.ok(pixels[10] > pixels[9] && pixels[9] > pixels[8]);
-        }
-    }
-});
-
-test('portrait loading keeps the horns warm and recolours the same gold on the belly', async (t) =>
-{
-    let source;
-    let pixels;
-    let image;
-    let id;
 
     globalThis.Image = class
     {
         decode()
         {
-            source = this.src;
             this.width = 1;
             this.height = 3;
         }
@@ -114,20 +91,18 @@ test('portrait loading keeps the horns warm and recolours the same gold on the b
                 pixels = result.data;
             },
         }),
-        toDataURL: () => 'data:' + pixels.join(','),
     }) };
     t.after(() =>
     {
         delete globalThis.Image;
         delete globalThis.document;
     });
-    image = {};
-    for (id of ['sema', 'bora'])
-    {
-        await setPortrait(image, id, 3);
-        assert.equal(source, './assets/zeryn/portrait-3.webp');
-        assert.equal(image.src, 'data:' + pixels.join(','));
-        assert.ok(pixels[0] > pixels[2]);
-        assert.ok(pixels[8] < pixels[10]);
-    }
+    art = {
+        atlas: 'skin.png',
+        frames: { stand: { x: 0, y: 0, w: 1, h: 3 } },
+        palette: [{ from: 12, to: 65, rgb: [72, 181, 246], accent: [245, 186, 56] }],
+    };
+    await loadDragon(art);
+    assert.ok(pixels[0] > pixels[2]);
+    assert.ok(pixels[8] < pixels[10]);
 });
