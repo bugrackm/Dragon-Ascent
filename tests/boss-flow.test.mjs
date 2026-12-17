@@ -55,6 +55,8 @@ test('each win opens the next fight and replays pay one fifth', () =>
     assert.equal(transition(flow, 'fight', 'sailwing'), flow);
     assert.equal(wardenCard(flow.save.progress, 'sailwing', flow.save.dragons.zeryn.stage).unlocked, false);
     flow = transition(finish(transition(flow, 'fight', 'meander'), 59), 'back');
+    assert.equal(flow.screen, 'hatch');
+    flow = transition(flow, 'hatchEnd');
     assert.equal(flow.screen, 'selection');
     assert.equal(transition(flow, 'fight', 'thunderanvil'), flow);
     total = 100;
@@ -94,7 +96,9 @@ test('victory banks exactly once, retains the fastest clear across reloads and p
     saved = loadSave({ getItem: () => JSON.stringify(win.save) });
     assert.deepEqual(saved, win.save);
     assert.deepEqual(saved.progress.wardens.meander, { beaten: true, bestTime: 76.5 });
-    again = transition({ ...win, save: saved }, 'again', 'retry');
+    again = transition({ ...win, save: saved }, 'again');
+    assert.equal(again.screen, 'hatch');
+    again = transition(transition(again, 'skip'), 'fight', 'meander', () => 'retry');
     assert.equal(again.game.tick, 0);
     win = finish(again, 78);
     assert.equal(win.reward, 20);
@@ -201,11 +205,13 @@ test('Fight, Back then Fight and Again each draw a new seed', () =>
     flow = transition(finish(flow, 10, 'defeat'), 'back');
     flow = transition(flow, 'fight', 'meander', nextSeed);
     assert.equal(flow.game.seed, 'two');
-    flow = transition(finish(flow, 50), 'again', undefined, nextSeed);
+    flow = transition(transition(finish(flow, 50), 'back'), 'skip');
+    flow = transition(flow, 'fight', 'meander', nextSeed);
     assert.equal(flow.game.seed, 'three');
     flow = createFlow('?seed=fixed&bekci=meander', flow.save, 'en', 'unused');
     assert.equal(transition(finish(flow, 50), 'again', undefined, nextSeed).game.seed, 'fixed');
     flow = transition(finish(flow, 50), 'back');
+    assert.equal(flow.screen, 'selection');
     assert.equal(transition(flow, 'fight', 'meander', nextSeed).game.seed, 'fixed');
 });
 
@@ -226,4 +232,48 @@ test('a floor 200 checkpoint unlocks Wardens before banking the run', () =>
         assert.equal(transition(paused, 'hidden'), paused);
         assert.equal(menuOptions(transition(paused, 'resume').save).locked, floor < 200);
     }
+});
+
+test('only the first Meander victory hatches Orhun, without changing the active species', () =>
+{
+    let flow;
+    let win;
+    let id;
+    let legacy;
+
+    flow = transition(menu(200), 'wardens');
+    win = finish(transition(flow, 'fight', 'meander'), 55);
+    assert.deepEqual(win.save.dragons.orhun, { stage: 0, unlocked: true });
+    assert.equal(win.save.dragon.selected, 'zeryn');
+    assert.equal(win.hatch, 'orhun');
+    assert.equal(transition(win, 'escape').screen, 'hatch');
+    assert.equal(flow.save.dragons.orhun.unlocked, false);
+    legacy = { version: 2, dragon: { stage: 3 }, progress: win.save.progress };
+    assert.equal(loadSave({ getItem: () => JSON.stringify(legacy) }).dragons.orhun.unlocked, true);
+    win.save.dragons.orhun.stage = 2;
+    flow = transition(transition(win, 'back'), 'skip');
+    for (id of ['meander', 'sailwing', 'thunderanvil'])
+    {
+        win = finish(transition(flow, 'fight', id), 42);
+        assert.equal(win.hatch, undefined);
+        assert.equal(win.save.dragons.orhun.stage, 2);
+        assert.equal(win.save.dragons.sema.unlocked, false);
+        assert.equal(win.save.dragons.bora.unlocked, false);
+        flow = transition(win, 'back');
+        assert.equal(flow.screen, 'selection');
+    }
+});
+
+test('yumurta preview bypasses intro without granting a dragon or victory', () =>
+{
+    let save;
+    let flow;
+
+    save = loadSave();
+    flow = createFlow('?yumurta=orhun', save, 'tr', 'egg');
+    assert.equal(flow.screen, 'hatch');
+    assert.equal(flow.hatch, 'orhun');
+    assert.equal(transition(flow, 'escape').screen, 'selection');
+    assert.deepEqual(save, loadSave());
+    assert.equal(createFlow('?yumurta=bora', save, 'tr', 'egg').screen, 'intro');
 });

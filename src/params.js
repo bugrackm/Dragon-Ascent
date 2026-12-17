@@ -57,6 +57,7 @@ const tuning = {
   coinChance: 0.35,   // coin: 0–1
   seed: null,         // seed: any string, including the empty string
   skin: DEFAULT_DRAGON_SKIN,
+  hatch: null,        // yumurta: hatch preview
   species: 'zeryn',   // soy: playable species
   dragonStage: DEFAULT_DRAGON_STAGE,
   lang: null,         // dil: tr or en
@@ -232,6 +233,9 @@ export function parseParams(search_string = '', save)
   const params = { ...tuning };
 
   params.magnetTime = UPGRADES.magnetTime.values[save?.upgrades?.magnetTime] ?? tuning.magnetTime;
+  species = query.get('yumurta');
+  if (SPECIES[species]?.playable && SPECIES[species].warden)
+    params.hatch = species;
   species = query.get('soy');
   if (SPECIES[species]?.playable)
     params.species = species;
@@ -284,7 +288,7 @@ export function tuningEntries(params) {
   const keys = [
     ...Object.entries(numbers).map(([key, [name]]) => [key, name]),
     ['duvar', 'walls'], ['kayma', 'scrollSpeeds'], ['sicrama', 'boost'],
-    ['skin', 'skin'], ['soy', 'species'], ['evre', 'dragonStage'], ['pk', 'pickupKind'], ['esya', 'startItem'],
+    ['skin', 'skin'], ['soy', 'species'], ['yumurta', 'hatch'], ['evre', 'dragonStage'], ['pk', 'pickupKind'], ['esya', 'startItem'],
     ['dusman', 'enemies'], ['seed', 'seed'],
     ['dil', 'lang'], ['debug', 'debug'],
   ];

@@ -5,6 +5,7 @@ import { translate } from '../i18n.js';
 import { createInput } from '../input.js';
 import { practiceHints, tutorialPaused } from '../tutorial.js';
 import { HUD } from '../theme.js';
+import { createHatch } from './hatch.js';
 import { createIntro } from './intro.js';
 import { createMenus } from './menus.js';
 import { createSpeech } from './speech.js';
@@ -33,6 +34,7 @@ export function createStage(store, dispatch, get_flow)
     let input;
     let menus;
     let climbing;
+    let hatch;
     let intro;
     let jump_hint;
 
@@ -58,6 +60,7 @@ export function createStage(store, dispatch, get_flow)
         () => mode() === 'normal' || mode() === 'tutorial', document.querySelector('#continue-tutorial'), speech.press);
     input = flightInput(stage, climbing, mode);
     menus = createMenus(document, dispatch, audio);
+    hatch = createHatch(document, dispatch);
     intro = createIntro(document, canvas, audio, dispatch, !store.current.progress.introSeen);
 
     function showHint(game, lang, paused)
@@ -99,6 +102,13 @@ export function createStage(store, dispatch, get_flow)
             menus(current);
         if (intro(current, dt))
             return (false);
+        if (hatch(current, dt))
+            return (false);
+        if (current.screen === 'hatch')
+        {
+            menus(current);
+            return (true);
+        }
         game = current.game;
         paused = current.screen === 'pause' || (game.state === 'running' && current.screen !== 'play');
         audio.update(game, events, paused || tutorialPaused(game.tutorial?.lesson), current.screen === 'settings');

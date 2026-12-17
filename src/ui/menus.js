@@ -93,7 +93,9 @@ function bindButtons(menus, pause, dispatch)
         let button;
 
         button = event.target.closest('button');
-        if (!button && menus.dataset.screen === 'over')
+        if (menus.dataset.screen === 'hatch')
+            dispatch('skip');
+        else if (!button && menus.dataset.screen === 'over')
             dispatch('tap');
         else if (button?.dataset.action)
             dispatch(button.dataset.action, button.dataset.value);
@@ -143,6 +145,8 @@ function menuKey(event, screen, dispatch)
                 event.preventDefault();
             return;
         }
+        if (screen === 'hatch')
+            action = 'skip';
         if (screen === 'pause')
             action = 'resume';
         if (screen === 'over' || screen === 'boss-result')

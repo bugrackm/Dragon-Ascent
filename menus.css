@@ -424,3 +424,7 @@
 #species button:disabled img { filter: brightness(0.16) drop-shadow(0 0 1px #ffe4a6); }
 #species p { grid-column: 1 / -1; color: var(--gold); font-size: 14px; }
 #species p[data-active="false"] { color: #b5c1ca; }
+
+#menus[data-screen="hatch"] #menu-speech { display: none; }
+#hatch canvas { width: 100%; }
+#hatch > div { min-height: 100px; font-size: 19px; }

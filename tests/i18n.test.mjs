@@ -148,6 +148,8 @@ function dynamicNames(names)
         names.add(entry.nameKey);
         if (entry.power)
             names.add('dragon.power.' + entry.id);
+        if (entry.warden && entry.playable)
+            names.add(entry.id + '.hatch');
         if (entry.warden)
             names.add('dragon.unlock.' + entry.warden);
     }

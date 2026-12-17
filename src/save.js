@@ -89,7 +89,8 @@ function restoreDragons(save, data)
     {
         dragon = data.dragons?.[id];
         if (id !== 'zeryn' && SPECIES[id].playable)
-            save.dragons[id].unlocked = dragon?.unlocked === true;
+            save.dragons[id].unlocked = dragon?.unlocked === true
+                || save.progress.wardens?.[SPECIES[id].warden]?.beaten === true;
         if (available(save, id))
             save.dragons[id].stage = count(dragon?.stage, STAGES.length - 1);
     }
@@ -116,7 +117,6 @@ function restore(save, data)
     }
     save.settings.muted = settings?.muted === true;
     save.wallet.scales = count(data.wallet?.scales);
-    restoreDragons(save, data);
     for (key of Object.keys(UPGRADES))
         save.upgrades[key] = count(data.upgrades?.[key], UPGRADES[key].values.length - 1);
     for (key of Object.keys(save.stats))
@@ -126,6 +126,7 @@ function restore(save, data)
     save.progress.tutorialDone = progress?.tutorialDone === true;
     save.progress.lapSeen = progress?.lapSeen === true;
     restoreWardens(save.progress, progress?.wardens);
+    restoreDragons(save, data);
     if (progress?.bossUnlocked === true || save.stats.bestFloor >= 200)
         save.progress.bossUnlocked = true;
     save.progress.seenItems = seenIds(progress?.seenItems);
@@ -314,10 +315,18 @@ export function bankVictory(save, id, time, reward)
     let best;
     let scales;
     let earned;
+    let dragons;
+    let species;
 
     card = wardenCard(save.progress, id, selectedStage(save));
     if (!card?.enabled || !card.unlocked)
         return (save);
+    dragons = save.dragons;
+    for (species of Object.values(SPECIES))
+    {
+        if (species.playable && species.warden === id && !card.beaten && !available(save, species.id))
+            dragons = { ...dragons, [species.id]: { stage: 0, unlocked: true } };
+    }
     reward ??= card.reward;
     records = save.progress.wardens;
     best = Math.min(records?.[id]?.bestTime ?? Infinity, time);
@@ -325,7 +334,7 @@ export function bankVictory(save, id, time, reward)
     scales = count(save.wallet.scales + reward);
     earned = count(save.stats.scalesEarned + reward);
     return ({
-        ...save,
+        ...save, dragons,
         wallet: { ...save.wallet, scales },
         stats: { ...save.stats, scalesEarned: earned },
         progress: { ...save.progress, wardens: records },

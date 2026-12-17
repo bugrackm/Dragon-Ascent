@@ -81,6 +81,9 @@ export function showFightResult(root, flow)
     let time;
 
     ({ lang, game } = flow);
+    root.querySelector('#boss-result [data-action="again"]').hidden = !!flow.hatch;
+    root.querySelector('#boss-result [data-action="back"]').textContent =
+        translate(lang, flow.hatch ? 'tut2.continue' : 'common.back');
     time = game.tick * game.params.rules.step;
     root.querySelector('#opponent').textContent = translate(lang, 'boss.' + game.id);
     root.querySelector('#verdict').textContent = translate(lang, game.state === 'victory' ? 'boss.victory' : 'boss.defeat');
