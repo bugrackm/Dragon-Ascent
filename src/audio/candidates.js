@@ -1,4 +1,5 @@
 import { pentatonic } from './scale.js';
+import { launch, summon } from './flight.js';
 import { bandpass, bell, limit, lowpass, noise, pluck, tone } from './layers.js';
 
 function flap(start, gain)
@@ -70,6 +71,8 @@ function jumpBig(state, variant)
 {
     let layers;
 
+    if (variant === 'G' || variant === 'H' || variant === 'I')
+        return (launch(variant));
     if (variant === 'D')
     {
         return ([
@@ -191,8 +194,10 @@ function spring()
     ]);
 }
 
-function wings()
+function wings(state, variant)
 {
+    if (variant !== 'B')
+        return (summon(variant));
     return ([
         flap(0, 0.52),
         noise(bandpass(520, 2100), 0.21, 0.28, { attack: 0.026, hold: 0.056 }),

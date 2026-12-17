@@ -58,21 +58,36 @@ test('level controls select an individual candidate and validate its own layer c
         assert.throws(() => readOptions(query), RangeError);
 });
 
-test('new big jump variants render identically from the same seed and end within 450 ms', () =>
+function checkDuration(name, variants, limit)
 {
     let variant, samples, last, layer;
 
-    for (variant of ['D', 'E', 'F'])
+    for (variant of variants)
     {
-        samples = renderDry('jump_big', variant);
-        assert.deepEqual(samples, renderDry('jump_big', variant));
+        samples = renderDry(name, variant);
+        assert.deepEqual(samples, renderDry(name, variant));
         last = samples.length - 1;
         while (last >= 0 && samples[last] === 0)
             last--;
-        assert.ok(last >= 0 && last < RATE * 0.45);
-        for (layer of recipe('jump_big', { variation: 0.999 }, variant))
-            assert.ok(layer.start + layer.dur <= 0.45);
+        assert.ok(last >= 0 && last < RATE * limit, name + ' ' + variant);
+        for (layer of recipe(name, { variation: 0.999 }, variant))
+            assert.ok(layer.start + layer.dur <= limit, name + ' ' + variant);
     }
+}
+
+test('big jump D through F render deterministically within 450 ms', () =>
+{
+    checkDuration('jump_big', 'DEF', 0.45);
+});
+
+test('pitched launches render deterministically within 400 ms', () =>
+{
+    checkDuration('jump_big', 'GHI', 0.4);
+});
+
+test('wing summons render deterministically within 700 ms', () =>
+{
+    checkDuration('wings', 'CDE', 0.7);
 });
 
 test('all browser candidates meet class and peak targets in the Node dry estimate', () =>
@@ -93,7 +108,7 @@ test('all browser candidates meet class and peak targets in the Node dry estimat
             results.push({ sound, name, variant, levels });
         }
     }
-    assert.equal(results.length, 53);
+    assert.equal(results.length, 59);
     for (const result of results)
     {
         target = LEVEL_CLASSES[result.sound.class];
