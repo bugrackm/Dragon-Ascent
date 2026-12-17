@@ -1,3 +1,4 @@
+import { orhun_en, orhun_tr } from './orhun-strings.js';
 import { tutorial_en, tutorial_tr } from './tutorial-strings.js';
 
 export const LANGUAGES = Object.freeze(['tr', 'en']);
@@ -24,7 +25,6 @@ export const STRINGS = Object.freeze({
         'dragon.unlock.thunderanvil': "Şimşekörs'ü yen",
         'dragon.power.orhun': 'Taş Pul · Düşmanlar seni itemez. Çürük basamaklar %60 daha geç çöker.',
         'dragon.power_locked': 'Efsane evresinde açılır',
-        'orhun.hatch': 'Ben Orhun. Yükünü paylaşmaya geldim.',
         'stage.0': 'Yavru',
         'stage.1': 'Genç',
         'stage.2': 'Ergen',
@@ -133,6 +133,7 @@ export const STRINGS = Object.freeze({
         'zone.space': 'Uzayın Kıyısı',
         'zone.nebula': 'Nebula',
         ...tutorial_tr,
+        ...orhun_tr,
         'tut.later': 'Pekâlâ, sonra denersin. Devam.',
         'tut.done': 'Fena değil. Şimdi gerçek tırmanış. Hazır olunca dokun.',
         'tut.skip': 'Atla',
@@ -147,7 +148,6 @@ export const STRINGS = Object.freeze({
         'hint.dash.touch': 'Rüzgâr Oku seçiliyken yana hızlı kaydır',
         'hint.dash.keys': 'Rüzgâr Oku seçiliyken Space ya da ↑',
         'zeryn.name': 'Zeryn',
-        'orhun.name': 'Orhun',
         'sema.name': 'Sema',
         'bora.name': 'Bora',
         'zeryn.welcome.first': 'Hoş geldin. Ben Zeryn, yaşayan en önemli ejderha. Kor\'dan önce sana tırmanmayı öğreteyim.',
@@ -193,7 +193,6 @@ export const STRINGS = Object.freeze({
         'item.wings': 'Wing Emblem',
         'item.fire': 'Fire Orb',
         'item.dash': 'Wind Arrow',
-        'orhun.hatch': 'I’m Orhun. I’ll share your load.',
         'dragon.unlock.meander': 'Defeat Meander',
         'dragon.unlock.sailwing': 'Defeat Sailwing',
         'dragon.unlock.thunderanvil': 'Defeat Thunderanvil',
@@ -307,6 +306,7 @@ export const STRINGS = Object.freeze({
         'zone.space': 'Edge of Space',
         'zone.nebula': 'Nebula',
         ...tutorial_en,
+        ...orhun_en,
         'tut.later': 'Fine, you\'ll try it later. Moving on.',
         'tut.done': 'Not bad. Now the real climb. Tap when ready.',
         'tut.skip': 'Skip',
@@ -321,7 +321,6 @@ export const STRINGS = Object.freeze({
         'hint.dash.touch': 'With the Wind Arrow selected, swipe sideways fast',
         'hint.dash.keys': 'With the Wind Arrow selected, Space or ↑',
         'zeryn.name': 'Zeryn',
-        'orhun.name': 'Orhun',
         'sema.name': 'Sema',
         'bora.name': 'Bora',
         'zeryn.welcome.first': 'Welcome. I\'m Zeryn, the most important dragon alive. Before the Ember wakes, let me teach you to climb.',

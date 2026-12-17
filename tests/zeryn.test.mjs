@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createGame } from '../src/game.js';
-import { translate } from '../src/i18n.js';
+import { LANGUAGES, STRINGS, translate } from '../src/i18n.js';
 import { parseParams } from '../src/params.js';
 import { loadSave } from '../src/save.js';
 import { zoneEntryCamera } from '../src/theme.js';
-import { createZeryn, stepZeryn, variantChooser } from '../src/zeryn.js';
+import { createZeryn, speakerKey, stepZeryn, variantChooser } from '../src/zeryn.js';
 
 const READY = createGame('test', parseParams('?bolgehiz=10'));
 const RUN = { ...READY, state: 'running' };
@@ -176,4 +176,46 @@ test('specific deaths pick localized lines and keep the generic variant availabl
         result = stepZeryn(result.session, DEAD, [{ type: 'death', cause: 'ember' }], result.save, lang, CHOOSE);
         assert.equal(result.line.key, 'zeryn.death.' + CHOOSE(0));
     }
+});
+
+test('Orhun covers every reaction in both languages and missing lines fall back to Zeryn', () =>
+{
+    let lang;
+    let key;
+    let expected;
+
+    for (lang of LANGUAGES)
+    {
+        for (key of Object.keys(STRINGS[lang]))
+        {
+            if (!key.startsWith('zeryn.'))
+                continue;
+            expected = 'orhun' + key.slice('zeryn'.length);
+            assert.ok(STRINGS[lang][expected], expected);
+            assert.equal(speakerKey(lang, 'orhun', key), expected);
+            if (key !== 'zeryn.name')
+                assert.equal(speakerKey(lang, 'sema', key), key);
+        }
+        assert.ok(STRINGS[lang]['orhun.hatch']);
+        assert.ok(STRINGS[lang]['orhun.power']);
+    }
+});
+
+test('Orhun speaks in normal play, with Zeryn reserved for the tutorial', () =>
+{
+    let game;
+    let result;
+
+    game = createGame('voice', parseParams('?soy=orhun&evre=1'));
+    result = react(start(), game);
+    assert.equal(result.line.species, 'orhun');
+    assert.equal(result.line.portrait, 1);
+    assert.equal(result.line.key, 'orhun.welcome.first');
+    game.state = 'running';
+    result = react(result, game, [{ type: 'magnet' }]);
+    assert.equal(result.line.text, translate('tr', 'orhun.item.magnet'));
+    result = react(result, { ...game, state: 'dead' }, [{ type: 'death', cause: 'flyer' }]);
+    assert.equal(result.line.key, 'orhun.death.flyer');
+    game = createGame('voice', game.params, 960, 'tutorial');
+    assert.equal(react(start(), game).line.key, 'zeryn.welcome.first');
 });
