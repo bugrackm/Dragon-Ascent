@@ -144,7 +144,13 @@ function dynamicNames(names)
     let i;
 
     for (entry of Object.values(SPECIES))
+    {
         names.add(entry.nameKey);
+        if (entry.power)
+            names.add('dragon.power.' + entry.id);
+        if (entry.warden)
+            names.add('dragon.unlock.' + entry.warden);
+    }
     for (entry of WARDENS)
     {
         names.add('boss.' + entry.id);

@@ -1,4 +1,4 @@
-import { selectedStage } from './species.js';
+import { available, selectedStage } from './species.js';
 import { createFight } from './boss/fight.js';
 import { wardenById, wardenCard } from './boss/wardens.js';
 import { buyUpgrade, evolve, resultShopLabel } from './evolution.js';
@@ -146,12 +146,18 @@ function changeSetting(flow, action, value)
     return ({ ...flow, lang, save: { ...flow.save, settings } });
 }
 
-function purchase(flow, action, id)
+function changeDragon(flow, action, id)
 {
     let save;
     let params;
 
-    if (action === 'evolve')
+    if (action === 'species')
+    {
+        if (!available(flow.save, id) || flow.save.dragon.selected === id)
+            return (flow);
+        save = { ...flow.save, dragon: { selected: id } };
+    }
+    else if (action === 'evolve')
         save = evolve(flow.save);
     else
         save = buyUpgrade(flow.save, id);
@@ -253,8 +259,8 @@ export function transition(flow, action, value, next_seed)
             return ({ ...flow, screen: 'confirm' });
         if (screen === 'settings')
             return (changeSetting(flow, action, value));
-        if (action === 'evolve' || action === 'upgrade')
-            return (purchase(flow, action, value));
+        if (action === 'species' || action === 'evolve' || action === 'upgrade')
+            return (changeDragon(flow, action, value));
     }
     return (flow);
 }

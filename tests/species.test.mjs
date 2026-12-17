@@ -97,3 +97,29 @@ test('params, evolution prices and Warden eligibility follow the selected specie
     flow = transition(transition(flow, 'back'), 'wardens');
     assert.equal(transition(flow, 'fight', 'meander').game.mode, 'boss');
 });
+
+test('the shop persists only available species and shares magnet upgrades across them', () =>
+{
+    let save;
+    let flow;
+    let id;
+
+    save = loadSave();
+    save.progress.introSeen = true;
+    save.progress.tutorialDone = true;
+    save.wallet.scales = 150;
+    flow = transition(createFlow('', save, 'tr', 'shop'), 'dragon');
+    for (id of ['orhun', 'sema', 'bora', 'zeryn', '__proto__'])
+        assert.equal(transition(flow, 'species', id), flow);
+    save.dragons.orhun.unlocked = true;
+    flow = transition(flow, 'species', 'orhun');
+    assert.equal(flow.game.params.species, 'orhun');
+    assert.equal(save.dragon.selected, 'zeryn');
+    flow = transition(transition(flow, 'evolve'), 'upgrade', 'magnetTime');
+    assert.equal(flow.save.wallet.scales, 0);
+    assert.deepEqual(loadSave({ getItem: () => JSON.stringify(flow.save) }), flow.save);
+    flow = transition(flow, 'species', 'zeryn');
+    assert.equal(flow.game.params.dragonStage, 0);
+    assert.equal(flow.game.params.magnetTime, 7);
+    assert.equal(flow.save.dragons.orhun.stage, 1);
+});

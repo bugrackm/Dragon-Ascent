@@ -1,5 +1,6 @@
 import { translate } from '../i18n.js';
 import { setPortrait } from '../render/recolour.js';
+import { available, SPECIES } from '../species.js';
 import { shopView } from '../shop.js';
 
 function row(root, id, parent, index)
@@ -18,6 +19,48 @@ function row(root, id, parent, index)
             coin.getContext('2d').drawImage(root.querySelector('#coin-icon'), 0, 0);
     }
     return (group.children[index]);
+}
+
+function showSpecies(root, save, lang)
+{
+    let species;
+    let id;
+    let stage;
+    let card;
+    let button;
+    let label;
+    let power;
+    let i;
+
+    i = 0;
+    for (species of Object.values(SPECIES))
+    {
+        id = species.id;
+        stage = save.dragons[id].stage;
+        card = row(root, '#species-card', '#species', i);
+        button = card.querySelector('button');
+        button.dataset.value = id;
+        button.disabled = !available(save, id);
+        button.setAttribute('aria-pressed', String(save.dragon.selected === id));
+        setPortrait(button.querySelector('img'), id, stage);
+        button.querySelector('span').textContent = translate(lang, species.nameKey);
+        label = button.querySelector('small');
+        label.textContent = translate(lang, 'stage.' + stage);
+        if (button.disabled)
+            label.textContent = translate(lang, 'dragon.unlock.' + species.warden);
+        power = card.querySelector('p');
+        power.hidden = !species.power;
+        if (species.power)
+        {
+            power.id = species.power;
+            button.setAttribute('aria-describedby', power.id);
+            power.dataset.active = String(stage === 3);
+            power.textContent = translate(lang, species.nameKey) + ' · ' + translate(lang, 'dragon.power.' + species.id);
+            if (stage < 3)
+                power.textContent += ' ' + translate(lang, 'dragon.power_locked');
+        }
+        i++;
+    }
 }
 
 function showAbility(element, bar, lang)
@@ -72,6 +115,7 @@ export function showShop(root, save, lang, evolved)
     let i;
     let element;
 
+    showSpecies(root, save, lang);
     model = shopView(save);
     max = model.price === null;
     portrait = root.querySelector('#dragon .crest img');

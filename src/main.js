@@ -74,7 +74,7 @@ function dispatch(action, value)
     audio.applySettings();
   if (previous.lang !== flow.lang)
     speech.language(flow.lang);
-  if (action === 'confirm' || action === 'menu' || action === 'climb' || action === 'wardens' || previous.screen === 'boss-result')
+  if (action === 'species' || action === 'confirm' || action === 'menu' || action === 'climb' || action === 'wardens' || previous.screen === 'boss-result')
     speech.clear(action === 'confirm');
   if (action === 'evolve' || action === 'upgrade')
   {
