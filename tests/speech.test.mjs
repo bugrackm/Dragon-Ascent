@@ -291,20 +291,11 @@ test('switching language updates visible speech, paused lessons and new purchase
     assert.equal(ui.proceed.hidden, true);
 });
 
-test('Orhun announces the power after evolution and speaks in the Warden fight', async (t) =>
+test('Orhun announces the power after evolution and speaks in the Warden fight', () =>
 {
     let ui;
     let game;
-    let ctx;
 
-    ctx = { drawImage() {}, getImageData: () => ({ data: [] }), putImageData() {} };
-    globalThis.Image = class { decode() {} };
-    globalThis.document = { createElement: () => ({ getContext: () => ctx, toDataURL: () => 'slate' }) };
-    t.after(() =>
-    {
-        delete globalThis.Image;
-        delete globalThis.document;
-    });
     ui = setup();
     ui.update.clear();
     ui.update.say('zeryn.evolve.3', 3, 'orhun');
@@ -317,6 +308,5 @@ test('Orhun announces the power after evolution and speaks in the Warden fight',
     game = { ...RUN, mode: 'boss', id: 'meander', params: parseParams('?soy=orhun') };
     ui.update(game, [], 0, false);
     assert.equal(ui.announcements.at(-1), 'Orhun. ' + translate('tr', 'orhun.boss.meander.start'));
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(ui.parts.img.src, 'slate');
+    assert.equal(ui.parts.img.src, './assets/orhun/portrait-3.webp');
 });

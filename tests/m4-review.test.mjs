@@ -209,7 +209,6 @@ test('Dragon cards show the active species, locked Wardens and Legend power in T
     let ui;
     let cards;
     let save;
-    let ctx;
 
     ui = await boot(t, '?seed=cards', returningStorage());
     cards = shopRows(ui.root);
@@ -221,10 +220,6 @@ test('Dragon cards show the active species, locked Wardens and Legend power in T
     assert.equal(cards[2].querySelector('button small').textContent, "Yelkenkanat'ı yen");
     assert.equal(cards[3].querySelector('button small').textContent, "Şimşekörs'ü yen");
     assert.match(cards[1].querySelector('p').textContent, /Taş Pul.*Efsane evresinde açılır/);
-    ctx = { drawImage() {}, getImageData: () => ({ data: [] }), putImageData() {} };
-    globalThis.Image = class { decode() {} };
-    t.after(() => delete globalThis.Image);
-    ui.root.createElement = () => ({ getContext: () => ctx, toDataURL: () => 'slate' });
     save.dragon.selected = 'orhun';
     save.dragons.orhun = { unlocked: true, stage: 3 };
     showShop(ui.root, save, 'tr', false);
@@ -233,8 +228,8 @@ test('Dragon cards show the active species, locked Wardens and Legend power in T
     assert.equal(cards[1].querySelector('p').dataset.active, 'true');
     assert.doesNotMatch(cards[1].querySelector('p').textContent, /açılır/);
     assert.equal(ui.root.querySelector('#stage-name').textContent, 'Efsane');
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(ui.root.querySelector('#dragon .crest img').src, 'slate');
+    assert.equal(cards[1].querySelector('button img').src, './assets/orhun/portrait-3.webp');
+    assert.equal(ui.root.querySelector('#dragon .crest img').src, './assets/orhun/portrait-3.webp');
 });
 
 test('final evolution moves focus from the hidden button to the Dragon panel', async (t) =>

@@ -1,23 +1,95 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { hatchParticles, hatchStateAt } from '../src/hatch.js';
+import { sizeHatch } from '../src/render/hatch.js';
 import { createHatch } from '../src/ui/hatch.js';
 import { SPECIES } from '../src/species.js';
 
-test('hatching draws the shell, chips, stand frame and caption, with a still reveal for reduced motion', async (t) =>
+test('the egg fades in, knocks harder, then gives way to a flash, pop and idle caption', () =>
+{
+    let state;
+    let time;
+    let strength;
+
+    state = hatchStateAt(0, false, true);
+    assert.equal(state.egg, true);
+    assert.equal(state.fade, 0);
+    assert.equal(state.scale, 0.92);
+    state = hatchStateAt(0.5, false, true);
+    assert.equal(state.fade, 1);
+    assert.equal(state.scale, 1);
+    assert.equal(state.cracks, 0);
+    strength = 0;
+    for (time of [0.56, 1.1, 1.54, 1.91])
+    {
+        state = hatchStateAt(time, false, true);
+        assert.ok(Math.abs(state.knock) > strength);
+        strength = Math.abs(state.knock);
+    }
+    state = hatchStateAt(2.09, false, true);
+    assert.equal(state.egg, true);
+    assert.ok(state.cracks > 0.99);
+    state = hatchStateAt(2.1, false, true);
+    assert.equal(state.egg, false);
+    assert.equal(state.flash, 1);
+    assert.ok(Math.abs(state.scale - 0.86) < 1e-9);
+    state = hatchStateAt(2.48, false, true);
+    assert.ok(state.flash > 0 && state.flash < 1);
+    assert.ok(state.scale > 1);
+    assert.equal(state.caption, false);
+    state = hatchStateAt(2.7, false, true);
+    assert.equal(state.caption, true);
+    assert.equal(state.scale, 1);
+    assert.equal(state.flash, undefined);
+    assert.ok(hatchStateAt(3.1, false, true).scale > 1.014);
+    assert.ok(hatchStateAt(3.9, false, true).scale < 0.986);
+});
+
+test('canvas backing dimensions follow the CSS box and cap the pixel ratio at three', () =>
+{
+    let canvas;
+
+    canvas = { getBoundingClientRect: () => ({ width: 289.5, height: 241.25 }) };
+    sizeHatch(canvas, 1.5);
+    assert.deepEqual([canvas.width, canvas.height], [434, 362]);
+    sizeHatch(canvas, 4);
+    assert.deepEqual([canvas.width, canvas.height], [869, 724]);
+    sizeHatch(canvas);
+    assert.deepEqual([canvas.width, canvas.height], [290, 241]);
+});
+
+test('shards, chips and sparkles repeat for a species seed', () =>
+{
+    let particles;
+    let stone;
+    let shards;
+
+    particles = hatchParticles('orhun');
+    assert.deepEqual(particles, hatchParticles('orhun'));
+    assert.notDeepEqual(particles.stones, hatchParticles('sema').stones);
+    shards = 0;
+    for (stone of particles.stones)
+    {
+        if (stone.start === 2.1)
+            shards++;
+    }
+    assert.equal(shards, 16);
+    assert.ok(particles.stones.length > shards);
+    assert.ok(particles.sparkles.length > 0);
+});
+
+function mockCanvas()
 {
     let calls;
+    let canvas;
     let ctx;
-    let elements;
-    let panel;
-    let announcement;
-    let reduced;
-    let update;
-    let flow;
-    let frame;
-    let i;
 
     calls = [];
-    ctx = new Proxy({ canvas: { width: 576, height: 480 } }, {
+    canvas = {
+        calls, getContext: () => ctx,
+        getBoundingClientRect: () => ({ width: 480, height: 400 }),
+    };
+    ctx = new Proxy({ canvas }, {
         get(target, key)
         {
             if (key === 'createRadialGradient')
@@ -25,44 +97,153 @@ test('hatching draws the shell, chips, stand frame and caption, with a still rev
             return (target[key] ?? ((...args) => calls.push([key, ...args])));
         },
     });
-    elements = { div: { style: {} }, p: {}, h2: {}, canvas: { getContext: () => ctx } };
+    return (canvas);
+}
+
+function setup(t, reduced, id = 'orhun')
+{
+    let canvas;
+    let layer;
+    let elements;
+    let panel;
+    let announcement;
+    let flow;
+    let actions;
+    let update;
+    let paths;
+
+    canvas = mockCanvas();
+    layer = mockCanvas();
+    paths = [];
+    actions = [];
+    elements = { div: { style: {} }, p: {}, h2: {}, canvas, button: { dataset: { i18n: 'tut.skip' }, textContent: 'Atla' } };
     announcement = {};
     panel = { querySelector: key => elements[key] };
-    globalThis.window = { matchMedia: () => ({ matches: reduced }) };
-    globalThis.document = { createElement: () => ({ getContext: () => ({
-        drawImage() {}, getImageData: () => ({ data: [] }), putImageData() {},
-    }) }) };
-    globalThis.Image = class { decode() {} };
+    globalThis.window = { devicePixelRatio: 3, matchMedia: () => ({ matches: reduced }) };
+    globalThis.document = { createElement: () => layer };
+    globalThis.Image = class
+    {
+        decode()
+        {
+            paths.push(this.src);
+            this.width = 678;
+            if (this.src.endsWith('egg.webp'))
+                this.width = 721;
+            this.height = 720;
+        }
+    };
     t.after(() =>
     {
         delete globalThis.window;
         delete globalThis.document;
         delete globalThis.Image;
     });
-    flow = { screen: 'hatch', hatch: 'orhun', lang: 'tr' };
-    for (reduced of [false, true])
+    flow = { screen: 'hatch', hatch: id, lang: 'tr' };
+    update = createHatch({
+        querySelector: key => key === '#hatch' ? panel : announcement,
+    }, action => actions.push(action));
+    return ({ canvas, layer, elements, announcement, flow, actions, update, paths });
+}
+
+async function openScene(scene)
+{
+    scene.update(scene.flow, 0);
+    await new Promise(resolve => setImmediate(resolve));
+    scene.update(scene.flow, 0);
+}
+
+test('the panel clips seams to the egg, reveals the painting at native size and announces the card', async (t) =>
+{
+    let scene;
+    let call;
+    let i;
+    let images;
+
+    scene = setup(t, false);
+    await openScene(scene);
+    assert.deepEqual(scene.paths, ['assets/hatch/orhun-egg.webp', 'assets/hatch/orhun-hatched.webp']);
+    assert.equal(scene.elements.div.style.visibility, 'hidden');
+    images = [];
+    for (i = 1; i <= 43; i++)
     {
-        calls = [];
-        update = createHatch({
-            querySelector: key => key === '#hatch' ? panel : announcement,
-        }, action => calls.push([action]));
-        update(flow, 0);
-        await new Promise(resolve => setImmediate(resolve));
-        for (i = 0; i < 41; i++)
-        {
-            if (update(flow, 0.1))
-                break;
-        }
-        assert.equal(calls.some(call => call[0] === 'bezierCurveTo'), !reduced);
-        assert.equal(calls.some(call => call[0] === 'fillRect'), !reduced);
-        frame = SPECIES.orhun.stages[0].frames.stand;
-        assert.deepEqual(calls.find(call => call[0] === 'drawImage').slice(2, 6), [frame.x, frame.y, frame.w, frame.h]);
-        assert.equal(elements.h2.textContent, 'Orhun');
-        assert.match(elements.p.textContent, /Orhun/);
-        assert.equal(announcement.textContent, 'Orhun. ' + elements.p.textContent);
-        update({ screen: 'selection' }, 0);
-        assert.equal(announcement.textContent, '');
-        assert.deepEqual(calls.at(-1), ['hatchEnd']);
-        assert.ok(i >= 39 && i <= 40);
+        if (scene.update(scene.flow, 0.1))
+            break;
+        if (i === 24)
+            assert.equal(scene.elements.div.style.visibility, 'hidden');
+        if (i === 28)
+            assert.equal(scene.elements.div.style.visibility, 'visible');
     }
+    for (call of scene.canvas.calls)
+    {
+        if (call[0] !== 'drawImage')
+            continue;
+        assert.ok(call[8] <= call[4] && call[9] <= call[5]);
+        if (images.at(-1) !== call[1])
+            images.push(call[1]);
+    }
+    assert.equal(images.length, 3);
+    assert.equal(images[0].src, SPECIES.orhun.hatch.egg);
+    assert.equal(images[1], scene.layer);
+    assert.equal(scene.layer.getContext().globalCompositeOperation, 'source-atop');
+    assert.equal(images[2].src, SPECIES.orhun.hatch.hatched);
+    assert.equal(scene.elements.h2.textContent, 'Orhun');
+    assert.match(scene.elements.p.textContent, /Orhun/);
+    assert.equal(scene.announcement.textContent, 'Orhun. ' + scene.elements.p.textContent);
+    assert.equal(i, 44);
+    assert.equal(scene.elements.button.dataset.i18n, 'tut2.continue');
+    assert.equal(scene.elements.button.textContent, 'Devam');
+    for (i = 0; i < 20; i++)
+        assert.equal(scene.update(scene.flow, 0.1), false);
+    assert.deepEqual(scene.actions, []);
+    scene.update({ screen: 'selection' }, 0);
+    assert.equal(scene.announcement.textContent, '');
+});
+
+test('reduced motion opens directly on the still painting and caption', async (t) =>
+{
+    let scene;
+    let state;
+
+    state = hatchStateAt(0, true, true);
+    assert.deepEqual(state, hatchStateAt(2.1, true, true));
+    assert.deepEqual(state, hatchStateAt(3.2, true, true));
+    scene = setup(t, true);
+    await openScene(scene);
+    assert.deepEqual(scene.paths, [SPECIES.orhun.hatch.hatched]);
+    assert.equal(scene.elements.div.style.visibility, 'visible');
+    assert.match(scene.announcement.textContent, /Orhun/);
+    assert.equal(scene.canvas.calls.find(call => call[0] === 'drawImage')[1].src, scene.paths[0]);
+    assert.equal(scene.layer.calls.length, 0);
+});
+
+test('a species without a painting shows the stage zero stand frame without enlarging it', async (t) =>
+{
+    let scene;
+    let stage;
+    let frame;
+    let call;
+
+    stage = SPECIES.sema.stages[0];
+    frame = stage.frames.stand;
+    scene = setup(t, false, 'sema');
+    await openScene(scene);
+    call = scene.canvas.calls.find(entry => entry[0] === 'drawImage');
+    assert.equal(call[1].src, stage.atlas);
+    assert.deepEqual(call.slice(2, 6), [frame.x, frame.y, frame.w, frame.h]);
+    assert.deepEqual(call.slice(8), [frame.w, frame.h]);
+    assert.equal(scene.announcement.textContent, 'Sema.');
+    assert.equal(scene.layer.calls.length, 0);
+});
+
+test('leaving during decode cancels a pending reveal', async (t) =>
+{
+    let scene;
+
+    scene = setup(t, false);
+    scene.update(scene.flow, 0);
+    scene.update({ screen: 'selection' }, 0);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(scene.announcement.textContent, '');
+    assert.equal(scene.elements.div.style.visibility, 'hidden');
+    assert.deepEqual(scene.actions, []);
 });
