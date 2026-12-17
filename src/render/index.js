@@ -1,4 +1,5 @@
 import { createBossPainter, loadBossArt } from './boss/index.js';
+import { loadDragon } from './recolour.js';
 import { dragonSkin } from '../dragon-skins.js';
 import { createMenuPainter } from './menu.js';
 import { drawFrame, loadAtlas } from './sprites.js';
@@ -144,7 +145,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   if (mode !== 'boss')
     opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
   const [atlas, dragon_atlas, item_atlas, fire_atlas, region_atlas] = await Promise.all([
-    loadAtlas('assets/world/world.png'), loadAtlas(skin.atlas), loadAtlas('assets/items/items.png'),
+    loadAtlas('assets/world/world.png'), loadDragon(skin), loadAtlas('assets/items/items.png'),
     loadAtlas('assets/fire/fire.png'), loadAtlas('assets/world/regions.png'),
     mode === 'boss' ? loadBossArt() : null,
     cache.get(opening_zone, false).ready, document.fonts.load(hudFont(20)),
@@ -199,7 +200,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     let image;
 
     requested_skin = next;
-    image = await loadAtlas(next.atlas);
+    image = await loadDragon(next);
     if (requested_skin === next)
     {
       skin = next;

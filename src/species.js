@@ -37,6 +37,23 @@ export const DRAGON_STAGES = Object.freeze([
     DRAGON_SKINS[DEFAULT_DRAGON_SKIN],
 ]);
 
+const slate = Object.freeze([
+    { from: 65, to: 190, rgb: [95, 113, 132] },
+    { from: 12, to: 40, rgb: [184, 115, 51] },
+    { from: 40, to: 65, rgb: [217, 164, 65] },
+]);
+
+function placeholderStages(palette)
+{
+    let stages;
+    let stage;
+
+    stages = [];
+    for (stage of DRAGON_STAGES)
+        stages.push(Object.freeze({ ...stage, palette }));
+    return (Object.freeze(stages));
+}
+
 function species(id, warden, playable, power, egg, stages = DRAGON_STAGES)
 {
     return (Object.freeze({
@@ -49,7 +66,7 @@ function species(id, warden, playable, power, egg, stages = DRAGON_STAGES)
 export const SPECIES = Object.freeze({
     __proto__: null,
     zeryn: species('zeryn', null, true, null, ['#216042', '#91dc73', '#ffd36a']),
-    orhun: species('orhun', 'meander', true, 'stoneScale', ['#263341', '#8498ac', '#d9a441']),
+    orhun: species('orhun', 'meander', true, 'stoneScale', ['#263341', '#8498ac', '#d9a441'], placeholderStages(slate)),
     sema: species('sema', 'sailwing', false, null, ['#364867', '#b1def2', '#ffefbd']),
     bora: species('bora', 'thunderanvil', false, null, ['#352e53', '#988ec9', '#ffce59']),
 });

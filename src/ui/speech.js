@@ -1,4 +1,5 @@
 import { createDialogue, queueLine, skipDialogue, stepDialogue } from '../dialogue.js';
+import { setPortrait } from '../render/recolour.js';
 import { translate } from '../i18n.js';
 import { createZeryn, stepZeryn, variantChooser } from '../zeryn.js';
 
@@ -65,7 +66,7 @@ function createBalloon(root, skip)
                 announcement.textContent = hint;
                 return;
             }
-            portrait.src = './assets/zeryn/portrait-' + line.portrait + '.webp';
+            setPortrait(portrait, line.species ?? 'zeryn', line.portrait);
             announcement.textContent = translate(lang, 'zeryn.name') + '. ' + line.text;
         }
         if (line && count !== dialogue.visible)
@@ -153,6 +154,8 @@ export function createSpeech(root, audio, store, lang, seed)
         {
             if (dialogue.current?.key.startsWith('zeryn.welcome.'))
                 dialogue = createDialogue();
+            if (!game.tutorial)
+                reaction.line.species = game.params?.species;
             dialogue = queueLine(dialogue, reaction.line);
         }
         session = reaction.session;
@@ -227,9 +230,9 @@ export function createSpeech(root, audio, store, lang, seed)
         else
             session = { ...session, welcomed: true, openingY: null, zone: 0 };
     };
-    update.say = (key, portrait) =>
+    update.say = (key, portrait, species = store.current.dragon?.selected) =>
     {
-        dialogue = queueLine(createDialogue(), localize({ key, portrait }));
+        dialogue = queueLine(createDialogue(), localize({ key, portrait, species }));
     };
     update.press = press;
     return (update);

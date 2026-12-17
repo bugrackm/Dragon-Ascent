@@ -1,4 +1,5 @@
 import { translate } from '../i18n.js';
+import { setPortrait } from '../render/recolour.js';
 import { shopView } from '../shop.js';
 
 function row(root, id, parent, index)
@@ -74,7 +75,7 @@ export function showShop(root, save, lang, evolved)
     model = shopView(save);
     max = model.price === null;
     portrait = root.querySelector('#dragon .crest img');
-    portrait.src = './assets/zeryn/portrait-' + model.stage.index + '.webp';
+    setPortrait(portrait, save.dragon.selected, model.stage.index);
     if (evolved && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     {
         portrait.animate([
