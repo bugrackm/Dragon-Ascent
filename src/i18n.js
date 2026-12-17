@@ -1,4 +1,6 @@
+import { bora_en, bora_tr } from './bora-strings.js';
 import { orhun_en, orhun_tr } from './orhun-strings.js';
+import { sema_en, sema_tr } from './sema-strings.js';
 import { tutorial_en, tutorial_tr } from './tutorial-strings.js';
 
 export const LANGUAGES = Object.freeze(['tr', 'en']);
@@ -23,7 +25,6 @@ export const STRINGS = Object.freeze({
         'dragon.unlock.meander': "Menderes'i yen",
         'dragon.unlock.sailwing': "Yelkenkanat'ı yen",
         'dragon.unlock.thunderanvil': "Şimşekörs'ü yen",
-        'dragon.power.orhun': 'Taş Pul · Düşmanlar seni itemez. Çürük basamaklar %60 daha geç çöker.',
         'dragon.power_locked': 'Efsane evresinde açılır',
         'stage.0': 'Yavru',
         'stage.1': 'Genç',
@@ -136,6 +137,8 @@ export const STRINGS = Object.freeze({
         'zone.nebula': 'Nebula',
         ...tutorial_tr,
         ...orhun_tr,
+        ...sema_tr,
+        ...bora_tr,
         'tut.later': 'Pekâlâ, sonra denersin. Devam.',
         'tut.done': 'Fena değil. Şimdi gerçek tırmanış. Hazır olunca dokun.',
         'tut.skip': 'Atla',
@@ -150,9 +153,7 @@ export const STRINGS = Object.freeze({
         'hint.dash.touch': 'Rüzgâr Oku seçiliyken yana hızlı kaydır',
         'hint.dash.keys': 'Rüzgâr Oku seçiliyken Space ya da ↑',
         'zeryn.name': 'Zeryn',
-        'sema.name': 'Sema',
-        'bora.name': 'Bora',
-        'zeryn.welcome.first': 'Hoş geldin. Ben Zeryn, yaşayan en önemli ejderha. Kor\'dan önce sana tırmanmayı öğreteyim.',
+        'zeryn.welcome.first': 'Hoş geldin. Ben {name}, yaşayan en önemli ejderha. Kor\'dan önce sana tırmanmayı öğreteyim.',
         'zeryn.welcome.again.1': 'Hoş geldin. Yine mi sen? İyi. Kor bekliyor.',
         'zeryn.welcome.again.2': 'Hoş geldin. Bugün daha yükseğe çıkıyoruz. Ben öyle dedim.',
         'zeryn.welcome.again.3': 'Hoş geldin. Pullarımı parlattım, sen de parmaklarını ısıt.',
@@ -198,7 +199,6 @@ export const STRINGS = Object.freeze({
         'dragon.unlock.meander': 'Defeat Meander',
         'dragon.unlock.sailwing': 'Defeat Sailwing',
         'dragon.unlock.thunderanvil': 'Defeat Thunderanvil',
-        'dragon.power.orhun': 'Stone Scale · No enemy knockback. Crumbling steps last 60% longer.',
         'dragon.power_locked': 'Unlocks at Legend',
         'stage.0': 'Hatchling',
         'stage.1': 'Young',
@@ -311,6 +311,8 @@ export const STRINGS = Object.freeze({
         'zone.nebula': 'Nebula',
         ...tutorial_en,
         ...orhun_en,
+        ...sema_en,
+        ...bora_en,
         'tut.later': 'Fine, you\'ll try it later. Moving on.',
         'tut.done': 'Not bad. Now the real climb. Tap when ready.',
         'tut.skip': 'Skip',
@@ -325,9 +327,7 @@ export const STRINGS = Object.freeze({
         'hint.dash.touch': 'With the Wind Arrow selected, swipe sideways fast',
         'hint.dash.keys': 'With the Wind Arrow selected, Space or ↑',
         'zeryn.name': 'Zeryn',
-        'sema.name': 'Sema',
-        'bora.name': 'Bora',
-        'zeryn.welcome.first': 'Welcome. I\'m Zeryn, the most important dragon alive. Before the Ember wakes, let me teach you to climb.',
+        'zeryn.welcome.first': 'Welcome. I\'m {name}, the most important dragon alive. Before the Ember wakes, let me teach you to climb.',
         'zeryn.welcome.again.1': 'Welcome back. You again? Good. The Ember is waiting.',
         'zeryn.welcome.again.2': 'Welcome. Today we climb higher. I said so.',
         'zeryn.welcome.again.3': 'Welcome. I polished my scales. Warm up your fingers.',
@@ -379,8 +379,7 @@ export function translate(lang, key, params = {})
 {
     let strings;
     let text;
-    let names;
-    let i;
+    let name;
 
     strings = STRINGS.en;
     if (LANGUAGES.includes(lang))
@@ -388,12 +387,9 @@ export function translate(lang, key, params = {})
     if (!Object.hasOwn(strings, key))
         return (key);
     text = strings[key];
-    names = Object.keys(params);
-    i = 0;
-    while (i < names.length)
-    {
-        text = text.replaceAll('{' + names[i] + '}', String(params[names[i]]));
-        i++;
-    }
+    if (text.includes('{name}') && !Object.hasOwn(params, 'name'))
+        params = { ...params, name: strings[key.split('.')[0] + '.name'] };
+    for (name of Object.keys(params))
+        text = text.replaceAll('{' + name + '}', String(params[name]));
     return (text);
 }

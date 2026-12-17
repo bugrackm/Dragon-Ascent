@@ -300,13 +300,13 @@ test('Orhun announces the power after evolution and speaks in the Warden fight',
     ui.update.clear();
     ui.update.say('zeryn.evolve.3', 3, 'orhun');
     ui.update(READY, [], 0, false);
-    assert.equal(ui.announcements.at(-1), 'Orhun. ' + translate('en', 'orhun.evolve.3'));
+    assert.equal(ui.announcements.at(-1), 'Kayren. ' + translate('en', 'orhun.evolve.3'));
     ui.update.language('tr');
     tap(ui.button);
     tap(ui.button);
-    assert.equal(ui.announcements.at(-1), 'Orhun. ' + translate('tr', 'orhun.power'));
+    assert.equal(ui.announcements.at(-1), 'Kayren. ' + translate('tr', 'orhun.power'));
     game = { ...RUN, mode: 'boss', id: 'meander', params: parseParams('?soy=orhun') };
     ui.update(game, [], 0, false);
-    assert.equal(ui.announcements.at(-1), 'Orhun. ' + translate('tr', 'orhun.boss.meander.start'));
+    assert.equal(ui.announcements.at(-1), 'Kayren. ' + translate('tr', 'orhun.boss.meander.start'));
     assert.equal(ui.parts.img.src, './assets/orhun/portrait-3.webp');
 });

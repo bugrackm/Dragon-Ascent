@@ -220,6 +220,10 @@ test('Dragon cards show the active species, locked Wardens and Legend power in T
     assert.equal(cards[2].querySelector('button small').textContent, "Yelkenkanat'ı yen");
     assert.equal(cards[3].querySelector('button small').textContent, "Şimşekörs'ü yen");
     assert.match(cards[1].querySelector('p').textContent, /Taş Pul.*Efsane evresinde açılır/);
+    assert.match(cards[2].querySelector('p').textContent, /Pamryn · Süzülme.*%20.*Efsane evresinde açılır/);
+    assert.match(cards[3].querySelector('p').textContent, /Tufryn · Şimşek Atılma.*%25.*%30.*Efsane evresinde açılır/);
+    assert.equal(cards[2].querySelector('p').dataset.active, 'false');
+    assert.equal(cards[3].querySelector('p').dataset.active, 'false');
     save.dragon.selected = 'orhun';
     save.dragons.orhun = { unlocked: true, stage: 3 };
     showShop(ui.root, save, 'tr', false);

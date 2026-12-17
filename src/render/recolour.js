@@ -14,15 +14,15 @@ function hue(r, g, b, high, range)
     return (240 + 60 * (r - g) / range);
 }
 
-// Shade the target towards black or white to match the source HSL lightness.
-function shade(data, i, light, rgb)
+// A custom midpoint lets dark emerald midtones become pearl without losing shadows.
+function shade(data, i, light, rgb, midpoint)
 {
     let middle;
     let scale;
     let offset;
     let channel;
 
-    middle = (Math.min(...rgb) + Math.max(...rgb)) / 2;
+    middle = midpoint ?? (Math.min(...rgb) + Math.max(...rgb)) / 2;
     offset = 0;
     if (light <= middle)
         scale = light / middle;
@@ -35,13 +35,37 @@ function shade(data, i, light, rgb)
         data[i + channel] = offset + rgb[channel] * scale;
 }
 
-export function recolourPixels(data, palette)
+// Zeryn's horns share the exact golds of the membranes and belly.
+function headMask(width, height, frames)
+{
+    let mask;
+    let frame;
+    let left;
+    let y;
+
+    mask = new Uint8Array(width * height);
+    if (!frames)
+    {
+        mask.fill(1, 0, width * Math.round(height / 3));
+        return (mask);
+    }
+    for (frame of Object.values(frames))
+    {
+        left = frame.x + Math.floor(frame.w * 0.66);
+        for (y = frame.y; y < frame.y + frame.h * 0.43; y++)
+            mask.fill(1, y * width + left, y * width + frame.x + frame.w);
+    }
+    return (mask);
+}
+
+export function recolourPixels(data, palette, heads)
 {
     let i;
     let high;
     let low;
     let angle;
     let band;
+    let rgb;
 
     for (i = 0; i < data.length; i += 4)
     {
@@ -56,14 +80,17 @@ export function recolourPixels(data, palette)
         {
             if (angle >= band.from && angle < band.to)
             {
-                shade(data, i, (high + low) / 2, band.rgb);
+                rgb = band.rgb;
+                if (band.accent && heads?.[i / 4])
+                    rgb = band.accent;
+                shade(data, i, (high + low) / 2, rgb, band.midpoint);
                 break;
             }
         }
     }
 }
 
-async function loadArt(path, palette)
+async function loadArt(path, palette, frames)
 {
     let image;
     let canvas;
@@ -79,7 +106,7 @@ async function loadArt(path, palette)
     ctx = canvas.getContext('2d');
     ctx.drawImage(image, 0, 0);
     pixels = ctx.getImageData(0, 0, image.width, image.height);
-    recolourPixels(pixels.data, palette);
+    recolourPixels(pixels.data, palette, headMask(image.width, image.height, frames));
     ctx.putImageData(pixels, 0, 0);
     return (canvas);
 }
@@ -87,7 +114,7 @@ async function loadArt(path, palette)
 export function loadDragon(stage)
 {
     if (!atlases.has(stage))
-        atlases.set(stage, loadArt(stage.atlas, stage.palette));
+        atlases.set(stage, loadArt(stage.atlas, stage.palette, stage.frames));
     return (atlases.get(stage));
 }
 

@@ -92,6 +92,8 @@ function mockCanvas()
     ctx = new Proxy({ canvas }, {
         get(target, key)
         {
+            if (key === 'getImageData')
+                return (() => ({ data: new Uint8ClampedArray([27, 147, 29, 255]) }));
             if (key === 'createRadialGradient')
                 return (() => ({ addColorStop() {} }));
             return (target[key] ?? ((...args) => calls.push([key, ...args])));
@@ -186,9 +188,9 @@ test('the panel clips seams to the egg, reveals the painting at native size and 
     assert.equal(images[1], scene.layer);
     assert.equal(scene.layer.getContext().globalCompositeOperation, 'source-atop');
     assert.equal(images[2].src, SPECIES.orhun.hatch.hatched);
-    assert.equal(scene.elements.h2.textContent, 'Orhun');
-    assert.match(scene.elements.p.textContent, /Orhun/);
-    assert.equal(scene.announcement.textContent, 'Orhun. ' + scene.elements.p.textContent);
+    assert.equal(scene.elements.h2.textContent, 'Kayren');
+    assert.match(scene.elements.p.textContent, /Kayren/);
+    assert.equal(scene.announcement.textContent, 'Kayren. ' + scene.elements.p.textContent);
     assert.equal(i, 44);
     assert.equal(scene.elements.button.dataset.i18n, 'tut2.continue');
     assert.equal(scene.elements.button.textContent, 'Devam');
@@ -211,7 +213,7 @@ test('reduced motion opens directly on the still painting and caption', async (t
     await openScene(scene);
     assert.deepEqual(scene.paths, [SPECIES.orhun.hatch.hatched]);
     assert.equal(scene.elements.div.style.visibility, 'visible');
-    assert.match(scene.announcement.textContent, /Orhun/);
+    assert.match(scene.announcement.textContent, /Kayren/);
     assert.equal(scene.canvas.calls.find(call => call[0] === 'drawImage')[1].src, scene.paths[0]);
     assert.equal(scene.layer.calls.length, 0);
 });
@@ -228,11 +230,13 @@ test('a species without a painting shows the stage zero stand frame without enla
     scene = setup(t, false, 'sema');
     await openScene(scene);
     call = scene.canvas.calls.find(entry => entry[0] === 'drawImage');
-    assert.equal(call[1].src, stage.atlas);
+    assert.deepEqual(scene.paths, [stage.atlas]);
+    assert.equal(call[1], scene.layer);
     assert.deepEqual(call.slice(2, 6), [frame.x, frame.y, frame.w, frame.h]);
     assert.deepEqual(call.slice(8), [frame.w, frame.h]);
-    assert.equal(scene.announcement.textContent, 'Sema.');
-    assert.equal(scene.layer.calls.length, 0);
+    assert.match(scene.announcement.textContent, /^Pamryn\. Ben Pamryn\./);
+    assert.equal(scene.layer.calls.at(-1)[0], 'putImageData');
+    assert.deepEqual([...scene.layer.calls.at(-1)[1].data], [207, 232, 249, 255]);
 });
 
 test('leaving during decode cancels a pending reveal', async (t) =>
