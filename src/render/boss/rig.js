@@ -2,6 +2,8 @@ import { PROJECTILE_FRAMES } from '../../boss-frames.js';
 import { holdingThrow } from '../../boss/patterns.js';
 import { createRigPose, RIGS, sampleRig } from '../../boss/rig.js';
 import { drawFrame } from '../sprites.js';
+import { chargeHammer } from './lightning.js';
+import { halo, glow } from './light.js';
 
 const DEG = Math.PI / 180;
 // Bring the throwing arm across the chest, under its pauldron gear.
@@ -36,29 +38,6 @@ function embers(ctx, cracks, time)
     ctx.restore();
 }
 
-function glow(ctx, color)
-{
-    let gradient;
-
-    gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    gradient.addColorStop(0, '#fff');
-    gradient.addColorStop(0.35, color);
-    gradient.addColorStop(1, '#fff0');
-    return (gradient);
-}
-
-function pulse(ctx, gradient, x, y, radius, strength)
-{
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(radius, radius);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = strength;
-    ctx.fillStyle = gradient;
-    ctx.fillRect(-1, -1, 2, 2);
-    ctx.restore();
-}
-
 function effects(ctx, game, state, fire, spark, motion)
 {
     let strength;
@@ -74,13 +53,13 @@ function effects(ctx, game, state, fire, spark, motion)
             strength = 1 - state.age / 0.15;
         if (motion)
             strength *= 0.72 + 0.28 * Math.cos(state.age * Math.PI * 4);
-        pulse(ctx, fire, 412, 164, 106, strength);
-        pulse(ctx, fire, 412, 308, 172, strength);
+        glow(ctx, fire, 412, 164, 106, 106, strength);
+        glow(ctx, fire, 412, 308, 172, 172, strength);
     }
     if (state.clip === 'lightning' && state.age >= 0 && state.age < 0.21)
     {
         strength = 1 - Math.abs(state.age - 0.09) / 0.12;
-        pulse(ctx, spark, 475, 299, 179, strength);
+        glow(ctx, spark, 475, 299, 179, 179, strength);
     }
 }
 
@@ -106,7 +85,7 @@ function paintPart(ctx, atlas, flash, frame, alpha)
     }
 }
 
-function drawParts(ctx, rig, pose, atlas, flash, projectiles)
+function drawParts(ctx, rig, pose, atlas, flash, projectiles, spark, motion)
 {
     let alpha;
     let front;
@@ -138,6 +117,9 @@ function drawParts(ctx, rig, pose, atlas, flash, projectiles)
         {
             frame = pose.state.rage ? part.rage : part.file;
             paintPart(ctx, atlas, flash, frame, alpha);
+            if (part.name === 'arm_hammer' && pose.state.clip === 'lightning'
+                && pose.state.age < 0 && !pose.state.ending)
+                chargeHammer(ctx, pose.state, spark, motion);
         }
         ctx.restore();
     }
@@ -174,9 +156,15 @@ export function shakeArena(ctx, game)
     let age;
     let offset;
 
-    if (game.attack?.kind !== 'rock' || game.state !== 'running')
+    if (!game.attack || game.state !== 'running')
         return;
-    age = (game.tick - game.attack.launch) * game.params.rules.step - 0.12;
+    age = (game.tick - game.attack.launch) * game.params.rules.step;
+    if (game.attack.kind === 'rock')
+        age -= 0.12;
+    else if (game.attack.kind === 'fist')
+        age -= game.attack.duration * game.params.rules.step / 2;
+    else
+        return;
     if (age < 0 || age >= 0.15)
         return;
     offset = 4 * Math.cos(age * 98) * (1 - age / 0.15);
@@ -192,8 +180,8 @@ export function createRigPainter(ctx, atlas, flash, projectiles)
     let end_time;
 
     pose = createRigPose();
-    fire = glow(ctx, '#ff721e');
-    spark = glow(ctx, '#69cfff');
+    fire = halo(ctx, '#ff721e');
+    spark = halo(ctx, '#69cfff');
     end_time = 0;
 
     return (function paintRig(game, motion, dt = 0)
@@ -208,7 +196,7 @@ export function createRigPainter(ctx, atlas, flash, projectiles)
         sampleRig(game, end_time, motion, pose);
         ctx.save();
         placeRoot(ctx, game, rig, pose);
-        drawParts(ctx, rig, pose, atlas, flash, projectiles);
+        drawParts(ctx, rig, pose, atlas, flash, projectiles, spark, motion);
         effects(ctx, game, pose.state, fire, spark, motion);
         ctx.restore();
     });

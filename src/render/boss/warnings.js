@@ -1,6 +1,35 @@
 import { clamp } from '../../params.js';
 import { DANGER } from '../../theme.js';
 
+const gradients = new WeakMap();
+
+function paints(ctx)
+{
+    let colors;
+    let edge;
+    let sweep;
+    let gold;
+
+    colors = gradients.get(ctx);
+    if (colors)
+        return (colors);
+    edge = ctx.createLinearGradient(0, 0, 0, 1);
+    edge.addColorStop(0, '#ff4611eb');
+    edge.addColorStop(1, '#ff521000');
+    sweep = ctx.createLinearGradient(-45, 0, 0, 0);
+    sweep.addColorStop(0, '#ff582200');
+    sweep.addColorStop(0.83, '#ff8b28aa');
+    sweep.addColorStop(1, '#ffed99');
+    gold = ctx.createLinearGradient(0, -13, 0, 13);
+    gold.addColorStop(0, '#ffd563');
+    gold.addColorStop(0.49, '#fffde0');
+    gold.addColorStop(0.5, '#ffaf28');
+    gold.addColorStop(1, '#fa5921');
+    colors = { edge, sweep, gold };
+    gradients.set(ctx, colors);
+    return (colors);
+}
+
 export function warningPhase(game, motion)
 {
     let attack;
@@ -48,18 +77,21 @@ function stripes(ctx, length, half, offset)
 
 function edges(ctx, length, half, glow)
 {
-    let light;
-    let stop;
+    let depth;
 
-    stop = Math.min(0.5, 14 / half);
-    light = ctx.createLinearGradient(0, -half, 0, half);
-    light.addColorStop(0, '#ff4611eb');
-    light.addColorStop(stop, '#ff521000');
-    light.addColorStop(1 - stop, '#ff521000');
-    light.addColorStop(1, '#ff4611eb');
+    depth = Math.min(half, 28);
     ctx.globalAlpha = glow;
-    ctx.fillStyle = light;
-    ctx.fillRect(0, -half, length, half * 2);
+    ctx.fillStyle = paints(ctx).edge;
+    ctx.save();
+    ctx.translate(0, -half);
+    ctx.scale(1, depth);
+    ctx.fillRect(0, 0, length, 1);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(0, half);
+    ctx.scale(1, -depth);
+    ctx.fillRect(0, 0, length, 1);
+    ctx.restore();
     ctx.strokeStyle = '#a52d1b';
     ctx.lineWidth = Math.min(7, half);
     ctx.strokeRect(0, -half, length, half * 2);
@@ -72,7 +104,6 @@ function edges(ctx, length, half, glow)
 function lane(ctx, length, half, phase)
 {
     let x;
-    let light;
 
     x = length * phase.progress;
     ctx.save();
@@ -90,12 +121,11 @@ function lane(ctx, length, half, phase)
         ctx.fillRect(0, -half, length, half * 2);
     }
     ctx.globalAlpha = 1;
-    light = ctx.createLinearGradient(x - 45, 0, x, 0);
-    light.addColorStop(0, '#ff582200');
-    light.addColorStop(0.83, '#ff8b28aa');
-    light.addColorStop(1, '#ffed99');
-    ctx.fillStyle = light;
-    ctx.fillRect(x - 45, -half, 45, half * 2);
+    ctx.save();
+    ctx.translate(x, 0);
+    ctx.fillStyle = paints(ctx).sweep;
+    ctx.fillRect(-45, -half, 45, half * 2);
+    ctx.restore();
     ctx.fillStyle = '#ffffdf';
     ctx.fillRect(x - 2, -half, 4, half * 2);
     ctx.restore();
@@ -119,16 +149,9 @@ function badge(ctx, image, x, y, size, phase)
 
 function arrow(ctx, x, size)
 {
-    let gold;
-
     ctx.save();
     ctx.translate(x, 0);
     ctx.scale(size, size);
-    gold = ctx.createLinearGradient(0, -13, 0, 13);
-    gold.addColorStop(0, '#ffd563');
-    gold.addColorStop(0.49, '#fffde0');
-    gold.addColorStop(0.5, '#ffaf28');
-    gold.addColorStop(1, '#fa5921');
     ctx.beginPath();
     ctx.moveTo(-52, 0);
     ctx.lineTo(10, -4);
@@ -144,7 +167,7 @@ function arrow(ctx, x, size)
     ctx.strokeStyle = '#ffda79';
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = gold;
+    ctx.fillStyle = paints(ctx).gold;
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(2, 0);
