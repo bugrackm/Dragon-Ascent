@@ -264,15 +264,18 @@ test('slider input previews value and saves only on change', async (t) =>
     ui = await boot(t, '?seed=slider', storage);
     ui.view.frame(0);
     menuClick(ui.root, 'settings');
+    assert.equal(ui.root.querySelector('#music').style['--volume'], '50%');
     menus = ui.root.querySelector('#menus');
     menus.id = 'sfx';
     menus.valueAsNumber = 26;
     menus.dispatchEvent(new Event('input'));
     assert.equal(JSON.parse(storage.get(KEY)).settings, undefined);
     assert.equal(ui.root.querySelector('#sfx-value').textContent, '26%');
+    assert.equal(ui.root.querySelector('#sfx').style['--volume'], '26%');
     menus.valueAsNumber = 31;
     menus.dispatchEvent(new Event('change'));
     assert.equal(JSON.parse(storage.get(KEY)).settings.sfx, 0.31);
+    assert.equal(ui.root.querySelector('#sfx').style['--volume'], '31%');
 });
 
 test('pause settings keeps the score audible and previews effects once on release', async (t) =>

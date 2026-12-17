@@ -45,6 +45,7 @@ function showResult(root, flow)
 
 function showVolume(root, key, volume)
 {
+    root.querySelector('#' + key).style.setProperty('--volume', volume + '%');
     root.querySelector('#' + key + '-value').textContent = volume + '%';
 }
 
