@@ -42,7 +42,7 @@ function showSpecies(root, save, lang)
         button.dataset.value = id;
         button.disabled = !available(save, id);
         button.setAttribute('aria-pressed', String(save.dragon.selected === id));
-        setPortrait(button.querySelector('img'), id, stage);
+        setPortrait(button.querySelector('img'), button.disabled ? 'zeryn' : id, stage);
         button.querySelector('span').textContent = translate(lang, species.nameKey);
         label = button.querySelector('small');
         label.textContent = translate(lang, 'stage.' + stage);
