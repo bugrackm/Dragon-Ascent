@@ -38,6 +38,8 @@ export function overlapsX(x, halfWidth, left, width, p) {
 
 export function stepPlayer(player, input, platforms, p, dt, time = 0, dash_direction = 0, grounded = false)
 {
+  let acceleration;
+  let gravity;
   let direction = moveDirection(input);
   const halfWidth = p.rules.playerWidth / 2;
   const worldWidth = p.rules.width;
@@ -55,7 +57,9 @@ export function stepPlayer(player, input, platforms, p, dt, time = 0, dash_direc
   else if (coasting) {
     // keep vx
   } else if (direction) {
-    const acceleration = direction * vx < 0 ? p.accel + p.turnBoost : p.accel;
+    acceleration = p.accel * p.accelFactor;
+    if (direction * vx < 0)
+      acceleration += p.turnBoost;
     vx = clamp(vx + direction * acceleration * dt, -p.maxSpeed, p.maxSpeed);
   } else {
     const braking = p.decel * dt;
@@ -97,7 +101,10 @@ export function stepPlayer(player, input, platforms, p, dt, time = 0, dash_direc
     startY += vy * boostDt;
   }
 
-  vy = clamp(vy + p.gravity * normalDt, -p.rules.maxVerticalSpeed, p.rules.maxVerticalSpeed);
+  gravity = p.gravity;
+  if (vy > 0)
+    gravity *= p.fallGravityFactor;
+  vy = clamp(vy + gravity * normalDt, -p.rules.maxVerticalSpeed, p.rules.maxVerticalSpeed);
   let y = startY + vy * normalDt;
   let landing = null;
   let landingX = null;

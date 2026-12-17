@@ -1,4 +1,4 @@
-import { DASH_COOLDOWN } from '../../boss/fight.js';
+import { dashCooldown } from '../../boss/fight.js';
 import { DASH_FRAMES } from '../../boss-hud-frames.js';
 import { clamp } from '../../params.js';
 import { HUD } from '../../theme.js';
@@ -11,6 +11,7 @@ const TURN = 2 * Math.PI;
 export function dashState(game, motion)
 {
     let left;
+    let cooldown;
     let progress;
     let age;
     let scale;
@@ -18,7 +19,8 @@ export function dashState(game, motion)
     let step;
 
     left = game.player.dashReady - game.tick;
-    progress = clamp(1 - left / DASH_COOLDOWN, 0, 1);
+    cooldown = dashCooldown(game.params);
+    progress = clamp(1 - left / cooldown, 0, 1);
     step = game.params.rules.step;
     scale = 1;
     glow = 0;
@@ -35,7 +37,7 @@ export function dashState(game, motion)
     }
     else if (motion)
     {
-        age = (DASH_COOLDOWN - left) * step;
+        age = (cooldown - left) * step;
         scale -= 0.17 * Math.max(0, 1 - age / 0.12) ** 2;
     }
     return ({ ready: left <= 0, progress, scale, glow });

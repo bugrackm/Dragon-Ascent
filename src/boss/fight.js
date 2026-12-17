@@ -58,6 +58,11 @@ export function resizeFight(game, height)
     return (next);
 }
 
+export function dashCooldown(params)
+{
+    return (Math.ceil(DASH_COOLDOWN / params.dashRechargeFactor));
+}
+
 function startDash(game, direction)
 {
     let player;
@@ -65,7 +70,7 @@ function startDash(game, direction)
     player = game.player;
     player.facing = direction || player.facing;
     player.dashUntil = game.tick + 16;
-    player.dashReady = game.tick + DASH_COOLDOWN;
+    player.dashReady = game.tick + dashCooldown(game.params);
     player.immuneUntil = Math.max(player.immuneUntil, game.tick + 30);
     player.dx = 0;
     player.dy = 0;
