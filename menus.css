@@ -414,13 +414,14 @@
     gap: 2px;
 }
 #species img { width: 100%; height: 46px; object-fit: contain; }
-#species small { font-size: 12px; line-height: 1.12; overflow-wrap: anywhere; }
+#species small { font-size: 12px; line-height: 1.12; overflow-wrap: normal; hyphens: none; }
 #species [aria-pressed="true"] {
     color: var(--gold);
     border-color: var(--gold);
     background: radial-gradient(ellipse at top, #527768, #153535);
 }
 #species button:disabled { opacity: 1; color: #ccd4dc; }
+#species button:disabled small { font-size: clamp(8.5px, 2.7vw, 10.5px); letter-spacing: -0.2px; }
 #species button:disabled img { filter: brightness(0.16) drop-shadow(0 0 1px #ffe4a6); }
 #species p { grid-column: 1 / -1; color: var(--gold); font-size: 14px; }
 #species p[data-active="false"] { color: #b5c1ca; }
