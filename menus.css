@@ -426,5 +426,5 @@
 #species p[data-active="false"] { color: #b5c1ca; }
 
 #menus[data-screen="hatch"] #menu-speech { display: none; }
-#hatch canvas { width: 100%; }
+#hatch canvas { width: 100%; min-width: 0; }
 #hatch > div { min-height: 100px; font-size: 19px; }

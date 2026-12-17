@@ -9,6 +9,7 @@ test('hatching draws the shell, chips, stand frame and caption, with a still rev
     let ctx;
     let elements;
     let panel;
+    let announcement;
     let reduced;
     let update;
     let flow;
@@ -25,6 +26,7 @@ test('hatching draws the shell, chips, stand frame and caption, with a still rev
         },
     });
     elements = { div: { style: {} }, p: {}, h2: {}, canvas: { getContext: () => ctx } };
+    announcement = {};
     panel = { querySelector: key => elements[key] };
     globalThis.window = { matchMedia: () => ({ matches: reduced }) };
     globalThis.document = { createElement: () => ({ getContext: () => ({
@@ -41,7 +43,9 @@ test('hatching draws the shell, chips, stand frame and caption, with a still rev
     for (reduced of [false, true])
     {
         calls = [];
-        update = createHatch({ querySelector: () => panel }, action => calls.push([action]));
+        update = createHatch({
+            querySelector: key => key === '#hatch' ? panel : announcement,
+        }, action => calls.push([action]));
         update(flow, 0);
         await new Promise(resolve => setImmediate(resolve));
         for (i = 0; i < 41; i++)
@@ -55,6 +59,9 @@ test('hatching draws the shell, chips, stand frame and caption, with a still rev
         assert.deepEqual(calls.find(call => call[0] === 'drawImage').slice(2, 6), [frame.x, frame.y, frame.w, frame.h]);
         assert.equal(elements.h2.textContent, 'Orhun');
         assert.match(elements.p.textContent, /Orhun/);
+        assert.equal(announcement.textContent, 'Orhun. ' + elements.p.textContent);
+        update({ screen: 'selection' }, 0);
+        assert.equal(announcement.textContent, '');
         assert.deepEqual(calls.at(-1), ['hatchEnd']);
         assert.ok(i >= 39 && i <= 40);
     }

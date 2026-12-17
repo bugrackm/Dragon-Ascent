@@ -6,6 +6,7 @@ import { drawHatch } from '../render/hatch.js';
 export function createHatch(root, dispatch)
 {
     let panel;
+    let announcement;
     let species;
     let atlas;
     let time;
@@ -13,6 +14,7 @@ export function createHatch(root, dispatch)
     let revealed;
 
     panel = root.querySelector('#hatch');
+    announcement = root.querySelector('#speech-text');
 
     async function start(id)
     {
@@ -41,6 +43,8 @@ export function createHatch(root, dispatch)
     {
         if (flow.screen !== 'hatch')
         {
+            if (species)
+                announcement.textContent = '';
             species = null;
             atlas = null;
             return (false);
@@ -62,6 +66,7 @@ export function createHatch(root, dispatch)
             panel.querySelector('h2').textContent = translate(flow.lang, species.nameKey);
             panel.querySelector('p').textContent = translate(flow.lang, species.id + '.hatch');
             panel.querySelector('div').style.visibility = 'visible';
+            announcement.textContent = panel.querySelector('h2').textContent + '. ' + panel.querySelector('p').textContent;
         }
         return (false);
     });
