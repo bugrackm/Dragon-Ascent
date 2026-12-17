@@ -13,7 +13,7 @@ import { drawAnchored, drawFrame, loadAtlas } from '../sprites.js';
 import { createRigPainter, shakeArena } from './rig.js';
 import { createHeartPainter } from './hearts.js';
 import { createMedallions } from './medallions.js';
-import { drawProjectiles } from './hazards.js';
+import { createHazardEffects, drawProjectiles } from './hazards.js';
 import { createShotPainter } from './shots.js';
 
 let loading;
@@ -42,6 +42,7 @@ export async function loadBossArt()
         atlases.push(optionalAtlas('assets/hud/hearts.png'));
         atlases.push(optionalAtlas('assets/hud/bar.webp'));
         atlases.push(optionalAtlas('assets/hud/socket.webp'));
+        atlases.push(optionalAtlas('assets/boss/rocks.png'));
         for (id of Object.keys(RIGS))
             atlases.push(optionalAtlas('assets/boss/rig-' + id + '.png'));
         loading = Promise.all(atlases);
@@ -84,12 +85,10 @@ function fallbackAtlas(frames)
     return (canvas);
 }
 
-function tinted(atlas, colors)
+function flashAtlas(atlas)
 {
     let canvas;
     let ctx;
-    let kind;
-    let frame;
 
     canvas = document.createElement('canvas');
     canvas.width = atlas.width;
@@ -97,15 +96,8 @@ function tinted(atlas, colors)
     ctx = canvas.getContext('2d');
     ctx.drawImage(atlas, 0, 0);
     ctx.globalCompositeOperation = 'source-atop';
-    for (kind of Object.keys(colors))
-    {
-        frame = PROJECTILE_FRAMES[kind];
-        ctx.fillStyle = colors[kind];
-        if (kind === 'all')
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-        else
-            ctx.fillRect(frame.x, frame.y, frame.w, frame.h);
-    }
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     return (canvas);
 }
 
@@ -206,7 +198,9 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
     let projectiles;
     let sky;
     let flash;
-    let warm;
+    let arm;
+    let rocks;
+    let hazards;
     let label;
     let hp;
     let motion;
@@ -222,22 +216,23 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
     let bar;
     let socket;
 
-    [wardens, projectiles, heart_atlas, bar, socket] = art;
+    [wardens, projectiles, heart_atlas, bar, socket, rocks] = art;
     wardens ??= fallbackAtlas(WARDEN_FRAMES);
     projectiles ??= fallbackAtlas(PROJECTILE_FRAMES);
     sky = createArenaSky(ctx, cache);
     rigs = {};
-    i = 5;
+    i = 6;
     for (id of Object.keys(RIGS))
     {
         atlas = art[i++];
+        if (id === 'meander')
+            arm = atlas;
         if (atlas)
-            rigs[id] = createRigPainter(ctx, atlas, tinted(atlas, { all: '#fff' }), projectiles);
+            rigs[id] = createRigPainter(ctx, atlas, flashAtlas(atlas), projectiles);
         else
-            flash ??= tinted(wardens, { all: '#fff' });
+            flash ??= flashAtlas(wardens);
     }
     hearts = createHeartPainter(ctx, heart_atlas, bar);
-    warm = tinted(projectiles, { rock: '#ff5b172e', fist: '#ed5c203f' });
     label = document.querySelector('#boss-health label');
     hp = document.querySelector('#boss-hp');
     motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -264,9 +259,10 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
         else
             drawWarden(ctx, game, wardens, flash, !motion.matches);
         badges ??= createMedallions(socket);
+        hazards ??= createHazardEffects(ctx, arm, rocks);
         shots ??= createShotPainter(ctx, fire_atlas, spark_glow);
         shots.drawShots(game, !motion.matches, dt);
-        drawProjectiles(ctx, warm, game, badges, !motion.matches);
+        drawProjectiles(ctx, projectiles, game, badges, !motion.matches, hazards, dt);
         if (game.grounded)
             draw_dust ??= createDustPainter(ctx, game.zone);
         drawPlayer(ctx, game, skin, dragon, time, !motion.matches, draw_dust, shots.drawMuzzle);
