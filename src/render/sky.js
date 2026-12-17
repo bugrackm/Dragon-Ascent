@@ -1,7 +1,9 @@
 import { rulerMarks } from '../ruler.js';
 import { HUD, blendForeground, farGeometry, foregroundOf, zoneAtCamera, zoneEntryCamera, zonePalette } from '../theme.js';
-import { drawDistantSky, drawRain, makeStars, makeSun } from './ambient.js';
+import { drawDistantSky, drawRain, makeRays, makeStars, makeSun } from './ambient.js';
 import { backdropKey, backdropLayout, drawBackdrop } from './backdrop-layout.js';
+import { drawMist, drawParticles } from './atmosphere.js';
+import { skyTextures } from './sky-textures.js';
 import { drawHudText } from './lettering.js';
 
 function makeScene(ctx, w, h, seed, zone, backdrop)
@@ -15,8 +17,10 @@ function makeScene(ctx, w, h, seed, zone, backdrop)
     points = farGeometry(seed, zone);
     scene = {
         foreground: foregroundOf(art),
+        textures: skyTextures(art, points),
         art, points, backdrop, sky: ctx.createLinearGradient(0, 0, 0, h),
         items: backdropLayout(backdropKey(art), points),
+        rays: makeRays(w, h, art, points[0]),
         stars: makeStars(w, h, art, points), sun: makeSun(w, art), rain: art.ink + '59',
     };
     for (i = 0; i < art.sky.length; i++)
@@ -24,13 +28,23 @@ function makeScene(ctx, w, h, seed, zone, backdrop)
     return (scene);
 }
 
-function layers(ctx, scene, w, h, camera_y, time, opacity)
+function layers(ctx, scene, w, h, camera_y, time, opacity, still)
 {
     let climb;
 
     climb = Math.max(0, scene.entry - camera_y);
+    if (still)
+    {
+        time = 0;
+        climb = 0;
+    }
     drawDistantSky(ctx, scene, w, h, climb, time, opacity);
-    drawBackdrop(ctx, scene, w, h, climb, time, opacity);
+    drawMist(ctx, scene, w, h, climb, time, opacity, false);
+    drawBackdrop(ctx, scene, w, h, climb, time, opacity, still);
+    drawMist(ctx, scene, w, h, climb, time, opacity, true);
+    if (still)
+        return;
+    drawParticles(ctx, scene, w, h, climb, time, opacity);
     drawRain(ctx, scene, w, h, time, climb, opacity);
 }
 
@@ -74,7 +88,7 @@ function drawWalls(ctx, w, h, camera_y, art, marks, scale, label_offset)
     ctx.restore();
 }
 
-function paintSky(ctx, from, to, blend, w, h, camera_y, time)
+function paintSky(ctx, from, to, blend, w, h, camera_y, time, still)
 {
     let art;
 
@@ -88,9 +102,9 @@ function paintSky(ctx, from, to, blend, w, h, camera_y, time)
         ctx.fillRect(0, 0, w, h);
         art = blendForeground(from.art, to.art, blend);
     }
-    layers(ctx, from, w, h, camera_y, time, 1 - blend);
+    layers(ctx, from, w, h, camera_y, time, 1 - blend, still);
     if (to)
-        layers(ctx, to, w, h, camera_y, time, blend);
+        layers(ctx, to, w, h, camera_y, time, blend, still);
     ctx.globalAlpha = 1;
     return (art);
 }
@@ -106,7 +120,9 @@ export function createSky(ctx, p, cache, lang)
     let bitmap_width;
     let client_width;
     let ruler_scale;
+    let motion;
 
+    motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     scenes = new Map();
     last_tick = -1;
 
@@ -171,7 +187,7 @@ export function createSky(ctx, p, cache, lang)
         from = getScene(zone);
         if (blend > 0)
             to = getScene(zone + 1);
-        art = paintSky(ctx, from, to, blend, w, height, camera_y, time);
+        art = paintSky(ctx, from, to, blend, w, height, camera_y, time, motion.matches);
         if (p.walls)
         {
             label_offset = 0.35 * p.floorGap;
@@ -190,7 +206,9 @@ export function createArenaSky(ctx, cache)
     let scene;
     let height;
     let seed;
+    let motion;
 
+    motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     return (function drawArena(game, time)
     {
         let width;
@@ -204,6 +222,6 @@ export function createArenaSky(ctx, cache)
             scene.zone = game.zone;
             scene.entry = 0;
         }
-        paintSky(ctx, scene, null, 0, width, height, -time * 19, time);
+        paintSky(ctx, scene, null, 0, width, height, -time * 19, time, motion.matches);
     });
 }

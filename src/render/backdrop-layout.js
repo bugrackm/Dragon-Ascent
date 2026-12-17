@@ -12,8 +12,8 @@ export const BACKDROP_LAYERS = {
     ],
     clouds: [
         ['wisps', 0.23, 0.12, FAR, 'drift'], ['cumulus', 0.66, 0.39, FAR, 'drift'],
-        ['lowCloud', 0.12, 0.72, FAR, 'drift'], ['island', 0.80, 0.20, FAR],
-        ['cloud', 0.87, 0.87, MID, 'drift'], ['falls', 0.31, 0.56, MID],
+        ['lowCloud', 0.12, 0.72, FAR, 'drift'], ['island', 0.80, 0.20, FAR, 'bob'],
+        ['cloud', 0.87, 0.87, MID, 'drift'], ['falls', 0.31, 0.56, MID, 'bob'],
     ],
     sunset: [
         ['wisps', 0.22, 0.22, FAR, 'drift'], ['lowCloud', 0.84, 0.40, FAR, 'drift'],
@@ -36,7 +36,7 @@ export const BACKDROP_LAYERS = {
         ['limb', 0.50, 0.50, FAR, 'panorama'],
     ],
     nebula: [
-        ['vortex', 0.22, 0.22, FAR], ['galaxy', 0.23, 0.75, FAR], ['swirl', 0.77, 0.53, FAR],
+        ['vortex', 0.22, 0.22, FAR, 'spin'], ['galaxy', 0.23, 0.75, FAR], ['swirl', 0.77, 0.53, FAR, 'spin'],
         ['planet', 0.78, 0.18, MID], ['ice', 0.24, 0.45, MID], ['crystals', 0.68, 0.84, MID],
     ],
 };
@@ -96,7 +96,81 @@ function drawPanorama(ctx, image, item, w, h, climb, opacity)
     ctx.drawImage(image, (w - width) * item.x, top, width, item.height * scale);
 }
 
-export function drawBackdrop(ctx, scene, w, h, climb, time, opacity)
+function drawRibbon(ctx, image, curtain, item, x, y, time, alpha)
+{
+    let wave;
+    let width;
+    let height;
+
+    wave = time * 0.48 + item.phase * 2 * Math.PI;
+    width = item.width * (1.47 + 0.16 * Math.sin(wave));
+    height = item.height * (3 + 0.55 * Math.cos(wave));
+    ctx.save();
+    ctx.translate(x + item.width / 2, y + item.height / 2);
+    ctx.rotate(0.09 * Math.sin(wave));
+    ctx.globalAlpha = alpha * 0.49;
+    ctx.drawImage(curtain, -width / 2 + 56 * Math.sin(wave), -height * 0.72, width, height);
+    ctx.globalAlpha = alpha;
+    ctx.scale(1.08 - 0.12 * Math.sin(wave), 1 + 0.22 * Math.sin(wave * 1.25));
+    ctx.drawImage(image, -item.width / 2, -item.height / 2, item.width, item.height);
+    ctx.restore();
+}
+
+function drawAurora(ctx, scene, item, x, y, h, time, opacity)
+{
+    let image;
+    let curtain;
+    let phase;
+    let alpha;
+
+    image = scene.backdrop.images[item.name];
+    curtain = scene.textures.curtain;
+    phase = item.phase * 2 * Math.PI;
+    x += 13 * Math.sin(time * 0.18 + phase);
+    y = wrap(y + 9 * Math.sin(time * 0.13 + phase), h) - item.height / 2;
+    alpha = opacity * (0.78 + 0.13 * Math.sin(time * 0.33 + phase));
+    drawRibbon(ctx, image, curtain, item, x, y, time, alpha);
+    if (y < item.height * 3)
+        drawRibbon(ctx, image, curtain, item, x, y + h, time, alpha);
+    if (y + item.height * 2 > h)
+        drawRibbon(ctx, image, curtain, item, x, y - h, time, alpha);
+}
+
+function drawLit(ctx, image, halo, item, x, y, time, alpha)
+{
+    let size;
+
+    size = item.width * 3;
+    ctx.save();
+    ctx.translate(x + item.width / 2, y + item.height / 2);
+    ctx.globalAlpha = alpha * 0.48;
+    ctx.drawImage(halo, -size / 2, -size / 2, size, size);
+    if (item.motion === 'spin')
+        ctx.rotate(time * (0.043 + item.phase * 0.036));
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(image, -item.width / 2, -item.height / 2, item.width, item.height);
+    ctx.restore();
+}
+
+function drawFlash(ctx, scene, image, item, x, h, climb, time, opacity)
+{
+    let age;
+    let y;
+    let phase;
+
+    age = time + scene.points[0].phase * 18;
+    if (item.name === 'bolt')
+        age += 9;
+    age %= 18;
+    if (age >= 0.66)
+        return;
+    phase = item.phase * 2 * Math.PI;
+    y = h * (item.y + 0.1 * Math.sin(phase + climb * 0.001)) - item.height / 2;
+    opacity *= 0.55 * Math.sin(Math.PI * age / 0.66);
+    drawLit(ctx, image, scene.textures.halo, item, x, y, time, opacity);
+}
+
+export function drawBackdrop(ctx, scene, w, h, climb, time, opacity, still = false)
 {
     let item;
     let image;
@@ -105,6 +179,8 @@ export function drawBackdrop(ctx, scene, w, h, climb, time, opacity)
     let phase;
     let alpha;
     let age;
+    let margin;
+    let lit;
     let i;
 
     for (i = 0; i < scene.items.length; i++)
@@ -120,35 +196,43 @@ export function drawBackdrop(ctx, scene, w, h, climb, time, opacity)
         }
         x = item.x * w - item.width / 2;
         y = item.y * h + climb * item.depth.speed;
+        if (item.motion === 'flash')
+        {
+            if (!still)
+                drawFlash(ctx, scene, image, item, x, h, climb, time, opacity);
+            continue;
+        }
+        if (item.motion === 'sway')
+        {
+            drawAurora(ctx, scene, item, x, y, h, time, opacity);
+            continue;
+        }
         alpha = opacity;
         phase = item.phase * 2 * Math.PI;
-        y = wrap(y + item.height / 2, h + item.height) - item.height;
+        margin = item.height / 2;
+        lit = item.name === 'moon' || item.motion === 'spin';
+        if (lit)
+            margin = item.width * 1.5;
+        if (item.motion === 'bob')
+            margin += 10;
+        y = wrap(y + margin, h + margin * 2) - margin - item.height / 2;
         if (item.motion === 'drift')
             x = wrap(x + item.width + time * (2 + 3 * item.phase), w + item.width) - item.width;
-        else if (item.motion === 'sway')
-        {
-            x += 13 * Math.sin(time * 0.18 + phase);
-            y += 9 * Math.sin(time * 0.13 + phase);
-            alpha *= 0.72 + 0.13 * Math.sin(time * 0.33 + phase);
-        }
-        else if (item.motion === 'flash')
-        {
-            age = time + scene.points[0].phase * 18;
-            if (item.name === 'bolt')
-                age += 9;
-            age %= 18;
-            if (age >= 0.18)
-                continue;
-            alpha *= 0.60 * Math.sin(Math.PI * age / 0.18);
-        }
+        else if (item.motion === 'bob')
+            y += 8 * Math.sin(time * 0.81 + phase);
         else if (item.motion === 'meteor')
         {
             age = (time + item.phase * 12) % 12;
-            if (age >= 1.1)
+            if (still || age >= 1.1)
                 continue;
             x -= 63 * age;
             y += 35 * age;
             alpha *= Math.sin(Math.PI * age / 1.1);
+        }
+        if (lit)
+        {
+            drawLit(ctx, image, scene.textures.halo, item, x, y, time, alpha);
+            continue;
         }
         if (x >= w || y >= h || x + item.width <= 0 || y + item.height <= 0)
             continue;
