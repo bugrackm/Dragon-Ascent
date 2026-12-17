@@ -1,16 +1,14 @@
-import { DASH_COOLDOWN } from '../../boss/fight.js';
 import { holdingThrow } from '../../boss/patterns.js';
 import { RIGS } from '../../boss/rig.js';
 import { PROJECTILE_FRAMES, WARDEN_FRAMES } from '../../boss-frames.js';
 import { bossDragonPose } from '../../dragon.js';
-import { translate } from '../../i18n.js';
-import { clamp } from '../../params.js';
 import { HUD } from '../../theme.js';
 import { createDustPainter } from '../dust.js';
-import { drawItemIcon } from '../items.js';
 import { createArenaSky } from '../sky.js';
 import { drawAnchored, drawFrame, loadAtlas } from '../sprites.js';
 import { createRigPainter, shakeArena } from './rig.js';
+import { createDashPainter } from './dash.js';
+import { createHealthPainter } from './health.js';
 import { createHeartPainter } from './hearts.js';
 import { createMedallions } from './medallions.js';
 import { createHazardEffects, drawProjectiles } from './hazards.js';
@@ -43,6 +41,8 @@ export async function loadBossArt()
         atlases.push(optionalAtlas('assets/hud/bar.webp'));
         atlases.push(optionalAtlas('assets/hud/socket.webp'));
         atlases.push(optionalAtlas('assets/boss/rocks.png'));
+        atlases.push(optionalAtlas('assets/hud/boss-bar.png'));
+        atlases.push(optionalAtlas('assets/hud/dash.png'));
         for (id of Object.keys(RIGS))
             atlases.push(optionalAtlas('assets/boss/rig-' + id + '.png'));
         loading = Promise.all(atlases);
@@ -166,32 +166,6 @@ function drawPlayer(ctx, game, skin, atlas, time, motion, draw_dust, draw_muzzle
     ctx.restore();
 }
 
-function drawStatus(ctx, game, items)
-{
-    let y;
-    let x;
-    let ready;
-
-    y = game.viewHeight - 53;
-    x = game.params.rules.width - 49;
-    ready = clamp(1 - (game.player.dashReady - game.tick) / DASH_COOLDOWN, 0, 1);
-    ctx.beginPath();
-    ctx.arc(x, y, 28, 0, 2 * Math.PI);
-    ctx.fillStyle = HUD.slate;
-    ctx.fill();
-    ctx.strokeStyle = HUD.ink;
-    ctx.lineWidth = 8;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(x, y, 28, -Math.PI / 2, Math.PI * (2 * ready - 0.5));
-    ctx.strokeStyle = ready === 1 ? HUD.fast : HUD.brass;
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.globalAlpha = ready === 1 ? 1 : 0.46;
-    drawItemIcon(ctx, items, 'dash', x, y, 39);
-    ctx.globalAlpha = 1;
-}
-
 export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
 {
     let wardens;
@@ -201,8 +175,8 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
     let arm;
     let rocks;
     let hazards;
-    let label;
-    let hp;
+    let health;
+    let dash;
     let motion;
     let rigs;
     let id;
@@ -215,16 +189,19 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
     let heart_atlas;
     let bar;
     let socket;
+    let frame;
+    let emblem;
+    let rig_atlases;
 
-    [wardens, projectiles, heart_atlas, bar, socket, rocks] = art;
+    [wardens, projectiles, heart_atlas, bar, socket, rocks, frame, emblem, ...rig_atlases] = art;
     wardens ??= fallbackAtlas(WARDEN_FRAMES);
     projectiles ??= fallbackAtlas(PROJECTILE_FRAMES);
     sky = createArenaSky(ctx, cache);
     rigs = {};
-    i = 6;
+    i = 0;
     for (id of Object.keys(RIGS))
     {
-        atlas = art[i++];
+        atlas = rig_atlases[i++];
         if (id === 'meander')
             arm = atlas;
         if (atlas)
@@ -233,23 +210,16 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
             flash ??= flashAtlas(wardens);
     }
     hearts = createHeartPainter(ctx, heart_atlas, bar);
-    label = document.querySelector('#boss-health label');
-    hp = document.querySelector('#boss-hp');
     motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     return (function paint(game, lang, skin, dragon, dt = 0)
     {
-        let name;
         let time;
 
         time = game.tick * game.params.rules.step;
-        name = translate(lang, 'boss.' + game.id);
-        if (label.textContent !== name)
-            label.textContent = name;
-        if (hp.max !== game.boss.maxHp)
-            hp.max = game.boss.maxHp;
-        if (hp.value !== game.boss.hp)
-            hp.value = game.boss.hp;
+        health ??= createHealthPainter(frame);
+        dash ??= createDashPainter(ctx, emblem, items);
+        health(game, lang, !motion.matches, dt);
         ctx.save();
         if (rigs[game.id] && !motion.matches)
             shakeArena(ctx, game);
@@ -268,6 +238,6 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
         drawPlayer(ctx, game, skin, dragon, time, !motion.matches, draw_dust, shots.drawMuzzle);
         ctx.restore();
         hearts.drawHearts(game, !motion.matches, dt);
-        drawStatus(ctx, game, items);
+        dash(game, !motion.matches);
     });
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { test } from 'node:test';
 
 test('source modules stay small and game logic has no browser globals or unseeded RNG', async (t) => {
@@ -16,5 +16,30 @@ test('source modules stay small and game logic has no browser globals or unseede
     const browserLayer = ['main.js', 'input.js', 'sound-lab.js', 'audio/engine.js', 'audio-bridge.js'];
     if (browserLayer.includes(name) || name.startsWith('render/') || name.startsWith('ui/')) continue;
     assert.doesNotMatch(source, /\b(?:window|document|performance)\b|\bMath\s*\.\s*random\b/, `src/${name}`);
+  }
+});
+
+test('game stylesheets reference existing asset files', async () =>
+{
+  let page;
+  let html;
+  let link;
+  let stylesheet;
+  let css;
+  let reference;
+  let asset;
+
+  page = new URL('../index.html', import.meta.url);
+  html = await readFile(page, 'utf8');
+  for (link of html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g))
+  {
+    stylesheet = new URL(link[1], page);
+    css = await readFile(stylesheet, 'utf8');
+    for (reference of css.matchAll(/url\(\s*["']?([^"'()\s]+)["']?\s*\)/g))
+    {
+      asset = new URL(reference[1], stylesheet);
+      if (asset.protocol === 'file:')
+        assert.ok((await stat(asset)).isFile(), asset.pathname);
+    }
   }
 });

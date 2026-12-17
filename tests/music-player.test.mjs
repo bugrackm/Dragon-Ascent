@@ -246,14 +246,14 @@ test('bridge unlocks once, reads saved music and hands danger back to effects at
     assert.deepEqual(loops, ['danger', 'danger']);
 });
 
-test('a muted unlock starts no music until unmuted and uses the 70% default', async (t) =>
+test('a muted unlock starts no music until unmuted and uses the 50% default', async (t) =>
 {
     let mock, engine, button, bridge;
 
     ({ mock, engine, button, bridge } = bridgeSetup(t, undefined, true));
     mock.gesture();
     await engine.unlock();
-    assert.equal(engine.musicBus.gain.value, 0.7);
+    assert.equal(engine.musicBus.gain.value, 0.5);
     assert.equal(countSweeps(mock, 8, 2, 3), 0);
     button.dispatchEvent(new Event('click'));
     bridge.update({ state: 'ready' }, [], false);

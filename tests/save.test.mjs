@@ -6,7 +6,7 @@ import { bankRun, bankVictory, checkpointRun, clearSave, loadSave, markItemSeen,
 const KEY = 'dragon-ascent.save';
 const EMPTY = {
     version: 2,
-    settings: { lang: null, theme: 'auto', music: 0.7, sfx: 1, muted: false },
+    settings: { lang: null, theme: 'auto', music: 0.5, sfx: 0.5, muted: false },
     wallet: { scales: 0 },
     dragon: { stage: 0 },
     upgrades: { magnetTime: 0, magnetRadius: 0 },
@@ -143,6 +143,22 @@ test('only sifirla=1 requests reset and clearing the save leaves mute alone', ()
     assert.equal(storage.getItem('dj2-muted'), 'true');
 });
 
+test('old saves retain both stored volume levels without a rewrite', () =>
+{
+    let storage;
+    let raw;
+    let version;
+
+    storage = fakeStorage();
+    for (version of [1, 2])
+    {
+        raw = JSON.stringify({ version, settings: { music: 0.7, sfx: 1 } });
+        storage.setItem(KEY, raw);
+        assert.deepEqual(loadSave(storage).settings, { ...EMPTY.settings, music: 0.7, sfx: 1 });
+        assert.equal(storage.getItem(KEY), raw);
+    }
+});
+
 test('saved music survives loading and clamps to the volume range', () =>
 {
     let storage;
@@ -154,7 +170,7 @@ test('saved music survives loading and clamps to the volume range', () =>
         assert.equal(loadSave(storage).settings.music, Math.max(0, Math.min(1, value)));
     }
     writeSave(storage, { ...EMPTY, settings: { music: '0.7' } });
-    assert.equal(loadSave(storage).settings.music, 0.7);
+    assert.equal(loadSave(storage).settings.music, 0.5);
 });
 
 test('v1 progress survives new defaults and economy fields clamp independently', () =>

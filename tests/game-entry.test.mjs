@@ -114,7 +114,7 @@ test('menu controls save when changed, isolate steering, and resume or retry wit
     menus.dispatchEvent(new Event('change'));
     saved = JSON.parse(storage.get('dragon-ascent.save'));
     assert.equal(ui.root.documentElement.lang, 'tr');
-    assert.deepEqual(saved.settings, { lang: 'tr', theme: 'light', sfx: 0.31, muted: true, music: 0.7 });
+    assert.deepEqual(saved.settings, { lang: 'tr', theme: 'light', sfx: 0.31, muted: true, music: 0.5 });
     ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape' }));
     assert.equal(menus.dataset.screen, 'main');
     menuClick(ui.root, 'climb');

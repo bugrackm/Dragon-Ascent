@@ -54,22 +54,33 @@ function placePickup(game, kind, floors)
     return ({ ...game, tower: { ...tower, platforms } });
 }
 
-function placeFlyer(game, action)
+function ensureFlyers(game, remaining)
 {
+    let enemies;
     let floor;
-    let enemy;
-    let tower;
+    let phase;
+    let i;
 
-    floor = ahead(game, action.floorsAhead);
-    tower = game.tower;
-    enemy = {
-        kind: action.kind, floor, y: -(floor - 0.5) * game.params.floorGap,
-        phase: 0, speed: game.params.rules.flyerSpeed[0],
-    };
-    return ({ ...game, tower: { ...tower, enemies: [...tower.enemies, enemy] } });
+    enemies = game.tower.enemies;
+    if (enemies.length === remaining && enemies[0].y <= game.cameraY + game.viewHeight)
+        return (game);
+    // Bring missed targets back into reach if the player climbed past them.
+    floor = ahead(game, 4);
+    if (game.inventory.slots.includes('fire'))
+        floor = ahead(game, 2);
+    enemies = [];
+    for (i = 0; i < remaining; i++)
+    {
+        phase = 0.65 + i * 0.14;
+        enemies.push({
+            kind: 'flyer', floor, y: -(floor - 0.5) * game.params.floorGap, phase, speed: 0,
+        });
+        floor++;
+    }
+    return ({ ...game, tower: { ...game.tower, enemies } });
 }
 
-// A big jump can skip an item, and a fire burst can miss the wyvern.
+// A big jump can skip an item, and a fire burst can miss a flyer.
 function ensurePickup(game, kind)
 {
     let platforms;
@@ -96,10 +107,14 @@ function ensurePickup(game, kind)
 
 function recoverItems(game, lesson)
 {
-    if (lesson.beat !== 'practice' || !lesson.pickup)
+    if (lesson.beat !== 'practice' || !lesson.pickup || lesson.praiseTick != null)
         return (game);
-    if (lesson.pickup === 'fire' && game.fireUntil > game.tick)
-        return (game);
+    if (lesson.pickup === 'fire')
+    {
+        game = ensureFlyers(game, lesson.remaining);
+        if (game.fireUntil > game.tick)
+            return (game);
+    }
     return (ensurePickup(game, lesson.pickup));
 }
 
@@ -151,50 +166,29 @@ function respawn(game)
     });
 }
 
-export function retryEmber(game)
+export function updateTutorial(game, input, reset_practice)
 {
-    let next;
-    let lesson;
-
-    next = respawn({ ...game, events: [] });
-    lesson = { ...game.tutorial.lesson, start: game.tick, floor: game.floor };
-    next.tutorial = { ...game.tutorial, lesson };
-    return (next);
-}
-
-export function updateTutorial(game, input)
-{
-    let tutorial;
     let lesson;
     let actions;
     let action;
     let events;
-    let speed;
 
-    tutorial = game.tutorial;
-    if (game.state === 'dead' && !tutorial.awake)
+    if (game.state === 'dead')
         game = respawn(game);
-    ({ lesson, actions } = stepTutorial(tutorial.lesson, game, game.events, input));
+    ({ lesson, actions } = stepTutorial(game.tutorial.lesson, game, game.events, input));
     events = game.events.slice();
     for (action of actions)
     {
         if (action.type === 'spawnPickup')
-            game = placePickup(game, action.kind, action.floorsAhead);
-        else if (action.type === 'spawnEnemy')
-            game = placeFlyer(game, action);
-        else if (action.type === 'wakeEmber')
         {
-            speed = game.params.scroll0;
-            tutorial = { ...tutorial, awake: true };
-            game = { ...game, scroll: { ...game.scroll, speed, target: speed } };
+            game = reset_practice(game);
+            game = placePickup(game, action.kind, action.floorsAhead);
         }
         else
             events.push(action);
     }
-    if (lesson.beat === 'success' && lesson.pickup && tutorial.lesson.beat === 'practice')
+    if (lesson.beat === 'success' && lesson.pickup && game.tutorial.lesson.beat === 'practice')
         game = clearTargets(game);
     game = recoverItems(game, lesson);
-    if (!tutorial.awake)
-        game = { ...game, danger: 0, warning: 0 };
-    return ({ ...game, tutorial: { ...tutorial, lesson }, events });
+    return ({ ...game, tutorial: { ...game.tutorial, lesson }, events, danger: 0, warning: 0 });
 }

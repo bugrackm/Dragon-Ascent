@@ -57,8 +57,10 @@ test('every variant has deterministic valid layers at the limits of its state', 
     for (const [name, sound] of Object.entries(CATALOG))
     {
         expected = 'B';
-        if (name === 'jump' || name === 'jump_big')
+        if (name === 'jump' || name === 'wings')
             expected = 'D';
+        if (name === 'jump_big')
+            expected = 'H';
         if (name === 'fire_breath')
             expected = 'C';
         if (name === 'boost' || name === 'talk_blip' || name === 'fire_start' || name === 'fire_end')
@@ -109,10 +111,9 @@ test('big jump adds a double beat, a lifting sweep and a triple flap', () =>
 {
     let beats, sweep, flaps, layer;
 
-    assert.deepEqual(Object.keys(CATALOG.jump_big.variants), ['A', 'B', 'C', 'D', 'E', 'F']);
     assert.equal(CATALOG.jump_big.class, 'medium');
     beats = [];
-    for (layer of recipe('jump_big'))
+    for (layer of recipe('jump_big', {}, 'D'))
     {
         if (layer.kind === 'tone' && layer.f0 <= 120 && layer.f1 >= 80 && layer.f1 < layer.f0)
             beats.push(layer.start);
@@ -129,6 +130,58 @@ test('big jump adds a double beat, a lifting sweep and a triple flap', () =>
     }
     assert.equal(flaps.length, 3);
     assert.ok(flaps[0] < flaps[1] && flaps[1] < flaps[2]);
+});
+
+test('big launches rise from one snap and H adds a rising pair of plucks', () =>
+{
+    let variant, notes, snaps, rises, layer;
+
+    assert.deepEqual(Object.keys(CATALOG.jump_big.variants), [...'ABCDEFGHI']);
+    for (variant of 'GHI')
+    {
+        rises = false;
+        notes = [];
+        snaps = 0;
+        for (layer of recipe('jump_big', {}, variant))
+        {
+            if (layer.wave === 'sine' && layer.f0 < 120 && layer.f1 >= 220)
+                rises = true;
+            if (layer.kind === 'noise' && layer.dur < 0.04)
+                snaps++;
+            if (layer.kind === 'pluck')
+                notes.push(layer.hz);
+        }
+        assert.equal(snaps, 1);
+        assert.ok(rises);
+        assert.deepEqual(notes, variant === 'H' ? [pentatonic(1), pentatonic(4)] : []);
+    }
+});
+
+test('wing summons play a rising major triad over two separate flaps', () =>
+{
+    let variant, layer, flaps, bells, i;
+
+    assert.deepEqual(Object.keys(CATALOG.wings.variants), [...'ABCDE']);
+    assert.equal(CATALOG.wings.class, 'medium');
+    for (variant of 'CDE')
+    {
+        flaps = [];
+        bells = [];
+        for (layer of recipe('wings', {}, variant))
+        {
+            if (layer.wave === 'sine' && layer.f0 < 250 && layer.f0 > layer.f1)
+                flaps.push(layer.start);
+            if (layer.fm)
+                bells.push(layer);
+        }
+        assert.equal(flaps.length, 2);
+        assert.ok(flaps[0] < flaps[1]);
+        assert.ok(bells.length >= 3);
+        assert.equal(bells[1].f0, bells[0].f0 * 2 ** (4 / 12));
+        assert.equal(bells[2].f0, bells[0].f0 * 2 ** (7 / 12));
+        for (i = 1; i < bells.length; i++)
+            assert.ok(bells[i].start > bells[i - 1].start && bells[i].f0 > bells[i - 1].f0);
+    }
 });
 
 test('Fire Orb C has two ongoing crackles and a separate ignition and ending', () =>
@@ -157,7 +210,7 @@ test('invalid, missing and inherited choices fall back independently', () =>
         assert.deepEqual(parseVariants(json), {});
     picks = parseVariants('{"jump":"A","coin":"C","boost":"B","__proto__":"A"}');
     assert.deepEqual(picks, { jump: 'A', coin: 'C' });
-    assert.equal(variantFor('jump_big', picks.jump_big), 'D');
+    assert.equal(variantFor('jump_big', picks.jump_big), 'H');
     assert.deepEqual(recipe('coin', { variant: 'bad' }), recipe('coin'));
 });
 
