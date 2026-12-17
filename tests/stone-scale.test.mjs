@@ -63,7 +63,7 @@ test('only Legend Orhun resists knockback and delays crumbling by 60 percent', (
         {
             active = id === 'orhun' && stage === 3;
             params = parseParams('?soy=' + id + '&evre=' + stage);
-            assert.equal(params.power, active ? 'stoneScale' : null);
+            assert.equal(params.power === 'stoneScale', active);
             checkBump(params, active);
             checkCrumble(params, active);
         }

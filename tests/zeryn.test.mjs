@@ -178,26 +178,58 @@ test('specific deaths pick localized lines and keep the generic variant availabl
     }
 });
 
-test('Orhun covers every reaction in both languages and missing lines fall back to Zeryn', () =>
+test('each companion covers every reaction in both languages with a Zeryn fallback', () =>
 {
     let lang;
     let key;
     let expected;
+    let id;
 
     for (lang of LANGUAGES)
     {
-        for (key of Object.keys(STRINGS[lang]))
+        for (id of ['orhun', 'sema', 'bora'])
         {
-            if (!key.startsWith('zeryn.'))
-                continue;
-            expected = 'orhun' + key.slice('zeryn'.length);
-            assert.ok(STRINGS[lang][expected], expected);
-            assert.equal(speakerKey(lang, 'orhun', key), expected);
-            if (key !== 'zeryn.name')
-                assert.equal(speakerKey(lang, 'sema', key), key);
+            for (key of Object.keys(STRINGS[lang]))
+            {
+                if (!key.startsWith('zeryn.'))
+                    continue;
+                expected = id + key.slice('zeryn'.length);
+                assert.ok(STRINGS[lang][expected], expected);
+                assert.equal(speakerKey(lang, id, key), expected);
+                assert.equal(speakerKey(lang, 'unknown', key), key);
+            }
+            assert.ok(STRINGS[lang][id + '.hatch']);
+            assert.ok(STRINGS[lang][id + '.power']);
+            assert.equal(speakerKey(lang, id, 'zeryn.missing'), 'zeryn.missing');
         }
-        assert.ok(STRINGS[lang]['orhun.hatch']);
-        assert.ok(STRINGS[lang]['orhun.power']);
+    }
+});
+
+test('introductions use the localized dragon name and accept explicit replacements', () =>
+{
+    let lang;
+    let id;
+    let key;
+    let name;
+    let game;
+    let welcome;
+
+    for (lang of LANGUAGES)
+    {
+        for (id of ['orhun', 'sema', 'bora'])
+        {
+            name = translate(lang, id + '.name');
+            game = createGame('name', parseParams('?soy=' + id));
+            welcome = stepZeryn(createZeryn(), game, [], loadSave(), lang, CHOOSE).line;
+            assert.equal(welcome.key, id + '.welcome.first');
+            assert.ok(welcome.text.includes(name));
+            for (key of [welcome.key, id + '.hatch'])
+            {
+                assert.ok(STRINGS[lang][key].includes('{name}'));
+                assert.ok(translate(lang, key).includes(name));
+                assert.equal(translate(lang, key, { name: 'Öykü' }), translate(lang, key).replace(name, 'Öykü'));
+            }
+        }
     }
 });
 

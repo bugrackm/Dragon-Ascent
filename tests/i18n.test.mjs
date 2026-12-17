@@ -192,12 +192,17 @@ function dynamicNames(names)
         if (id !== 'ember')
             names.add('zeryn.death.' + id);
     }
-    for (id of [...names])
+    for (entry of Object.values(SPECIES))
     {
-        if (id.startsWith('zeryn.'))
-            names.add('orhun' + id.slice('zeryn'.length));
+        if (!entry.warden || !entry.playable)
+            continue;
+        for (id of names)
+        {
+            if (id.startsWith('zeryn.'))
+                names.add(entry.id + id.slice('zeryn'.length));
+        }
+        names.add(entry.id + '.power');
     }
-    names.add('orhun.power');
     names.add('debug.my_fault');
     names.add('debug.game_fault');
 }

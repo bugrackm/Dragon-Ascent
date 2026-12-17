@@ -20,12 +20,13 @@ test('all species share the same hitbox and only playable species accept preview
     {
         species = SPECIES[id];
         assert.equal(species.warden, { zeryn: null, orhun: 'meander', sema: 'sailwing', bora: 'thunderanvil' }[id]);
-        assert.equal(species.playable, id === 'zeryn' || id === 'orhun');
-        assert.equal(species.power, id === 'orhun' ? 'stoneScale' : null);
+        assert.equal(species.playable, true);
+        assert.equal(species.power, { zeryn: null, orhun: 'stoneScale', sema: 'glide', bora: 'stormDash' }[id]);
         for (stage = 0; stage < 4; stage++)
         {
             params = parseParams('?soy=' + id + '&evre=' + stage);
-            assert.equal(params.species, species.playable ? id : 'zeryn');
+            assert.equal(params.species, id);
+            assert.equal(params.power, stage === 3 ? species.power : null);
             assert.equal(params.rules.playerWidth, 34);
             assert.equal(params.rules.playerHeight, 40);
             assert.equal(dragonSkin(params), SPECIES[params.species].stages[stage]);
@@ -57,19 +58,21 @@ test('v3 rejects locked and unknown selections and clamps progress', () =>
     let restored;
 
     save = loadSave();
-    save.dragons.sema = { unlocked: true, stage: 3 };
-    for (id of ['sema', 'orhun', 'constructor', '__proto__'])
+    for (id of ['sema', 'bora', 'orhun', 'constructor', '__proto__'])
     {
         save.dragon.selected = id;
         restored = loadSave({ getItem: () => JSON.stringify(save) });
         assert.equal(restored.dragon.selected, 'zeryn');
         assert.equal(restored.dragons.sema.unlocked, false);
     }
-    save.dragon.selected = 'orhun';
-    save.dragons.orhun = { unlocked: true, stage: 7 };
-    restored = loadSave({ getItem: () => JSON.stringify(save) });
-    assert.equal(restored.dragon.selected, 'orhun');
-    assert.equal(restored.dragons.orhun.stage, 3);
+    for (id of ['orhun', 'sema', 'bora'])
+    {
+        save.dragon.selected = id;
+        save.dragons[id] = { unlocked: true, stage: 7 };
+        restored = loadSave({ getItem: () => JSON.stringify(save) });
+        assert.equal(restored.dragon.selected, id);
+        assert.equal(restored.dragons[id].stage, 3);
+    }
 });
 
 test('params, evolution prices and Warden eligibility follow the selected species', () =>

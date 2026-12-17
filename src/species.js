@@ -56,6 +56,27 @@ const ORHUN_STAGES = Object.freeze([
     orhunStage(3, DRAGON_FRAMES_ORHUN_3, DRAGON_FOOT_SPAN_ORHUN_3),
 ]);
 
+const cloud = Object.freeze([
+    { from: 65, to: 190, rgb: [209, 235, 252], midpoint: 88 },
+    { from: 12, to: 65, rgb: [72, 181, 246], accent: [245, 186, 56] },
+]);
+
+const storm = Object.freeze([
+    { from: 65, to: 190, rgb: [42, 37, 111] },
+    { from: 12, to: 65, rgb: [12, 234, 255], accent: [201, 149, 56] },
+]);
+
+function placeholderStages(palette)
+{
+    let stages;
+    let stage;
+
+    stages = [];
+    for (stage of DRAGON_STAGES)
+        stages.push(Object.freeze({ ...stage, palette }));
+    return (Object.freeze(stages));
+}
+
 function species(id, warden, playable, power, art = {})
 {
     return (Object.freeze({
@@ -77,8 +98,8 @@ export const SPECIES = Object.freeze({
             hatched: 'assets/hatch/orhun-hatched.webp',
         }),
     }),
-    sema: species('sema', 'sailwing', false, null),
-    bora: species('bora', 'thunderanvil', false, null),
+    sema: species('sema', 'sailwing', true, 'glide', { stages: placeholderStages(cloud) }),
+    bora: species('bora', 'thunderanvil', true, 'stormDash', { stages: placeholderStages(storm) }),
 });
 
 export function selectedStage(save)

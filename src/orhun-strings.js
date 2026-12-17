@@ -1,8 +1,9 @@
 export const orhun_tr = {
-    'orhun.name': 'Orhun',
-    'orhun.hatch': 'Ben Orhun. Yükünü paylaşmaya geldim.',
+    'dragon.power.orhun': 'Taş Pul · Düşmanlar seni itemez. Çürük basamaklar %60 daha geç çöker.',
+    'orhun.name': 'Kayren',
+    'orhun.hatch': 'Ben {name}. Yükünü paylaşmaya geldim.',
     'orhun.power': 'Taş Pul. Artık yerimden oynatamazlar beni.',
-    'orhun.welcome.first': 'Ben Orhun. Zeryn yolunu iyi bilir. Biz de izinden gidelim.',
+    'orhun.welcome.first': 'Ben {name}. Zeryn yolunu iyi bilir. Biz de izinden gidelim.',
     'orhun.welcome.again.1': 'Hoş geldin. Kaldığımız yerden.',
     'orhun.welcome.again.2': 'Gel. Bugün bir kat fazla çıksak yeter.',
     'orhun.welcome.again.3': 'Seni bekledim. Taşın vakti bol.',
@@ -45,10 +46,11 @@ export const orhun_tr = {
 };
 
 export const orhun_en = {
-    'orhun.name': 'Orhun',
-    'orhun.hatch': 'I’m Orhun. I’ll share your load.',
+    'dragon.power.orhun': 'Stone Scale · No enemy knockback. Crumbling steps last 60% longer.',
+    'orhun.name': orhun_tr['orhun.name'],
+    'orhun.hatch': 'I’m {name}. I’ll share your load.',
     'orhun.power': 'Stone Scale. They won’t budge me now.',
-    'orhun.welcome.first': 'I’m Orhun. Zeryn knows the way. Let’s follow those tracks.',
+    'orhun.welcome.first': 'I’m {name}. Zeryn knows the way. Let’s follow those tracks.',
     'orhun.welcome.again.1': 'Welcome back. Where were we?',
     'orhun.welcome.again.2': 'Come along. One more floor than yesterday will do.',
     'orhun.welcome.again.3': 'I waited for you. Stone has time.',

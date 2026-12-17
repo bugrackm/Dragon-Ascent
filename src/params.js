@@ -59,6 +59,9 @@ const tuning = {
   skin: DEFAULT_DRAGON_SKIN,
   power: null,
   crumbleFactor: 1,
+  fallGravityFactor: 1,
+  accelFactor: 1,
+  dashRechargeFactor: 1,
   hatch: null,        // yumurta: hatch preview
   species: 'zeryn',   // soy: playable species
   dragonStage: DEFAULT_DRAGON_STAGE,
@@ -166,6 +169,13 @@ function resolveParams(params, upgrades)
     params.power = SPECIES[params.species].power;
   if (params.power === 'stoneScale')
     params.crumbleFactor = 1.6;
+  else if (params.power === 'glide')
+    params.fallGravityFactor = 0.8;
+  else if (params.power === 'stormDash')
+  {
+    params.accelFactor = 1.25;
+    params.dashRechargeFactor = 1.3;
+  }
   abilities = stageAbilities(params.dragonStage);
   params.wingLaunch *= abilities.wingLaunch;
   params.dashSpeed *= abilities.dashSpeed;
