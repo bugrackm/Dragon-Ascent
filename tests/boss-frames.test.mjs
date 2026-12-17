@@ -24,7 +24,7 @@ test('boss atlases contain every named frame within their PNG bounds and size bu
             'thunderanvil_idle', 'thunderanvil_attack', 'thunderanvil_rage',
         ]],
         ['projectiles', PROJECTILE_FRAMES, [
-            'fist', 'rock', 'ember', 'shard', 'chain', 'gear', 'bolt', 'lightning', 'fireball',
+            'rock', 'ember', 'shard', 'chain', 'gear', 'bolt', 'lightning', 'fireball',
         ]],
     ])
     {

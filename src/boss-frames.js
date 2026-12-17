@@ -13,9 +13,8 @@ export const WARDEN_FRAMES = Object.freeze({
     thunderanvil_rage: Object.freeze({ x: 729, y: 666, w: 358, h: 382, hurt_box: Object.freeze({ x: 0, y: 0, w: 358, h: 382 }) }),
 });
 export const PROJECTILE_FRAMES = Object.freeze({
-    fist: Object.freeze({ x: 2, y: 2, w: 55, h: 72 }),
-    rock: Object.freeze({ x: 61, y: 2, w: 42, h: 72 }),
-    ember: Object.freeze({ x: 107, y: 2, w: 73, h: 72 }),
+    rock: Object.freeze({ x: 2, y: 2, w: 42, h: 72 }),
+    ember: Object.freeze({ x: 48, y: 2, w: 73, h: 72 }),
     shard: Object.freeze({ x: 2, y: 78, w: 45, h: 72 }),
     chain: Object.freeze({ x: 51, y: 78, w: 89, h: 72 }),
     gear: Object.freeze({ x: 144, y: 78, w: 74, h: 72 }),

@@ -15,6 +15,8 @@ PROJECTILES = (
     ("shard", "chain", "gear"),
     ("bolt", "lightning", "fireball"),
 )
+# The Meander fist is drawn with the rig arm; its painted cell is sliced but not packed.
+UNPACKED_PROJECTILES = ("fist",)
 WARDEN_HEIGHT = 300
 PROJECTILE_HEIGHT = 72
 FIREBALL_HEIGHT = 56
@@ -128,12 +130,30 @@ def projectileFrames(folder):
     frame: Image.Image
 
     frames = sliceSheet(loadSheet(folder / "boss-projectiles.png"), PROJECTILES)
+    for name in UNPACKED_PROJECTILES:
+        del frames[name]
     for name, frame in frames.items():
         height = PROJECTILE_HEIGHT
         if name == "fireball":
             height = FIREBALL_HEIGHT
         frames[name] = scaleFrame(frame, height / frame.height)
     return (frames)
+
+
+def packedRows(rows):
+    packed: list
+    row: tuple
+    kept: list
+    name: str
+
+    packed = []
+    for row in rows:
+        kept = []
+        for name in row:
+            if name not in UNPACKED_PROJECTILES:
+                kept.append(name)
+        packed.append(tuple(kept))
+    return (packed)
 
 
 def wardenLines(boxes, bodies):
@@ -190,7 +210,7 @@ def main():
     wardens, rows, bodies = wardenFrames(folder)
     projectiles = projectileFrames(folder)
     _, warden_boxes = packAtlas(wardens, rows, atlases / "wardens.png", outline=OUTLINE)
-    _, projectile_boxes = packAtlas(projectiles, PROJECTILES, atlases / "projectiles.png")
+    _, projectile_boxes = packAtlas(projectiles, packedRows(PROJECTILES), atlases / "projectiles.png")
     writeTables(
         ROOT / "src" / "boss-frames.js", "slice_boss.py",
         ["// python3 -I tools/sprites/slice_boss.py <boss-folder>",
