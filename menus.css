@@ -652,7 +652,7 @@
 }
 
 #menus[data-screen="hatch"] #menu-speech { display: none; }
-#hatch canvas { width: 100%; min-width: 0; }
+#hatch canvas { width: 100%; min-width: 0; aspect-ratio: 6 / 5; }
 #hatch > div { display: contents; }
 #hatch-name { grid-area: 1 / 1; }
 #hatch p { min-height: 3.54em; font-size: 19px; }
