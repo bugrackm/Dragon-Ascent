@@ -26,7 +26,7 @@ export function sizeHatch(canvas, dpr)
         canvas.height = height;
 }
 
-function litShell(egg, layer, progress)
+function litShell(egg, layer, progress, light)
 {
     let ctx;
     let seam;
@@ -52,18 +52,18 @@ function litShell(egg, layer, progress)
     }
     ctx.setLineDash([400 * progress, 500]);
     ctx.shadowBlur = 18;
-    ctx.shadowColor = '#ff8a00';
+    ctx.shadowColor = light.shadow;
     ctx.lineWidth = 5 + 7 * progress;
-    ctx.strokeStyle = '#ff971b';
+    ctx.strokeStyle = light.seam;
     ctx.stroke();
     ctx.lineWidth = 2 + 3 * progress;
-    ctx.strokeStyle = '#fff6bc';
+    ctx.strokeStyle = light.core;
     ctx.stroke();
     ctx.restore();
     return (layer);
 }
 
-function glow(ctx, alpha, bright)
+function glow(ctx, alpha, bright, light)
 {
     let gradient;
 
@@ -71,27 +71,27 @@ function glow(ctx, alpha, bright)
     gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 120);
     if (bright)
     {
-        gradient.addColorStop(0, '#fffdea');
-        gradient.addColorStop(0.56, '#ffe79b');
+        gradient.addColorStop(0, light.flash[0]);
+        gradient.addColorStop(0.56, light.flash[1]);
     }
     else
     {
-        gradient.addColorStop(0, '#ffc567');
-        gradient.addColorStop(0.62, '#ffa632a8');
+        gradient.addColorStop(0, light.halo[0]);
+        gradient.addColorStop(0.62, light.halo[1]);
     }
-    gradient.addColorStop(1, '#ff8a1200');
+    gradient.addColorStop(1, light.halo[2]);
     ctx.globalAlpha = alpha;
     ctx.fillStyle = gradient;
     ctx.fillRect(-120, -120, 240, 240);
     ctx.restore();
 }
 
-function rays(ctx, flash)
+function rays(ctx, flash, light)
 {
     let i;
 
     ctx.save();
-    ctx.fillStyle = '#ffecac';
+    ctx.fillStyle = light.ray;
     ctx.globalAlpha = flash;
     for (i = 0; i < 14; i++)
     {
@@ -136,7 +136,7 @@ function drawStones(ctx, stones, time)
     }
 }
 
-function drawSparkles(ctx, sparkles, time)
+function drawSparkles(ctx, sparkles, time, light)
 {
     let star;
     let age;
@@ -151,7 +151,7 @@ function drawSparkles(ctx, sparkles, time)
         size = star.size * Math.sin(age * Math.PI / 0.33);
         ctx.save();
         ctx.translate(star.x, star.y - 45 * age);
-        ctx.fillStyle = '#fff6bf';
+        ctx.fillStyle = light.spark;
         ctx.beginPath();
         for (i = 0; i < 4; i++)
         {
@@ -175,7 +175,7 @@ function drawArt(ctx, art, state, unit)
 
     image = art.hatched;
     if (state.egg)
-        image = litShell(art.egg, art.layer, state.cracks);
+        image = litShell(art.egg, art.layer, state.cracks, art.light);
     frame = art.frame ?? { x: 0, y: 0, w: image.width, h: image.height };
     // Cap the final size in backing pixels, including the overshoot and breathing.
     base = Math.min(240 * unit / frame.w, 208 * unit / frame.h, 1);
@@ -208,16 +208,16 @@ export function drawHatch(ctx, art, state, time)
     ctx.save();
     ctx.translate(width / 2, height / 2);
     ctx.scale(unit, unit);
-    glow(ctx, state.halo, false);
+    glow(ctx, state.halo, false, art.light);
     if (state.flash)
-        rays(ctx, state.flash);
+        rays(ctx, state.flash, art.light);
     drawArt(ctx, art, state, unit);
     if (state.flash)
-        glow(ctx, state.flash, true);
+        glow(ctx, state.flash, true, art.light);
     if (art.particles && !state.caption)
     {
         drawStones(ctx, art.particles.stones, time);
-        drawSparkles(ctx, art.particles.sparkles, time);
+        drawSparkles(ctx, art.particles.sparkles, time, art.light);
     }
     ctx.restore();
 }
