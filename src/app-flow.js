@@ -1,10 +1,11 @@
+import { available, selectedStage } from './species.js';
 import { createFight } from './boss/fight.js';
 import { wardenById, wardenCard } from './boss/wardens.js';
 import { buyUpgrade, evolve, resultShopLabel } from './evolution.js';
 import { createGame, stepGame } from './game.js';
 import { LANGUAGES } from './i18n.js';
 import { clamp, parseParams } from './params.js';
-import { bankRun, bankVictory, checkpointRun, clearPendingRun, resetProgress } from './save.js';
+import { bankRun, bankVictory, checkpointRun, clearPendingRun, markHatched, pendingHatch, resetProgress } from './save.js';
 import { canRetry } from './status.js';
 import { MENU_THEMES } from './theme.js';
 
@@ -25,37 +26,65 @@ export function menuTheme(flow)
     screen = flow.screen;
     if (screen === 'settings' || screen === 'confirm' || screen === 'dragon')
         screen = flow.from;
-    if (screen === 'main' || screen === 'selection')
+    if (screen === 'main' || screen === 'selection' || screen === 'hatch')
         return (flow.save.settings.theme);
     return (null);
+}
+
+function tutorialGame(query, save, seed, params, height)
+{
+    let flags;
+    let game;
+
+    if (params.species === 'zeryn')
+        return (createGame(seed, params, height, 'tutorial'));
+    flags = new URLSearchParams(query);
+    flags.set('soy', 'zeryn');
+    game = createGame(seed, parseParams(flags, save), height, 'tutorial');
+    game.tutorial.normalParams = params;
+    return (game);
+}
+
+function withPendingHatch(flow)
+{
+    let hatch;
+
+    hatch = pendingHatch(flow.save);
+    if (!hatch)
+        return (flow);
+    return ({ ...flow, screen: 'hatch', hatch, afterHatch: flow.screen });
 }
 
 export function createFlow(query, save, lang, seed, height)
 {
     let params;
-    let mode;
     let screen;
     let game;
     let card;
 
     params = parseParams(query, save);
+    if (params.hatch)
+    {
+        game = createGame(params.seed ?? seed, params, height);
+        return ({ query, save, lang, game, screen: 'hatch', hatch: params.hatch, afterHatch: 'selection', replay: true });
+    }
     card = wardenById(new URLSearchParams(query).get('bekci'));
     if (features.boss && card?.enabled)
     {
         game = createFight(params.seed ?? seed, params, height, card.id);
         return ({ query, save, lang, game, screen: 'play', replay: false });
     }
-    mode = 'normal';
     screen = 'main';
     if (params.tutorial || !save.progress.tutorialDone)
     {
-        mode = 'tutorial';
+        game = tutorialGame(query, save, params.seed ?? seed, params, height);
         screen = 'play';
     }
-    game = createGame(params.seed ?? seed, params, height, mode);
+    else
+        game = createGame(params.seed ?? seed, params, height);
     if (params.intro || !save.progress.introSeen)
         screen = 'intro';
-    return ({ query, save, lang, game, screen, replay: false });
+    return (withPendingHatch({ query, save, lang, game, screen, replay: false }));
 }
 
 function mainMenu(flow, seed)
@@ -63,7 +92,7 @@ function mainMenu(flow, seed)
     let game;
     let params;
 
-    params = flow.game.params;
+    params = flow.game.tutorial?.normalParams ?? flow.game.params;
     game = createGame(params.seed ?? seed, params, flow.game.viewHeight);
     return ({ ...flow, game, screen: 'main', replay: false });
 }
@@ -73,6 +102,7 @@ function fightResult(flow, game)
     let save;
     let reward;
     let time;
+    let hatch;
 
     if (flow.game.state !== 'running')
         return (flow);
@@ -85,8 +115,9 @@ function fightResult(flow, game)
         time = game.tick * game.params.rules.step;
         save = bankVictory(save, game.id, time);
         reward = save.wallet.scales - flow.save.wallet.scales;
+        hatch = pendingHatch(save);
     }
-    return ({ ...flow, game, save, reward, screen: 'boss-result' });
+    return ({ ...flow, game, save, reward, hatch, screen: 'boss-result' });
 }
 
 export function afterStep(flow, game)
@@ -103,7 +134,7 @@ export function afterStep(flow, game)
         return ({ ...flow, game, save, newBest: new_best, screen: 'over' });
     }
     if (flow.replay && !game.tutorial)
-        return ({ ...flow, game, screen: 'main', replay: false });
+        return (withPendingHatch({ ...flow, game, screen: 'main', replay: false }));
     return ({ ...flow, game });
 }
 
@@ -113,7 +144,7 @@ function start(flow, action, seed)
 
     game = flow.game;
     if (action === 'tutorial')
-        game = createGame(game.seed, game.params, game.viewHeight, 'tutorial');
+        game = tutorialGame(flow.query, flow.save, game.seed, game.params, game.viewHeight);
     game = stepGame(game, { start: true, seed }, game.params.rules.step);
     return ({ ...flow, game, screen: 'play', replay: flow.replay || action === 'tutorial' });
 }
@@ -145,12 +176,18 @@ function changeSetting(flow, action, value)
     return ({ ...flow, lang, save: { ...flow.save, settings } });
 }
 
-function purchase(flow, action, id)
+function changeDragon(flow, action, id)
 {
     let save;
     let params;
 
-    if (action === 'evolve')
+    if (action === 'species')
+    {
+        if (!available(flow.save, id) || flow.save.dragon.selected === id)
+            return (flow);
+        save = { ...flow.save, dragon: { selected: id } };
+    }
+    else if (action === 'evolve')
         save = evolve(flow.save);
     else
         save = buyUpgrade(flow.save, id);
@@ -161,6 +198,16 @@ function purchase(flow, action, id)
 }
 
 export function transition(flow, action, value, next_seed)
+{
+    let next;
+
+    next = handleAction(flow, action, value, next_seed);
+    if (next.screen === 'main' && flow.screen !== 'main')
+        return (withPendingHatch(next));
+    return (next);
+}
+
+function handleAction(flow, action, value, next_seed)
 {
     let screen;
     let game;
@@ -184,13 +231,21 @@ export function transition(flow, action, value, next_seed)
         return ({ ...flow, screen: 'main' });
     if (screen === 'selection' && action === 'fight')
     {
-        card = wardenCard(save.progress, value, save.dragon.stage);
+        card = wardenCard(save.progress, value, selectedStage(save));
         if (!features.boss || !card?.enabled || !card.unlocked)
             return (flow);
         seed = game.params.seed ?? next_seed?.() ?? game.seed;
         game = createFight(seed, game.params, game.viewHeight, card.id);
         return ({ ...flow, game, screen: 'play' });
     }
+    if (screen === 'hatch' && (action === 'skip' || action === 'escape' || action === 'hatchEnd'))
+    {
+        if (!flow.replay)
+            save = markHatched(save, flow.hatch);
+        return ({ ...flow, save, screen: flow.afterHatch, hatch: null, afterHatch: null, replay: false });
+    }
+    if (screen === 'boss-result' && flow.hatch && (action === 'again' || action === 'back' || action === 'escape'))
+        return ({ ...mainMenu(flow, game.seed), screen: 'hatch', afterHatch: 'selection' });
     if (screen === 'boss-result' && action === 'again')
     {
         seed = game.params.seed ?? value ?? next_seed?.() ?? game.seed;
@@ -252,8 +307,8 @@ export function transition(flow, action, value, next_seed)
             return ({ ...flow, screen: 'confirm' });
         if (screen === 'settings')
             return (changeSetting(flow, action, value));
-        if (action === 'evolve' || action === 'upgrade')
-            return (purchase(flow, action, value));
+        if (action === 'species' || action === 'evolve' || action === 'upgrade')
+            return (changeDragon(flow, action, value));
     }
     return (flow);
 }

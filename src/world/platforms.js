@@ -25,8 +25,11 @@ export function platformState(platform, time) {
     if (elapsed >= VANISH_SOLID) return 'warning';
   }
   if (platform.type === 'crumbling' && platform.landedAt !== undefined) {
-    if (time >= platform.landedAt + CRUMBLE_DELAY + CRUMBLE_FALL) return 'gone';
-    if (time >= platform.landedAt + CRUMBLE_DELAY) return 'falling';
+    const collapse = platform.landedAt + (platform.crumbleDelay ?? CRUMBLE_DELAY);
+    if (time >= collapse + CRUMBLE_FALL)
+      return ('gone');
+    if (time >= collapse)
+      return ('falling');
     return 'shaking';
   }
   return 'solid';
@@ -41,9 +44,11 @@ export function landingSpeed(platform, speed, jumpBase) {
   return platform.type === 'spring' ? Math.max(speed * 1.35, jumpBase * 1.9) : speed;
 }
 
-export function recordLanding(platform, time) {
-  if (platform.type === 'spring' || (platform.type === 'crumbling' && platform.landedAt === undefined)) {
-    return { ...platform, landedAt: time };
-  }
-  return platform;
+export function recordLanding(platform, time, factor = 1)
+{
+  if (platform.type === 'spring')
+    return ({ ...platform, landedAt: time });
+  if (platform.type === 'crumbling' && platform.landedAt === undefined)
+    return ({ ...platform, landedAt: time, crumbleDelay: CRUMBLE_DELAY * factor });
+  return (platform);
 }

@@ -1,3 +1,4 @@
+import { SPECIES } from '../src/species.js';
 import { WARDENS } from '../src/boss/wardens.js';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
@@ -142,6 +143,16 @@ function dynamicNames(names)
     let id;
     let i;
 
+    for (entry of Object.values(SPECIES))
+    {
+        names.add(entry.nameKey);
+        if (entry.power)
+            names.add('dragon.power.' + entry.id);
+        if (entry.warden && entry.playable)
+            names.add(entry.id + '.hatch');
+        if (entry.warden)
+            names.add('dragon.unlock.' + entry.warden);
+    }
     for (entry of WARDENS)
     {
         names.add('boss.' + entry.id);
@@ -181,6 +192,12 @@ function dynamicNames(names)
         if (id !== 'ember')
             names.add('zeryn.death.' + id);
     }
+    for (id of [...names])
+    {
+        if (id.startsWith('zeryn.'))
+            names.add('orhun' + id.slice('zeryn'.length));
+    }
+    names.add('orhun.power');
     names.add('debug.my_fault');
     names.add('debug.game_fault');
 }

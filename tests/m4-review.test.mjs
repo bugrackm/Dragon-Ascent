@@ -190,6 +190,53 @@ test('settings uses a named switch and keeps the HUD mute state inverse', async 
     assert.match(html, /<button [^>]*data-action="sound"[^>]*role="switch"[^>]*data-i18n-label="settings.sound"/);
 });
 
+function shopRows(root)
+{
+    let cards;
+    let id;
+
+    cards = [];
+    for (id of ['zeryn', 'orhun', 'sema', 'bora'])
+        cards.push(root.querySelector('#test-' + id));
+    root.querySelector('#species').children = cards;
+    root.querySelector('#abilities').children = Array(3).fill(root.querySelector('#test-ability'));
+    root.querySelector('#upgrades').children = Array(2).fill(root.querySelector('#test-upgrade'));
+    return (cards);
+}
+
+test('Dragon cards show the active species, locked Wardens and Legend power in Turkish', async (t) =>
+{
+    let ui;
+    let cards;
+    let save;
+    let ctx;
+
+    ui = await boot(t, '?seed=cards', returningStorage());
+    cards = shopRows(ui.root);
+    save = loadSave();
+    showShop(ui.root, save, 'tr', false);
+    assert.equal(cards[0].querySelector('button')['aria-pressed'], 'true');
+    assert.equal(cards[1].querySelector('button').disabled, true);
+    assert.equal(cards[1].querySelector('button small').textContent, "Menderes'i yen");
+    assert.equal(cards[2].querySelector('button small').textContent, "Yelkenkanat'ı yen");
+    assert.equal(cards[3].querySelector('button small').textContent, "Şimşekörs'ü yen");
+    assert.match(cards[1].querySelector('p').textContent, /Taş Pul.*Efsane evresinde açılır/);
+    ctx = { drawImage() {}, getImageData: () => ({ data: [] }), putImageData() {} };
+    globalThis.Image = class { decode() {} };
+    t.after(() => delete globalThis.Image);
+    ui.root.createElement = () => ({ getContext: () => ctx, toDataURL: () => 'slate' });
+    save.dragon.selected = 'orhun';
+    save.dragons.orhun = { unlocked: true, stage: 3 };
+    showShop(ui.root, save, 'tr', false);
+    assert.equal(cards[1].querySelector('button')['aria-pressed'], 'true');
+    assert.equal(cards[1].querySelector('button').disabled, false);
+    assert.equal(cards[1].querySelector('p').dataset.active, 'true');
+    assert.doesNotMatch(cards[1].querySelector('p').textContent, /açılır/);
+    assert.equal(ui.root.querySelector('#stage-name').textContent, 'Efsane');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(ui.root.querySelector('#dragon .crest img').src, 'slate');
+});
+
 test('final evolution moves focus from the hidden button to the Dragon panel', async (t) =>
 {
     let ui;
@@ -198,9 +245,8 @@ test('final evolution moves focus from the hidden button to the Dragon panel', a
 
     ui = await boot(t, '?seed=focus', returningStorage());
     save = loadSave();
-    save.dragon.stage = 3;
-    ui.root.querySelector('#abilities').children = Array(3).fill(ui.root.querySelector('#test-ability'));
-    ui.root.querySelector('#upgrades').children = Array(2).fill(ui.root.querySelector('#test-upgrade'));
+    save.dragons.zeryn.stage = 3;
+    shopRows(ui.root);
     evolve = ui.root.querySelector('[data-action="evolve"]');
     evolve.focus();
     showShop(ui.root, save, 'en', false);

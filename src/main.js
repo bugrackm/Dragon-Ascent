@@ -1,3 +1,4 @@
+import { selectedStage } from './species.js';
 import { afterStep, createFlow, menuTheme, transition } from './app-flow.js';
 import { resolveLanguage } from './i18n.js';
 import { createRenderer } from './render/index.js';
@@ -73,11 +74,11 @@ function dispatch(action, value)
     audio.applySettings();
   if (previous.lang !== flow.lang)
     speech.language(flow.lang);
-  if (action === 'confirm' || action === 'menu' || action === 'climb' || action === 'wardens' || previous.screen === 'boss-result')
+  if (action === 'species' || action === 'confirm' || action === 'menu' || action === 'climb' || action === 'wardens' || previous.screen === 'boss-result')
     speech.clear(action === 'confirm');
   if (action === 'evolve' || action === 'upgrade')
   {
-    stage = flow.save.dragon.stage;
+    stage = selectedStage(flow.save);
     if (action === 'evolve')
       events.push({ type: 'milestone', floor: stage * rules.milestoneEvery });
     speech.say(action === 'evolve' ? 'zeryn.evolve.' + stage : 'zeryn.upgrade', stage);

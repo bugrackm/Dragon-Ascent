@@ -32,7 +32,7 @@ export function updatePlatforms(game, player, landing, dt, events)
         platform = platforms[i];
         next = platform;
         if (platform === landing)
-            next = recordLanding(platform, tick * dt);
+            next = recordLanding(platform, tick * dt, p.crumbleFactor);
         if (platform.coin && effects.magnetUntil <= tick && touchesItem(player, platform.coin, platform, time, p))
         {
             collectCoin(progress, tick, events);

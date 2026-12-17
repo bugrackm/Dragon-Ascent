@@ -1,3 +1,4 @@
+import { selectedStage } from './species.js';
 import { UPGRADES, canBuyUpgrade, canEvolve, evolveCost, stageAbilities, upgradeCost } from './evolution.js';
 
 const abilities = [
@@ -19,7 +20,7 @@ export function shopView(save)
     let max;
     let price;
 
-    stage = stageAbilities(save.dragon.stage);
+    stage = stageAbilities(selectedStage(save));
     next = stageAbilities(stage.index + 1);
     bars = [];
     for ([key, field] of abilities)

@@ -1,3 +1,4 @@
+import { selectedStage } from '../species.js';
 import { showFightResult, showWardens } from './wardens.js';
 import { menuOptions } from '../app-flow.js';
 import { resultShopLabel } from '../evolution.js';
@@ -92,7 +93,9 @@ function bindButtons(menus, pause, dispatch)
         let button;
 
         button = event.target.closest('button');
-        if (!button && menus.dataset.screen === 'over')
+        if (menus.dataset.screen === 'hatch')
+            dispatch('skip');
+        else if (!button && menus.dataset.screen === 'over')
             dispatch('tap');
         else if (button?.dataset.action)
             dispatch(button.dataset.action, button.dataset.value);
@@ -142,6 +145,8 @@ function menuKey(event, screen, dispatch)
                 event.preventDefault();
             return;
         }
+        if (screen === 'hatch')
+            action = 'skip';
         if (screen === 'pause')
             action = 'resume';
         if (screen === 'over' || screen === 'boss-result')
@@ -217,7 +222,8 @@ export function createMenus(root, dispatch, audio)
         if (screen === flow.screen && save === flow.save && lang === flow.lang)
             return;
         changed = screen !== flow.screen;
-        evolved = !changed && screen === 'dragon' && save.dragon.stage !== flow.save.dragon.stage;
+        evolved = !changed && screen === 'dragon' && save.dragon.selected === flow.save.dragon.selected
+            && selectedStage(save) !== selectedStage(flow.save);
         save = flow.save;
         if (lang !== flow.lang)
         {

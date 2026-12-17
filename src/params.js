@@ -1,4 +1,4 @@
-import { DEFAULT_DRAGON_SKIN, DEFAULT_DRAGON_STAGE, DRAGON_SKINS } from './dragon-skins.js';
+import { DEFAULT_DRAGON_SKIN, DEFAULT_DRAGON_STAGE, DRAGON_SKINS, SPECIES } from './species.js';
 import { stageAbilities, UPGRADES } from './evolution.js';
 import { floorAtHeight } from './height.js';
 import { LANGUAGES } from './i18n.js';
@@ -57,6 +57,10 @@ const tuning = {
   coinChance: 0.35,   // coin: 0–1
   seed: null,         // seed: any string, including the empty string
   skin: DEFAULT_DRAGON_SKIN,
+  power: null,
+  crumbleFactor: 1,
+  hatch: null,        // yumurta: hatch preview
+  species: 'zeryn',   // soy: playable species
   dragonStage: DEFAULT_DRAGON_STAGE,
   lang: null,         // dil: tr or en
   tutorial: false,    // egitim: 1
@@ -158,6 +162,10 @@ function resolveParams(params, upgrades)
   min_base = Math.ceil(Math.sqrt(2 * params.gravity * clearance) + params.gravity * params.rules.step);
   params.jumpBase = Math.max(params.jumpBase, min_base);
   params.jumpMax = Math.max(params.jumpMax, params.jumpBase);
+  if (params.dragonStage === 3)
+    params.power = SPECIES[params.species].power;
+  if (params.power === 'stoneScale')
+    params.crumbleFactor = 1.6;
   abilities = stageAbilities(params.dragonStage);
   params.wingLaunch *= abilities.wingLaunch;
   params.dashSpeed *= abilities.dashSpeed;
@@ -226,11 +234,20 @@ export function parseParams(search_string = '', save)
 {
   let lang;
   let stage;
+  let species;
   const query = new URLSearchParams(search_string);
   const params = { ...tuning };
 
   params.magnetTime = UPGRADES.magnetTime.values[save?.upgrades?.magnetTime] ?? tuning.magnetTime;
-  params.dragonStage = save?.dragon?.stage ?? DEFAULT_DRAGON_STAGE;
+  species = query.get('yumurta');
+  if (SPECIES[species]?.playable && SPECIES[species].warden)
+    params.hatch = species;
+  species = query.get('soy');
+  if (SPECIES[species]?.playable)
+    params.species = species;
+  else if (save?.dragon?.selected)
+    params.species = save.dragon.selected;
+  params.dragonStage = save?.dragons?.[params.species]?.stage ?? DEFAULT_DRAGON_STAGE;
   for (const [key, [name, min, max]] of Object.entries(numbers)) {
     const value = readNumber(query.get(key));
     if (Number.isFinite(value)) params[name] = clamp(value, min, max);
@@ -277,7 +294,7 @@ export function tuningEntries(params) {
   const keys = [
     ...Object.entries(numbers).map(([key, [name]]) => [key, name]),
     ['duvar', 'walls'], ['kayma', 'scrollSpeeds'], ['sicrama', 'boost'],
-    ['skin', 'skin'], ['evre', 'dragonStage'], ['pk', 'pickupKind'], ['esya', 'startItem'],
+    ['skin', 'skin'], ['soy', 'species'], ['yumurta', 'hatch'], ['evre', 'dragonStage'], ['pk', 'pickupKind'], ['esya', 'startItem'],
     ['dusman', 'enemies'], ['seed', 'seed'],
     ['dil', 'lang'], ['debug', 'debug'],
   ];

@@ -1,6 +1,8 @@
 import { createDialogue, queueLine, skipDialogue, stepDialogue } from '../dialogue.js';
+import { setPortrait } from '../render/recolour.js';
 import { translate } from '../i18n.js';
-import { createZeryn, stepZeryn, variantChooser } from '../zeryn.js';
+import { SPECIES } from '../species.js';
+import { createZeryn, speakerKey, stepZeryn, variantChooser } from '../zeryn.js';
 
 const DOUBLE_TAP_MS = 350;
 
@@ -65,8 +67,8 @@ function createBalloon(root, skip)
                 announcement.textContent = hint;
                 return;
             }
-            portrait.src = './assets/zeryn/portrait-' + line.portrait + '.webp';
-            announcement.textContent = translate(lang, 'zeryn.name') + '. ' + line.text;
+            setPortrait(portrait, line.species ?? 'zeryn', line.portrait);
+            announcement.textContent = translate(lang, SPECIES[line.species ?? 'zeryn'].nameKey) + '. ' + line.text;
         }
         if (line && count !== dialogue.visible)
         {
@@ -121,15 +123,15 @@ export function createSpeech(root, audio, store, lang, seed)
 
         base = 'zeryn.boss.' + game.id;
         if (game.tick === 0 && previous_state !== 'running')
-            update.say(base + '.start', portrait);
+            update.say(base + '.start', portrait, game.params.species);
         for (event of events)
         {
             if (event.type === 'boss_phase')
-                update.say(base + '.phase', portrait);
+                update.say(base + '.phase', portrait, game.params.species);
             if (event.type === 'victory')
-                update.say(base + '.win', portrait);
+                update.say(base + '.win', portrait, game.params.species);
             if (event.type === 'defeat')
-                update.say('zeryn.boss.lose', portrait);
+                update.say('zeryn.boss.lose', portrait, game.params.species);
         }
         previous_state = game.state;
     }
@@ -151,7 +153,7 @@ export function createSpeech(root, audio, store, lang, seed)
             dialogue = queueLine(dialogue, line);
         if (reaction.line)
         {
-            if (dialogue.current?.key.startsWith('zeryn.welcome.'))
+            if (dialogue.current?.key.includes('.welcome.'))
                 dialogue = createDialogue();
             dialogue = queueLine(dialogue, reaction.line);
         }
@@ -172,7 +174,7 @@ export function createSpeech(root, audio, store, lang, seed)
         }
     }, true);
 
-    function update(game, events, dt, is_paused, hint = '', portrait = 3)
+    function update(game, events, dt, is_paused, hint = '', portrait = game.params.dragonStage)
     {
         let next;
         let blip;
@@ -227,9 +229,12 @@ export function createSpeech(root, audio, store, lang, seed)
         else
             session = { ...session, welcomed: true, openingY: null, zone: 0 };
     };
-    update.say = (key, portrait) =>
+    update.say = (key, portrait, species = store.current.dragon?.selected) =>
     {
-        dialogue = queueLine(createDialogue(), localize({ key, portrait }));
+        key = speakerKey(lang, species, key);
+        dialogue = queueLine(createDialogue(), localize({ key, portrait, species }));
+        if (key === species + '.evolve.3' && SPECIES[species].power)
+            dialogue = queueLine(dialogue, localize({ key: species + '.power', portrait, species }));
     };
     update.press = press;
     return (update);

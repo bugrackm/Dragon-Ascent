@@ -3,6 +3,18 @@ import { hashString } from './rng.js';
 import { markItemSeen, markZoneSeen } from './save.js';
 import { zoneAtCamera, zoneId } from './theme.js';
 
+export function speakerKey(lang, species, key)
+{
+    let candidate;
+
+    if (!species || species === 'zeryn' || !key.startsWith('zeryn.'))
+        return (key);
+    candidate = species + key.slice('zeryn'.length);
+    if (Object.hasOwn(STRINGS[lang] ?? STRINGS.en, candidate))
+        return (candidate);
+    return (key);
+}
+
 export function variantChooser(seed)
 {
     return (function choose(index)
@@ -91,11 +103,12 @@ function tutorialReaction(session, events, save, lang, portrait)
     return ({ session, save, lines });
 }
 
-export function stepZeryn(session, game, events, save, lang, choose, portrait = 3)
+export function stepZeryn(session, game, events, save, lang, choose, portrait = game.params.dragonStage)
 {
     let key;
     let line;
     let opening_y;
+    let species;
     let event;
 
     if (game.tutorial && game.state === 'running')
@@ -147,7 +160,11 @@ export function stepZeryn(session, game, events, save, lang, choose, portrait = 
         }
     }
     if (key)
-        line = { key, text: translate(lang, key), portrait };
+    {
+        species = game.tutorial ? 'zeryn' : game.params.species;
+        key = speakerKey(lang, species, key);
+        line = { key, text: translate(lang, key), portrait, species };
+    }
     if (line && game.tutorial)
         line.tutorial = true;
     return ({ session, save, line });

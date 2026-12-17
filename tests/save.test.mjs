@@ -1,14 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseParams } from '../src/params.js';
-import { bankRun, bankVictory, checkpointRun, clearSave, loadSave, markItemSeen, markZoneSeen, writeSave } from '../src/save.js';
+import {
+    bankRun, bankVictory, checkpointRun, clearSave, loadSave, markHatched, markItemSeen, markZoneSeen,
+    pendingHatch, writeSave,
+} from '../src/save.js';
 
 const KEY = 'dragon-ascent.save';
 const EMPTY = {
-    version: 2,
+    version: 3,
     settings: { lang: null, theme: 'auto', music: 0.5, sfx: 0.5, muted: false },
     wallet: { scales: 0 },
-    dragon: { stage: 0 },
+    dragon: { selected: 'zeryn' },
+    dragons: {
+        zeryn: { stage: 0, hatched: true },
+        orhun: { stage: 0, unlocked: false, hatched: false },
+        sema: { stage: 0, unlocked: false, hatched: false },
+        bora: { stage: 0, unlocked: false, hatched: false },
+    },
     upgrades: { magnetTime: 0, magnetRadius: 0 },
     stats: { bestFloor: 0, runs: 0, scalesEarned: 0 },
     progress: { introSeen: false, tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
@@ -44,6 +53,30 @@ test('empty storage gives independent defaults and a complete save round trips',
     writeSave(storage, save);
     assert.deepEqual(JSON.parse(storage.getItem(KEY)), save);
     assert.deepEqual(loadSave(storage), save);
+});
+
+test('Zeryn is always hatched and only a true flag completes an unlocked hatch', () =>
+{
+    let storage;
+    let save;
+    let next;
+
+    storage = fakeStorage();
+    save = loadSave(storage);
+    assert.equal(pendingHatch(save), null);
+    assert.equal(markHatched(save, 'orhun'), save);
+    save.dragons.zeryn.hatched = false;
+    save.dragons.orhun = { unlocked: true, stage: 2, hatched: 'true' };
+    writeSave(storage, save);
+    save = loadSave(storage);
+    assert.equal(save.dragons.zeryn.hatched, true);
+    assert.equal(markHatched(save, 'zeryn'), save);
+    assert.equal(pendingHatch(save), 'orhun');
+    next = markHatched(save, 'orhun');
+    assert.equal(save.dragons.orhun.hatched, false);
+    assert.deepEqual(next.dragons.orhun, { unlocked: true, stage: 2, hatched: true });
+    assert.equal(markHatched(next, 'orhun'), next);
+    assert.equal(pendingHatch(next), null);
 });
 
 test('each missing or malformed field falls back independently', () =>
@@ -85,7 +118,7 @@ test('a newer save loads defaults and ignores writes for the session', () =>
     let save;
 
     storage = fakeStorage();
-    raw = '  {"version":3,"settings":{"lang":"tr"},"future":"keep me"} ';
+    raw = '  {"version":4,"settings":{"lang":"tr"},"future":"keep me"} ';
     storage.setItem(KEY, raw);
     save = loadSave(storage);
     assert.deepEqual(save, EMPTY);
@@ -196,7 +229,7 @@ test('v1 progress survives new defaults and economy fields clamp independently',
     save = loadSave(storage);
     assert.deepEqual(save.settings, { lang: null, theme: 'auto', music: 0, sfx: 1, muted: false });
     assert.equal(save.wallet.scales, 0);
-    assert.equal(save.dragon.stage, 3);
+    assert.equal(save.dragons.zeryn.stage, 3);
     assert.deepEqual(save.upgrades, { magnetTime: 5, magnetRadius: 0 });
     assert.deepEqual(save.stats, { runs: 2, bestFloor: 0, scalesEarned: Number.MAX_SAFE_INTEGER });
 });

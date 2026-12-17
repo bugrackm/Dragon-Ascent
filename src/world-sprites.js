@@ -53,7 +53,7 @@ export function platformPose(platform, time, zone_id = 'valley')
         pose.x += Math.sin(age * 130) * 2.5;
     else if (state === 'falling')
     {
-        age -= CRUMBLE_DELAY;
+        age -= platform.crumbleDelay ?? CRUMBLE_DELAY;
         pose.dip = 420 * age ** 2;
         progress = Math.max(0, Math.min(1, age / CRUMBLE_FALL));
         pose.tilt = progress * 0.12;
