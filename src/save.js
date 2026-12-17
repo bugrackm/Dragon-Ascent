@@ -12,7 +12,7 @@ function defaults()
 {
     return ({
         version: 2,
-        settings: { lang: null, theme: 'auto', music: 0.7, sfx: 1, muted: false },
+        settings: { lang: null, theme: 'auto', music: 0.5, sfx: 0.5, muted: false },
         wallet: { scales: 0 },
         dragon: { stage: 0 },
         upgrades: { magnetTime: 0, magnetRadius: 0 },

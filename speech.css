@@ -6,9 +6,8 @@
     width: 100%;
     margin-top: 4px;
     padding: 10px 16px 10px 12px;
-    border: 0;
-    border-image: url("./assets/hud/panel.webp") 40 fill / 15px stretch;
-    background: var(--slate) content-box;
+    border-width: 0;
+    --panel-frame-width: 15px;
     color: var(--parchment);
     font: 400 clamp(13px, 3.45vw, 16px)/1.35 "Young Serif", Georgia, serif;
     font-variant-ligatures: none;
