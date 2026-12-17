@@ -1,14 +1,12 @@
 const lessons = [
     { name: 'run' },
     { name: 'jump', hints: ['hint.jump'] },
-    { name: 'speed', event: 'jump_big' },
-    { name: 'wall' },
+    { name: 'leap' },
     { name: 'boost', pickup: 'boost', event: 'boost' },
     { name: 'magnet', pickup: 'magnet', event: 'magnet' },
     { name: 'wings', pickup: 'wings', hints: ['hint.use'] },
-    { name: 'fire', pickup: 'fire', hints: ['hint.select', 'hint.use'], event: 'enemy_burned' },
+    { name: 'fire', pickup: 'fire', hints: ['hint.select', 'hint.use'] },
     { name: 'dash', pickup: 'dash', hints: ['hint.dash'], event: 'dash' },
-    { name: 'ember' },
 ];
 
 // Give the player time to see the result before Zeryn pauses play.
@@ -55,14 +53,18 @@ function practice(lesson, game)
 
     actions = [];
     kind = lessons[lesson.index].pickup;
-    if (kind && !game.inventory.slots.includes(kind))
+    if (kind)
         actions.push({ type: 'spawnPickup', kind, floorsAhead: 3 });
-    if (lesson.step === 'ember')
-        actions.push({ type: 'wakeEmber' });
     lesson = {
-        ...lesson, beat: 'practice', start: game.tick, floor: game.floor,
-        pickup: kind, kicks: 0, collected: false, praiseTick: null,
+        ...lesson, beat: 'practice', start: game.tick, pickup: kind, praiseTick: null,
     };
+    if (lesson.step === 'leap')
+    {
+        lesson.bigJump = false;
+        lesson.kicks = 0;
+    }
+    if (kind === 'fire')
+        lesson.remaining = 2;
     return ({ lesson, actions });
 }
 
@@ -74,12 +76,17 @@ function reachedGoal(lesson, game, events)
         return (game.grounded && Math.abs(game.player.vx) >= 0.6 * game.params.maxSpeed);
     if (lesson.step === 'jump')
         return (game.firstJumpTick === game.tick);
-    if (lesson.step === 'ember')
-        return (game.floor >= lesson.floor + 10);
     for (event of events)
     {
-        if (lesson.step === 'wall' && event.type === 'wall_kick')
-            lesson.kicks++;
+        if (lesson.step === 'leap')
+        {
+            if (event.type === 'jump_big')
+                lesson.bigJump = true;
+            if (event.type === 'wall_kick')
+                lesson.kicks++;
+        }
+        if (lesson.step === 'fire' && event.type === 'enemy_burned')
+            lesson.remaining--;
         if (lesson.step === 'wings')
         {
             if (event.type === 'pickup' && event.kind === 'wings')
@@ -90,7 +97,9 @@ function reachedGoal(lesson, game, events)
         if (event.type && event.type === lessons[lesson.index].event)
             return (true);
     }
-    return (lesson.step === 'wall' && lesson.kicks >= 2);
+    if (lesson.step === 'fire')
+        return (lesson.remaining <= 0);
+    return (lesson.step === 'leap' && lesson.bigJump && lesson.kicks >= 2);
 }
 
 function praise(lesson, done)
@@ -106,23 +115,25 @@ function praise(lesson, done)
 
 function checkPractice(lesson, game, events)
 {
-    let actions;
+    let delay;
 
-    actions = [];
     lesson = { ...lesson };
     if (lesson.praiseTick == null && reachedGoal(lesson, game, events))
-        lesson.praiseTick = game.tick + Math.round(PRAISE_DELAY / game.params.rules.step);
+    {
+        delay = PRAISE_DELAY;
+        if (lesson.step === 'fire')
+            delay = 2;
+        lesson.praiseTick = game.tick + Math.round(delay / game.params.rules.step);
+    }
     if (lesson.praiseTick != null)
     {
         if (game.tick >= lesson.praiseTick)
             return (praise(lesson, true));
-        return ({ lesson, actions });
+        return ({ lesson, actions: [] });
     }
     if ((game.tick - lesson.start) * game.params.rules.step >= 40)
         return (praise(lesson, false));
-    if (lesson.step === 'fire' && game.inventory.slots.includes('fire') && !game.tower.enemies.length)
-        actions.push({ type: 'spawnEnemy', kind: 'flyer', floorsAhead: 4 });
-    return ({ lesson, actions });
+    return ({ lesson, actions: [] });
 }
 
 export function stepTutorial(lesson, game, events, input = {})
