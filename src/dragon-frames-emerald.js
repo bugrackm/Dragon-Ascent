@@ -21,4 +21,9 @@ export const DRAGON_FRAMES_EMERALD = Object.freeze({
     run_2: Object.freeze({ x: 2777, y: 2, w: 182, h: 112, anchor_x: 118.4, foot_y: 110.0 }),
     run_3: Object.freeze({ x: 2963, y: 2, w: 179, h: 106, anchor_x: 115.4, foot_y: 104.0 }),
     run_4: Object.freeze({ x: 3146, y: 2, w: 182, h: 128, anchor_x: 118.4, foot_y: 126.0 }),
+    hover_1: Object.freeze({ x: 3332, y: 2, w: 176, h: 138, anchor_x: 112.4, foot_y: 136.0 }),
+    hover_2: Object.freeze({ x: 3512, y: 2, w: 176, h: 107, anchor_x: 112.4, foot_y: 106.0 }),
+    hover_3: Object.freeze({ x: 3692, y: 2, w: 183, h: 104, anchor_x: 119.4, foot_y: 103.0 }),
+    hover_4: Object.freeze({ x: 3879, y: 2, w: 178, h: 104, anchor_x: 114.4, foot_y: 102.0 }),
+    hover_5: Object.freeze({ x: 2, y: 183, w: 180, h: 117, anchor_x: 116.4, foot_y: 103.0 }),
 });

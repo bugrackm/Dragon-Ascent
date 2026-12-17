@@ -61,24 +61,41 @@ test('Warden idles share a height and hurt boxes fit their local frames', () =>
     }
 });
 
-test('boss hover loops all four wingbeats and bobs while stationary or moving slowly', () =>
+test('boss hover plays eight steps in the old four-frame beat period and bobs with the wings', () =>
 {
     let game;
+    let frames;
+    let period;
+    let rate;
+    let time;
     let pose;
+    let previous_bob;
     let i;
 
     game = createFight('hover', parseParams());
-    for (i = 0; i < 9; i++)
+    frames = [1, 2, 3, 4, 5, 4, 3, 2, 1];
+    for (rate of [1, 1.6])
     {
-        pose = bossDragonPose(game, i * 0.09);
-        assert.equal(pose.frame, 'flap_' + (i % 4 + 1));
-        assert.equal(pose.tilt, 0);
-        assert.ok(Math.abs(pose.bob) <= 2.5);
+        game.player.flap_rate = rate;
+        period = 4 * 0.09 / rate;
+        previous_bob = bossDragonPose(game, 0).bob;
+        assert.equal(previous_bob, 2.5);
+        for (i = 1; i < frames.length; i++)
+        {
+            time = i * period / 8;
+            pose = bossDragonPose(game, time);
+            assert.equal(pose.frame, 'hover_' + frames[i]);
+            assert.equal(bossDragonPose(game, time - 0.0001).frame, 'hover_' + frames[i - 1]);
+            assert.equal(pose.tilt, 0);
+            assert.ok(Math.abs(pose.bob) <= 2.5);
+            if (i <= 4)
+                assert.ok(pose.bob < previous_bob);
+            else
+                assert.ok(pose.bob > previous_bob);
+            previous_bob = pose.bob;
+        }
+        assert.equal(bossDragonPose(game, period / 2).bob, -2.5);
     }
-    assert.ok(bossDragonPose(game, 0.09).bob < 0);
-    assert.ok(bossDragonPose(game, 0.27).bob > 0);
-    game = stepFight(game, { dx: 0.25 });
-    assert.equal(bossDragonPose(game, 0.09).frame, 'flap_2');
 });
 
 test('boss pose tilts with actual sideways travel and switches to glide while dashing', () =>
@@ -91,7 +108,7 @@ test('boss pose tilts with actual sideways travel and switches to glide while da
     game = createFight('lean', parseParams());
     left = bossDragonPose(stepFight(game, { left: true }), 0.09);
     right = bossDragonPose(stepFight(game, { right: true }), 0.09);
-    assert.equal(left.frame, 'flap_2');
+    assert.equal(left.frame, 'hover_4');
     assert.equal(right.frame, left.frame);
     assert.ok(left.tilt < 0 && right.tilt > 0);
     assert.ok(Math.abs(right.bob) < 1);
@@ -99,7 +116,7 @@ test('boss pose tilts with actual sideways travel and switches to glide while da
     assert.deepEqual(bossDragonPose(dash, 0.09), { frame: 'glide', tilt: 0, bob: 0 });
     while (dash.tick < dash.player.dashUntil)
         dash = stepFight(dash);
-    assert.equal(bossDragonPose(dash, dash.tick * game.params.rules.step).frame, 'flap_3');
+    assert.equal(bossDragonPose(dash, dash.tick * game.params.rules.step).frame, 'hover_5');
 });
 
 function wingChanges(speed)
@@ -120,21 +137,21 @@ function wingChanges(speed)
     {
         game = stepFight(game, { dx: speed * dt });
         pose = bossDragonPose(game, game.tick * dt);
-        assert.match(pose.frame, /^flap_[1-4]$/);
+        assert.match(pose.frame, /^hover_[1-5]$/);
         frames.add(pose.frame);
         if (pose.frame !== previous)
             changes++;
         previous = pose.frame;
     }
-    assert.equal(frames.size, 4);
+    assert.equal(frames.size, 5);
     return (changes);
 }
 
 test('sideways wingbeats accelerate from hover to 1.6 times the rate at full speed', () =>
 {
-    assert.equal(wingChanges(100), 5);
-    assert.equal(wingChanges(-270), 7);
-    assert.equal(wingChanges(SPEED), 8);
+    assert.equal(wingChanges(100), 11);
+    assert.equal(wingChanges(-270), 14);
+    assert.equal(wingChanges(SPEED), 17);
 });
 
 test('crossing hover speed or reversing only advances the current tick of the wingbeat', () =>
@@ -144,18 +161,20 @@ test('crossing hover speed or reversing only advances the current tick of the wi
     let speed;
     let phase;
     let pose;
+    let frames;
 
     game = createFight('threshold', parseParams());
     dt = game.params.rules.step;
     while (game.tick < 120)
         game = stepFight(game);
     phase = 1;
+    frames = [1, 2, 3, 4, 5, 4, 3, 2];
     for (speed of [99, 101, 270, SPEED, -SPEED, -101, -99, 0])
     {
         game = stepFight(game, { dx: speed * dt });
         phase += dt * (1 + 0.6 * Math.max(0, Math.abs(speed) - 100) / (SPEED - 100));
         pose = bossDragonPose(game, game.tick * dt);
-        assert.equal(pose.frame, 'flap_' + (1 + Math.floor(phase / 0.09) % 4));
+        assert.equal(pose.frame, 'hover_' + frames[Math.floor(phase / 0.045) % frames.length]);
         assert.ok(Math.abs(game.player.flap_phase - phase) < 1e-9);
     }
 });

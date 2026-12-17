@@ -15,13 +15,14 @@ from collections import deque
 
 # Isolated Python omits the script directory from its module search path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from atlas import ROOT, frameLine, loadSheet, packAtlas, scaleFrame, trimFrame, writeTables
+from atlas import PAD, ROOT, frameLine, loadSheet, packAtlas, scaleFrame, trimFrame, writeTables
 
 STEP = 4            # mask downsampling for component search
 SCALE = 0.45        # atlas pixels per first-sheet pixel (about 1.3x oversampled at 3x DPR in play)
 FOOT_BAND = 0.12    # bottom share of the standing pose used to find the feet
 OUTLINE = 2        # atlas pixels added on each side of the body
-FLIGHT_PREFIXES = ("flap", "soar")
+ATLAS_LIMIT = 4096
+FLIGHT_PREFIXES = ("flap", "soar", "hover")
 
 
 def components(alpha):
@@ -123,6 +124,25 @@ def parseSheet(spec):
     return (path, int(cols), int(rows), names.split(","))
 
 
+def atlasRows(frames, order):
+    rows = [[]]
+    row_width = 0
+    border = 2 * (OUTLINE + PAD)
+    for name in order:
+        frame_width = frames[name].width + border
+        if frame_width > ATLAS_LIMIT:
+            sys.exit("pose %s exceeds the atlas width limit" % name)
+        if row_width + frame_width > ATLAS_LIMIT:
+            rows.append([])
+            row_width = 0
+        rows[-1].append(name)
+        row_width += frame_width
+    height = sum(max(frames[name].height for name in row) + border for row in rows)
+    if len(rows) > 2 or height > ATLAS_LIMIT:
+        sys.exit("poses do not fit in two atlas rows within %d px" % ATLAS_LIMIT)
+    return rows
+
+
 def main():
     skin = sys.argv[1]
     named = {}
@@ -155,16 +175,21 @@ def main():
     # The head stays put when poses switch: frames are anchored at a fixed distance behind the snout,
     # taken from the standing pose where the leg centre is known.
     snout_to_centre = snout(stand)[0] - stand_centre
-    # Flight frames have wings below the feet, so their feet line comes from the snout like the rising pose.
+    # Flight frames have wings below the feet, so their feet line comes from the snout.
     rise = named["rise_open"]
     snout_to_feet = rise.height - snout(rise)[1]
-    atlas, boxes = packAtlas(named, [order], ROOT / "assets" / "dragon" / (skin + ".png"), outline=OUTLINE)
+    rows = atlasRows(named, order)
+    atlas, boxes = packAtlas(named, rows, ROOT / "assets" / "dragon" / (skin + ".png"), outline=OUTLINE)
     lines = []
     for name in order:
         frame = named[name]
         nose_x, nose_y = snout(frame)
         foot_y = frame.height
-        if name.startswith(FLIGHT_PREFIXES):
+        if name.startswith("hover"):
+            # Match the hover sheet's level calibration pose.
+            apex = named["apex_open"]
+            foot_y = nose_y + apex.height - snout(apex)[1]
+        elif name.startswith(FLIGHT_PREFIXES):
             foot_y = nose_y + snout_to_feet
         fields = ", anchor_x: %.1f, foot_y: %.1f" % (nose_x - snout_to_centre + OUTLINE, foot_y + OUTLINE)
         lines.append(frameLine(name, boxes[name], fields))

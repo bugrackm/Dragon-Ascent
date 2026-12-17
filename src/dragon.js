@@ -12,6 +12,8 @@ const STRETCH_END = 0.16;
 const MAX_TILT = Math.PI / 30;
 const TUMBLE_TIME = 0.6;
 const BOSS_HOVER_SPEED = 100;
+const BOSS_HOVER_FRAMES = ['hover_1', 'hover_2', 'hover_3', 'hover_4', 'hover_5', 'hover_4', 'hover_3', 'hover_2'];
+const BOSS_HOVER_BEAT_TIME = FLAP_FRAME_TIME * FLAP_FRAMES.length;
 const RUN_THRESHOLD = 0.08;
 const RUN_FRAMES = ['run_1', 'run_2', 'run_3', 'run_4'];
 
@@ -225,6 +227,7 @@ export function bossDragonPose(game, time)
     let lean;
     let phase;
     let beat;
+    let index;
 
     if (game.grounded)
         return (groundPose(game, game.params, time));
@@ -233,10 +236,11 @@ export function bossDragonPose(game, time)
         return ({ frame: 'glide', tilt: 0, bob: 0 });
     lean = clamp((Math.abs(player.vx) - BOSS_HOVER_SPEED) / 300, 0, 1);
     phase = player.flap_phase + (time - game.tick * game.params.rules.step) * player.flap_rate;
-    beat = phase / (FLAP_FRAME_TIME * FLAP_FRAMES.length);
+    beat = Math.max(0, phase) / BOSS_HOVER_BEAT_TIME;
+    index = Math.floor((beat + 1e-9) * BOSS_HOVER_FRAMES.length) % BOSS_HOVER_FRAMES.length;
     return ({
-        frame: FLAP_FRAMES[flapFrameIndex(phase) % FLAP_FRAMES.length],
+        frame: BOSS_HOVER_FRAMES[index],
         tilt: lean ? Math.sign(player.vx) * MAX_TILT * lean : 0,
-        bob: -(2.5 - 1.75 * lean) * Math.sin(beat * 2 * Math.PI),
+        bob: (2.5 - 1.75 * lean) * Math.cos(beat * 2 * Math.PI),
     });
 }

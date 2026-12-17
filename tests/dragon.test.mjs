@@ -249,10 +249,11 @@ async function checkAtlas(skin)
     assert.equal(png.toString('ascii', 12, 16), 'IHDR');
     width = png.readUInt32BE(16);
     height = png.readUInt32BE(20);
+    assert.ok(width <= 4096 && height <= 4096, skin.atlas);
     assert.ok(skin.foot_span > 0, skin.atlas);
     names = ['stand', 'stand_wings', 'glide', 'rise_folded', 'apex_folded', 'fall_folded',
         'rise_open', 'apex_open', 'fall_open', 'flap_1', 'flap_2', 'flap_3', 'flap_4', 'soar',
-        'run_1', 'run_2', 'run_3', 'run_4'];
+        'run_1', 'run_2', 'run_3', 'run_4', 'hover_1', 'hover_2', 'hover_3', 'hover_4', 'hover_5'];
     assert.equal(Object.keys(skin.frames).length, names.length, skin.atlas);
     for (index = 0; index < names.length; index++)
     {
