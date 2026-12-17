@@ -31,10 +31,23 @@ export function menuTheme(flow)
     return (null);
 }
 
+function tutorialGame(query, save, seed, params, height)
+{
+    let flags;
+    let game;
+
+    if (params.species === 'zeryn')
+        return (createGame(seed, params, height, 'tutorial'));
+    flags = new URLSearchParams(query);
+    flags.set('soy', 'zeryn');
+    game = createGame(seed, parseParams(flags, save), height, 'tutorial');
+    game.tutorial.normalParams = params;
+    return (game);
+}
+
 export function createFlow(query, save, lang, seed, height)
 {
     let params;
-    let mode;
     let screen;
     let game;
     let card;
@@ -51,14 +64,14 @@ export function createFlow(query, save, lang, seed, height)
         game = createFight(params.seed ?? seed, params, height, card.id);
         return ({ query, save, lang, game, screen: 'play', replay: false });
     }
-    mode = 'normal';
     screen = 'main';
     if (params.tutorial || !save.progress.tutorialDone)
     {
-        mode = 'tutorial';
+        game = tutorialGame(query, save, params.seed ?? seed, params, height);
         screen = 'play';
     }
-    game = createGame(params.seed ?? seed, params, height, mode);
+    else
+        game = createGame(params.seed ?? seed, params, height);
     if (params.intro || !save.progress.introSeen)
         screen = 'intro';
     return ({ query, save, lang, game, screen, replay: false });
@@ -69,7 +82,7 @@ function mainMenu(flow, seed)
     let game;
     let params;
 
-    params = flow.game.params;
+    params = flow.game.tutorial?.normalParams ?? flow.game.params;
     game = createGame(params.seed ?? seed, params, flow.game.viewHeight);
     return ({ ...flow, game, screen: 'main', replay: false });
 }
@@ -129,7 +142,7 @@ function start(flow, action, seed)
 
     game = flow.game;
     if (action === 'tutorial')
-        game = createGame(game.seed, game.params, game.viewHeight, 'tutorial');
+        game = tutorialGame(flow.query, flow.save, game.seed, game.params, game.viewHeight);
     game = stepGame(game, { start: true, seed }, game.params.rules.step);
     return ({ ...flow, game, screen: 'play', replay: flow.replay || action === 'tutorial' });
 }

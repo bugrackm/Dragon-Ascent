@@ -94,6 +94,16 @@ function overlapsEnemy(enemy, position, x, y, halfWidth, halfHeight, p) {
   return edgeX * edgeX + edgeY * edgeY < bobberRadius * bobberRadius;
 }
 
+function bumpPlayer(player, x, p)
+{
+  let knock;
+
+  if (p.power === 'stoneScale')
+    return ({ ...player, boostLeft: 0 });
+  knock = relativeX(player.x, x, p) < 0 ? -1 : 1;
+  return ({ ...player, vx: knock * p.rules.enemyKnockX, vy: p.rules.enemyKnockY, boostLeft: 0 });
+}
+
 export function enemyInteractions(enemies, player, fireActive, immuneUntil, tick, dt, p) {
   const { rules } = p;
   const time = tick * dt;
@@ -109,10 +119,9 @@ export function enemyInteractions(enemies, player, fireActive, immuneUntil, tick
   for (const enemy of enemies) {
     const pos = enemyPosition(enemy, time, p);
     if (overlapsEnemy(enemy, pos, player.x, y, halfWidth, halfHeight, p)) {
-      const knock = relativeX(player.x, pos.x, p) < 0 ? -1 : 1;
       return {
         enemies,
-        player: { ...player, vx: knock * rules.enemyKnockX, vy: rules.enemyKnockY, boostLeft: 0 },
+        player: bumpPlayer(player, pos.x, p),
         immuneUntil: tick + Math.ceil(rules.enemyImmunity / dt),
         coins: 0,
         events: [{ type: 'enemy_bump', kind: enemy.kind }],

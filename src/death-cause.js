@@ -66,7 +66,7 @@ export function trackDeathHistory(game, player, landing, landing_x, events, tick
             platform = null;
         support = null;
         if (landing.type === 'crumbling' || landing.type === 'vanishing')
-            support = recordLanding(landing, end_time);
+            support = recordLanding(landing, end_time, game.params.crumbleFactor);
         x = landing_x;
     }
     if (support && (player.y > support.y || !overlapsX(x, game.params.rules.playerWidth / 2,

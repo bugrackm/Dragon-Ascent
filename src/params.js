@@ -57,6 +57,8 @@ const tuning = {
   coinChance: 0.35,   // coin: 0–1
   seed: null,         // seed: any string, including the empty string
   skin: DEFAULT_DRAGON_SKIN,
+  power: null,
+  crumbleFactor: 1,
   hatch: null,        // yumurta: hatch preview
   species: 'zeryn',   // soy: playable species
   dragonStage: DEFAULT_DRAGON_STAGE,
@@ -160,6 +162,10 @@ function resolveParams(params, upgrades)
   min_base = Math.ceil(Math.sqrt(2 * params.gravity * clearance) + params.gravity * params.rules.step);
   params.jumpBase = Math.max(params.jumpBase, min_base);
   params.jumpMax = Math.max(params.jumpMax, params.jumpBase);
+  if (params.dragonStage === 3)
+    params.power = SPECIES[params.species].power;
+  if (params.power === 'stoneScale')
+    params.crumbleFactor = 1.6;
   abilities = stageAbilities(params.dragonStage);
   params.wingLaunch *= abilities.wingLaunch;
   params.dashSpeed *= abilities.dashSpeed;

@@ -199,6 +199,8 @@ function resetPractice(game)
   let fresh;
 
   fresh = createGame(game.tutorial.normalSeed, game.params, game.viewHeight, 'tutorial');
+  if (game.tutorial.normalParams)
+    fresh.tutorial.normalParams = game.tutorial.normalParams;
   return ({ ...fresh, state: 'running', tick: game.tick, accumulator: game.accumulator });
 }
 
@@ -226,7 +228,7 @@ export function stepGame(game, input, dt)
   next = updateTutorial(next, input, resetPractice);
   if (next.tutorial.lesson.step !== 'finish')
     return (next);
-  normal = createGame(game.tutorial.normalSeed, game.params, game.viewHeight);
+  normal = createGame(game.tutorial.normalSeed, game.tutorial.normalParams ?? game.params, game.viewHeight);
   return ({ ...normal, events: next.events });
 }
 
