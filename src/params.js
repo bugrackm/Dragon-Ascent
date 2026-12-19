@@ -55,6 +55,7 @@ const tuning = {
   startItem: null,   // esya: wings, dash or fire
   enemies: true,      // dusman: 0 or 1
   coinChance: 0.35,   // coin: 0–1
+  chainMinFloors: 2,   // zincir: 1–5
   seed: null,         // seed: any string, including the empty string
   skin: DEFAULT_DRAGON_SKIN,
   power: null,
@@ -103,6 +104,7 @@ const tuning = {
     sideMinWidth: 56,
     milestoneEvery: 50,
     milestoneScales: 2,
+    chainLinksPerScale: 5,
     coinSize: 12,
     coinHeight: 30,
     boostSize: 28,
@@ -215,6 +217,7 @@ const numbers =
   kanat: ['wingLaunch', 800, DEFAULTS.rules.maxVerticalSpeed],
   ates: ['fireTime', 1, 15],
   coin: ['coinChance', 0, 1],
+  zincir: ['chainMinFloors', 1, 5],
 };
 
 export const clamp = (value, min, max) => Math.max(min, Math.min(value, max));

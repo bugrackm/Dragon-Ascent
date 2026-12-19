@@ -83,7 +83,7 @@ test('coin streaks use simulation time, count through eight and expire after 1.5
 test('spring, crumble and on-screen vanish warning cues fire at their transitions', () => {
   assert.deepEqual(types(land(running(), platform(1, 'spring'))), ['spring', 'jump', 'jump_big']);
   let game = land(running(), platform(2, 'crumbling'));
-  assert.deepEqual(types(game), ['jump']);
+  assert.deepEqual(types(game), ['jump', 'chain_link']);
   const stepsUntilBreak = Math.ceil(CRUMBLE_DELAY / dt);
   for (let i = 1; i < stepsUntilBreak; i++) {
     game = step(game);
