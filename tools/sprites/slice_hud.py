@@ -10,7 +10,6 @@ from atlas import ROOT, loadSheet
 # Cut at the painted edges. Both sockets use the same window around the rim.
 PARTS = {
     "bar": ((14, 42, 1522, 216), 108),
-    "panel": ((75, 293, 370, 577), 176),
     "socket": ((438, 268, 762, 598), 104),
     "socket-selected": ((800, 268, 1124, 598), 104),
     "button": ((1173, 288, 1461, 581), 88),
