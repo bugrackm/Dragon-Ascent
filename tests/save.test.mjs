@@ -20,7 +20,7 @@ const EMPTY = {
     },
     upgrades: { magnetTime: 0, magnetRadius: 0 },
     stats: { bestFloor: 0, runs: 0, scalesEarned: 0 },
-    progress: { introSeen: false, tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
+    progress: { bestChain: 0, introSeen: false, tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
 };
 
 function fakeStorage()
@@ -286,6 +286,45 @@ test('only normal deaths bank final scales and run floors, separate from session
     next = bankRun({ ...next, wallet: { scales: 2 } }, { ...game, floor: 40, coins: 5 });
     assert.equal(next.wallet.scales, 7);
     assert.deepEqual(next.stats, { bestFloor: 90, runs: 2, scalesEarned: 17 });
+});
+
+test('v3 saves preserve existing data and normalise the new chain record', () =>
+{
+    let storage;
+    let save;
+    let value;
+    let expected;
+
+    storage = fakeStorage();
+    save = loadSave();
+    save.wallet.scales = 78;
+    save.stats.bestFloor = 123;
+    save.progress.seenItems = ['fire'];
+    delete save.progress.bestChain;
+    writeSave(storage, save);
+    assert.deepEqual(loadSave(storage), { ...save, progress: { ...save.progress, bestChain: 0 } });
+    for ([value, expected] of [[-1, 0], ['7', 0], [null, 0], [7.8, 7], [1e30, Number.MAX_SAFE_INTEGER]])
+    {
+        save.progress.bestChain = value;
+        writeSave(storage, save);
+        assert.equal(loadSave(storage).progress.bestChain, expected);
+    }
+});
+
+test('checkpointing a longer chain at the same floor preserves it across reload', () =>
+{
+    let storage;
+    let game;
+    let save;
+
+    storage = fakeStorage();
+    game = { mode: 'normal', state: 'running', coins: 2, floor: 30, chain: { best: 4 } };
+    save = checkpointRun(loadSave(), game);
+    game.chain.best = 7;
+    save = checkpointRun(save, game);
+    assert.equal(checkpointRun(save, game), save);
+    writeSave(storage, save);
+    assert.equal(loadSave(storage).progress.bestChain, 7);
 });
 
 test('loading a pending run settles wallet and statistics exactly once', () =>

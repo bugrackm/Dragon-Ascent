@@ -56,7 +56,7 @@ const recipes = {
     ]);
   },
 
-  chain_end({ links })
+  chain_end({ links, record })
   {
     let tier;
     let accent;
@@ -68,6 +68,8 @@ const recipes = {
       tier = 2;
     else if (links >= 5)
       tier = 1;
+    if (record)
+      tier++;
     accent = 0.18 + tier * 0.012;
     top = pentatonic(5 + tier);
     layers = [

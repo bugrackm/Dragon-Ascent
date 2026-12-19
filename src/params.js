@@ -104,7 +104,6 @@ const tuning = {
     sideMinWidth: 56,
     milestoneEvery: 50,
     milestoneScales: 2,
-    chainLinksPerScale: 5,
     coinSize: 12,
     coinHeight: 30,
     boostSize: 28,

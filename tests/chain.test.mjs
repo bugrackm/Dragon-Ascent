@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { afterStep } from '../src/app-flow.js';
-import { chainBonus, createChain, landChain } from '../src/chain.js';
+import { afterStep, createFlow, transition } from '../src/app-flow.js';
+import { createChain, landChain } from '../src/chain.js';
 import { createGame, stepGame } from '../src/game.js';
 import { parseParams } from '../src/params.js';
 import { loadSave } from '../src/save.js';
@@ -52,7 +52,7 @@ test('qualifying landings use the previous takeoff and grow links, floors and be
     assert.deepEqual(game.chainPop, { tick: game.tick });
 });
 
-test('one-floor, same-floor and lower landings pay once and preserve best', () =>
+test('one-floor, same-floor and lower landings end once and preserve best', () =>
 {
     let before;
     let after;
@@ -62,74 +62,87 @@ test('one-floor, same-floor and lower landings pay once and preserve best', () =
     for (index of [12, 11, 10])
     {
         after = land(before, index);
-        assert.deepEqual(after.events.at(-1), { type: 'chain_end', links: 5, floors: 11, bonus: 1 });
+        assert.deepEqual(after.events.at(-1), { type: 'chain_end', links: 5, floors: 11, record: true });
         assert.deepEqual(after.chain, { links: 0, floors: 0, best: 5 });
-        assert.deepEqual(after.chainEndPop, { tick: after.tick, links: 5, bonus: 1 });
-        assert.equal(after.coins, before.coins + 1);
+        assert.deepEqual(after.chainEndPop, { tick: after.tick, links: 5, record: true });
+        assert.equal(after.coins, before.coins);
         assert.equal(land(after, index).coins, after.coins);
         assert.deepEqual(land(after, index + 2).chain, { links: 1, floors: 2, best: 5 });
     }
     assert.deepEqual(before.chain, { links: 5, floors: 11, best: 5 });
 });
 
-test('the chain pays one scale for every five links', () =>
+test('a chain must strictly beat the record imported at the start of a run', () =>
 {
-    let chain;
+    let save;
+    let flow;
+    let game;
     let index;
+    let end;
 
-    chain = createChain();
-    for (index = 1; index <= 4; index++)
+    save = loadSave();
+    save.progress.bestChain = 5;
+    save.progress.introSeen = true;
+    save.progress.tutorialDone = true;
+    flow = transition(createFlow('', save, 'en', 'records'), 'climb');
+    game = stepGame(flow.game, { use: true }, dt);
+    for (index = 1; index <= 6; index++)
     {
-        chain = landChain(chain, 2, p).chain;
-        assert.deepEqual(landChain(chain, 1, p), {
-            chain: { links: 0, floors: 0, best: index },
-            bonus: 0,
-            events: [{ type: 'chain_end', links: index, floors: index * 2, bonus: 0 }],
+        game = land(game, index * 2);
+        end = land(game, index * 2 + 1);
+        assert.deepEqual(end.events.at(-1), {
+            type: 'chain_end', links: index, floors: index * 2, record: index > 5,
         });
     }
-    assert.equal(chainBonus(0, p), 0);
-    assert.equal(chainBonus(4, p), 0);
-    assert.equal(chainBonus(5, p), 1);
-    assert.equal(chainBonus(9, p), 1);
-    assert.equal(chainBonus(10, p), 2);
-    assert.equal(chainBonus(20, p), 4);
 });
 
-test('a chain break at a milestone pays both rewards with independent feedback', () =>
+test('a chain break at a milestone earns exactly the same coins as a run without a chain', () =>
 {
     let game;
     let next;
+    let control;
 
     game = runningChain();
     game = { ...game, takeoff: { ...game.takeoff, floor: 49 } };
     next = land(game, 50);
-    assert.equal(next.coins, game.coins + 1 + p.rules.milestoneScales);
-    assert.deepEqual(next.chainEndPop, { tick: next.tick, links: 5, bonus: 1 });
+    control = land({ ...game, chain: createChain() }, 50);
+    assert.equal(next.coins, control.coins);
+    assert.equal(next.coins, game.coins + p.rules.milestoneScales);
+    assert.deepEqual(next.chainEndPop, { tick: next.tick, links: 5, record: true });
     assert.deepEqual(next.bonusPop, { tick: next.tick, amount: p.rules.milestoneScales });
 });
 
-test('death pays before the death event and the result banks the whole reward once', () =>
+test('death ends a seven-link chain without changing coins and banks the record once', () =>
 {
     let game;
     let dead;
     let result;
+    let control;
+    let retry;
 
-    game = runningChain();
-    dead = stepGame({
+    game = land(land(runningChain(), 13), 15);
+    game = {
         ...game,
         player: { ...game.player, y: game.cameraY + game.viewHeight + p.rules.playerHeight + 10 },
         tower: { ...game.tower, platforms: [] },
-    }, {}, dt);
+    };
+    dead = stepGame(game, {}, dt);
+    control = stepGame({ ...game, chain: createChain() }, {}, dt);
     assert.equal(dead.state, 'dead');
-    assert.deepEqual(dead.events.at(-2), { type: 'chain_end', links: 5, floors: 11, bonus: 1 });
+    assert.deepEqual(dead.events.at(-2), { type: 'chain_end', links: 7, floors: 15, record: true });
     assert.equal(dead.events.at(-1).type, 'death');
-    assert.equal(dead.coins, game.coins + 1);
-    assert.equal(stepGame(dead, {}, dt).coins, dead.coins);
-    assert.deepEqual(dead.chain, { links: 0, floors: 0, best: 5 });
+    assert.equal(dead.coins, control.coins);
+    assert.equal(dead.coins, game.coins);
+    assert.deepEqual(dead.chain, { links: 0, floors: 0, best: 7 });
     result = afterStep({ game, save: loadSave() }, dead);
     assert.equal(result.screen, 'over');
     assert.equal(result.save.wallet.scales, dead.coins);
+    assert.equal(result.save.progress.bestChain, 7);
     assert.deepEqual(afterStep(result, dead).save, result.save);
+    retry = transition({ ...result, game: { ...dead, deadTicks: 500 } }, 'again');
+    assert.equal(retry.game.savedBestChain, 7);
+    game = runningChain();
+    assert.equal(afterStep(retry, { ...game, state: 'dead' }).save.progress.bestChain, 7);
 });
 
 test('tutorial landings leave chain state and events alone', () =>
@@ -182,4 +195,20 @@ test('a seeded full-speed launch produces a chain link through fixed-step advanc
     }
     assert.deepEqual(event, { type: 'chain_link', links: 1, gained: 3 });
     assert.deepEqual(game.chain, { links: 1, floors: 3, best: 1 });
+});
+
+test('a record set earlier in the run raises the bar for later chains in the same run', () =>
+{
+    let game;
+    let index;
+
+    game = { ...launch('elder-chain', p), savedBestChain: 4 };
+    for (index = 2; index <= 12; index += 2)
+        game = land(game, index);
+    game = land(game, 13);
+    assert.deepEqual(game.events.at(-1), { type: 'chain_end', links: 6, floors: 12, record: true });
+    for (index = 15; index <= 23; index += 2)
+        game = land(game, index);
+    game = land(game, 24);
+    assert.deepEqual(game.events.at(-1), { type: 'chain_end', links: 5, floors: 10, record: false });
 });

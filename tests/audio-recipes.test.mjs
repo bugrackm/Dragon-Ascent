@@ -63,7 +63,7 @@ test('big jump is a wing beat plus a rising pentatonic run, one note per floor g
   assert.ok(end(recipe('jump_big', { floorsGained: 5 })) > end(recipe('jump_big', { floorsGained: 3 })));
 });
 
-test('chain links rise by one pentatonic degree and the payoff grows at five and ten', () =>
+test('chain links rise by one pentatonic degree and endings grow at five, ten and on records', () =>
 {
   let links;
   let note;
@@ -71,6 +71,7 @@ test('chain links rise by one pentatonic degree and the payoff grows at five and
   let base;
   let five;
   let ten;
+  let record;
 
   for (links = 1; links <= 20; links++)
   {
@@ -82,6 +83,9 @@ test('chain links rise by one pentatonic degree and the payoff grows at five and
   base = recipe('chain_end', { links: 3 });
   five = recipe('chain_end', { links: 5 });
   ten = recipe('chain_end', { links: 10 });
+  record = recipe('chain_end', { links: 10, record: true });
+  assert.ok(record[1].f0 > ten[1].f0);
+  assert.ok(record[1].dur > ten[1].dur);
   assert.equal(base.length, 3);
   assert.equal(five.length, base.length + 1);
   assert.ok(base[0].f0 < base[1].f0 && base[0].start < base[1].start);

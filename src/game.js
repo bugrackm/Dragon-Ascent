@@ -1,5 +1,5 @@
 import { classifyDeath, createDeathHistory, trackDeathHistory } from './death-cause.js';
-import { CHAIN_END_TIME, chainFeedback, createChain, endChain, landChain } from './chain.js';
+import { CHAIN_END_TIME, chainFeedback, createChain, endChain, landChain, recordAfter } from './chain.js';
 import { createDragonMotion, stepDragonMotion } from './dragon.js';
 import { dangerAt, deathLineAt, distanceWarning, stepFireWarning } from './fire-warning.js';
 import { updatePlatforms } from './collection.js';
@@ -99,6 +99,7 @@ export function createGame(seed, p, viewHeight = p.rules.minViewHeight, mode = '
     pop: null,
     bonusPop: null,
     chain: createChain(),
+    savedBestChain: 0,
     chainPop: null,
     chainEndPop: null,
     kick: null,
@@ -247,8 +248,8 @@ function stepRun(game, input, dt)
   let chain;
   let chain_pop;
   let chain_end_pop;
-  let chain_bonus;
   let transition;
+  let best_chain;
 
   const p = game.params;
   const rules = p.rules;
@@ -287,7 +288,7 @@ function stepRun(game, input, dt)
   let { floor, takeoff, pop, kick, trail, milestones } = game;
   bonus_pop = game.bonusPop;
   ({ chain, chainPop: chain_pop, chainEndPop: chain_end_pop } = game);
-  chain_bonus = 0;
+  best_chain = game.savedBestChain;
   if (!game.tutorial && chain_end_pop && (tick - chain_end_pop.tick) * dt >= CHAIN_END_TIME)
     chain_end_pop = null;
   if (bonus_pop && (tick - bonus_pop.tick) * dt >= rules.popTime)
@@ -320,8 +321,9 @@ function stepRun(game, input, dt)
     emitJump(events, result.player.vx, takeoff.speed, p);
     if (!game.tutorial)
     {
-      transition = landChain(chain, gained, p);
-      ({ chain, bonus: chain_bonus } = transition);
+      transition = landChain(chain, gained, p, best_chain);
+      best_chain = recordAfter(transition, best_chain);
+      chain = transition.chain;
       events.push(...transition.events);
       ({ chainPop: chain_pop, chainEndPop: chain_end_pop } = chainFeedback(transition, tick, chain_pop, chain_end_pop));
     }
@@ -336,7 +338,7 @@ function stepRun(game, input, dt)
 
   let { player, coins, coinStreak, lastCoinTick, tower, inventory, effects, flyingCoins: flying_coins } =
     updatePlatforms(game, result.player, landing, dt, events);
-  coins += milestone_bonus + chain_bonus;
+  coins += milestone_bonus;
   if (game.fireUntil === tick) events.push({ type: 'fire_end' });
   let immuneUntil = game.immuneUntil;
   if (tower.enemies.length && (!game.dash || game.fireUntil > tick)) {
@@ -362,9 +364,9 @@ function stepRun(game, input, dt)
   {
     if (chain.links > 0)
     {
-      transition = endChain(chain, p);
+      transition = endChain(chain, best_chain);
+      best_chain = recordAfter(transition, best_chain);
       chain = transition.chain;
-      coins += transition.bonus;
       events.push(...transition.events);
       ({ chainPop: chain_pop, chainEndPop: chain_end_pop } = chainFeedback(transition, tick, chain_pop, chain_end_pop));
     }
@@ -387,7 +389,7 @@ function stepRun(game, input, dt)
     ...game, state, player, inventory, dash, facing, effects, flyingCoins: flying_coins, immuneUntil,
     cameraY, floor, coins, coinStreak, lastCoinTick, milestones, takeoff, pop, kick, tick, trail, scroll, danger, events,
     bonusPop: bonus_pop,
-    chain, chainPop: chain_pop, chainEndPop: chain_end_pop,
+    chain, chainPop: chain_pop, chainEndPop: chain_end_pop, savedBestChain: best_chain,
     deathCause: death_cause, deathHistory: death_history,
     dragon: stepDragonMotion(game, player, kick || dash, dt, events),
     warning: stepFireWarning(game, playerTop, deathLine, danger, dt),

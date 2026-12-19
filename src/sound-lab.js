@@ -19,7 +19,7 @@ let running = false;
 const labels = {
   jump_big: 'Big jump',
   chain_link: 'Elder Chain link',
-  chain_end: 'Elder Chain bonus',
+  chain_end: 'Elder Chain ending',
   fire_start: 'Fire Orb ignition',
   fire_breath: 'Fire Orb',
   fire_end: 'Fire Orb puff',

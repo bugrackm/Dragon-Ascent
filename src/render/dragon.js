@@ -18,7 +18,7 @@ function drawSprite(ctx, atlas, frame, placement, pose, x, feet, facing)
     ctx.restore();
 }
 
-export function createDragonPainter(p, skin, atlas)
+export function createDragonPainter(p, skin, atlas, draw_chain_trail)
 {
     let placements;
     let names;
@@ -97,6 +97,7 @@ export function createDragonPainter(p, skin, atlas)
         draw_dust(game, pose, time, x, feet + camera_y, camera_y);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
+        draw_chain_trail(game, x, feet, camera_y, time, pose, placements[pose.frame]);
         if (!game.grounded && speed >= threshold && !pose.frame.startsWith('flap_'))
             drawTrail(ctx, game, frame, pose, camera_y, speed);
         ctx.globalAlpha = pose.alpha;

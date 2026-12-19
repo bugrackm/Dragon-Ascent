@@ -1,9 +1,7 @@
-import { CHAIN_END_TIME } from '../chain.js';
+import { CHAIN_BANNER_LINKS, CHAIN_END_TIME } from '../chain.js';
 import { translate } from '../i18n.js';
 import { clamp } from '../params.js';
-import { WORLD_FRAMES } from '../world-frames.js';
-import { drawHudText, hudFont } from './lettering.js';
-import { drawFrame } from './sprites.js';
+import { drawHudText } from './lettering.js';
 
 const COUNTER_FADE = 0.32;
 const PULSE_TIME = 0.22;
@@ -27,30 +25,24 @@ function drawCounter(ctx, game, lang, links, scale, opacity)
     ctx.restore();
 }
 
-function drawChainBanner(ctx, atlas, game, lang, end, progress)
+function drawChainBanner(ctx, game, lang, end, progress)
 {
     let x;
     let y;
-    let amount;
-    let left;
 
     x = game.params.rules.width / 2;
     y = game.viewHeight * 0.4 - progress * 20;
-    amount = '+' + end.bonus;
     ctx.save();
     ctx.globalAlpha = 1 - progress;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     drawHudText(ctx, translate(lang, 'hud.chain_end', { n: end.links }), x, y, 26, GOLD);
-    ctx.font = hudFont(23);
-    left = x - (28 + ctx.measureText(amount).width) / 2;
-    ctx.textAlign = 'left';
-    drawFrame(ctx, atlas, WORLD_FRAMES.coin_front, left, y + 12, 22, 22);
-    drawHudText(ctx, amount, left + 28, y + 32, 23, GOLD);
+    if (end.record)
+        drawHudText(ctx, translate(lang, 'hud.chain_record'), x, y + 32, 23, GOLD);
     ctx.restore();
 }
 
-export function drawChainHud(ctx, atlas, game, alpha, lang)
+export function drawChainHud(ctx, game, alpha, lang)
 {
     let end;
     let age;
@@ -73,6 +65,6 @@ export function drawChainHud(ctx, atlas, game, alpha, lang)
     }
     else if (end && end.links >= 2 && age < COUNTER_FADE)
         drawCounter(ctx, game, lang, end.links, 1, 1 - age / COUNTER_FADE);
-    if (end && end.bonus > 0 && age < CHAIN_END_TIME)
-        drawChainBanner(ctx, atlas, game, lang, end, age / CHAIN_END_TIME);
+    if (end && end.links >= CHAIN_BANNER_LINKS && age < CHAIN_END_TIME)
+        drawChainBanner(ctx, game, lang, end, age / CHAIN_END_TIME);
 }

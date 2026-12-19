@@ -95,7 +95,7 @@ test('starts the danger loop above threshold, updates gain and stops on pause, m
   ]);
 });
 
-test('plays chain links and paid endings with their payloads before the death cue', () =>
+test('plays chain links and five-link endings with their payloads before the death cue', () =>
 {
   let bridge;
   let calls;
@@ -103,15 +103,15 @@ test('plays chain links and paid endings with their payloads before the death cu
   ({ bridge, calls } = setup());
   bridge.update(running(), [
     { type: 'chain_link', links: 2, gained: 3 },
-    { type: 'chain_end', links: 4, floors: 9, bonus: 0 },
+    { type: 'chain_end', links: 4, floors: 9, record: true },
   ], false);
   bridge.update({ state: 'dead' }, [
-    { type: 'chain_end', links: 5, floors: 12, bonus: 1 },
+    { type: 'chain_end', links: 5, floors: 12, record: false },
     { type: 'death' },
   ], false);
   assert.deepEqual(calls.slice(2), [
     ['play', 'chain_link', { links: 2, gained: 3 }],
-    ['play', 'chain_end', { links: 5, floors: 12, bonus: 1 }],
+    ['play', 'chain_end', { links: 5, floors: 12, record: false }],
     ['play', 'death', {}],
   ]);
 });
