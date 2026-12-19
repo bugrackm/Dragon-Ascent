@@ -169,6 +169,32 @@ test('result labels advertise the available purchase in both languages', async (
     assert.equal(button.hidden, true);
 });
 
+test('the result shows the longest chain in both languages from two links and hides it in tutorial', async (t) =>
+{
+    let ui;
+    let render;
+    let save;
+    let game;
+    let line;
+
+    ui = await boot(t, '?seed=chain-result', returningStorage());
+    render = createMenus(ui.root, () => {});
+    save = loadSave();
+    game = { state: 'dead', mode: 'normal', coins: 0, floor: 5, params: { rules: { step: 1 / 120 } } };
+    line = ui.root.querySelector('#longest-chain');
+    render({ screen: 'over', lang: 'en', save, game: { ...game, chain: { best: 1 } } });
+    assert.equal(line.hidden, true);
+    game.chain = { links: 0, best: 2 };
+    render({ screen: 'over', lang: 'tr', save, game });
+    assert.equal(line.hidden, false);
+    assert.equal(line.textContent, 'En uzun zincir: ×2');
+    render({ screen: 'over', lang: 'en', save, game });
+    assert.equal(line.hidden, false);
+    assert.equal(line.textContent, 'Longest chain: ×2');
+    render({ screen: 'over', lang: 'en', save: { ...save }, game: { ...game, tutorial: {} } });
+    assert.equal(line.hidden, true);
+});
+
 test('settings uses a named switch and keeps the HUD mute state inverse', async (t) =>
 {
     let ui;

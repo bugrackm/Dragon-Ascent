@@ -2,7 +2,6 @@ import { bora_en, bora_tr } from './bora-strings.js';
 import { orhun_en, orhun_tr } from './orhun-strings.js';
 import { sema_en, sema_tr } from './sema-strings.js';
 import { tutorial_en, tutorial_tr } from './tutorial-strings.js';
-
 export const LANGUAGES = Object.freeze(['tr', 'en']);
 
 export const STRINGS = Object.freeze({
@@ -11,6 +10,8 @@ export const STRINGS = Object.freeze({
         'hud.floor': 'Kat',
         'hud.speed': 'Hız',
         'hud.hurry': 'ACELE ET!',
+        'hud.chain': 'ZİNCİR',
+        'hud.chain_end': 'Ata Zinciri ×{n}',
         'aria.playfield': 'Kule oyun alanı',
         'aria.coins': 'Ata pulu: {n}',
         'aria.mute': 'Sesi kapat',
@@ -109,6 +110,7 @@ export const STRINGS = Object.freeze({
         'over.floor': 'Kat {n}',
         'over.new_best': 'Yeni rekor!',
         'over.earned': '+{n} Ata pulu',
+        'over.longest_chain': 'En uzun zincir: ×{n}',
         'over.total': 'Toplam: {n}',
         'over.again': 'Tekrar',
         'over.shop': 'Yükseltme alabilirsin!',
@@ -185,6 +187,8 @@ export const STRINGS = Object.freeze({
         'hud.floor': 'Floor',
         'hud.speed': 'Speed',
         'hud.hurry': 'HURRY UP!',
+        'hud.chain': 'CHAIN',
+        'hud.chain_end': 'Elder Chain ×{n}',
         'aria.playfield': 'Tower playfield',
         'aria.coins': 'Elder scales: {n}',
         'aria.mute': 'Mute sound',
@@ -283,6 +287,7 @@ export const STRINGS = Object.freeze({
         'over.floor': 'Floor {n}',
         'over.new_best': 'New best!',
         'over.earned': '+{n} Elder Scales',
+        'over.longest_chain': 'Longest chain: ×{n}',
         'over.total': 'Total: {n}',
         'over.again': 'Again',
         'over.shop': 'You can buy an upgrade!',

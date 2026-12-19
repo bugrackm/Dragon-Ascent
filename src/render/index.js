@@ -23,6 +23,8 @@ import { createFireWarning, createMagnetGlow, drawEnemies, drawFlyingCoins, draw
 import { drawPlatform } from './platforms.js';
 import { createSky } from './sky.js';
 import { createBackdropCache } from './backdrop-cache.js';
+import { drawChainHud } from './chain-hud.js';
+import { createChainTrail } from './chain-trail.js';
 
 function drawBonusPop(ctx, atlas, game, alpha, x, feet)
 {
@@ -137,6 +139,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   let draw_warning;
   let seed;
   let fire_seed;
+  let draw_chain_trail;
 
   skin = dragonSkin(p);
   requested_skin = skin;
@@ -153,6 +156,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   const ctx = canvas.getContext('2d', { alpha: false });
   glow = createMagnetGlow();
   spark_glow = createSparkGlow(ctx);
+  draw_chain_trail = createChainTrail(ctx, spark_glow);
   draw_aura = createFireAura(ctx, fire_atlas, spark_glow);
   draw_warning = createFireWarning(ctx, p.rules.width);
   dragon = dragon_atlas;
@@ -191,6 +195,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
 
   function drawEffects(game, x, feet, camera_y, alpha)
   {
+    draw_chain_trail(game, x, feet, camera_y, alpha);
     drawItemEffects(ctx, game, x, feet, camera_y, alpha, glow);
     draw_aura(game, x, feet, camera_y, alpha, fire_seed);
   }
@@ -276,6 +281,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       draw_warning(game.warning, game.viewHeight, time);
     }
     const activeEffects = renderEffects(effectsHud, game);
+    drawChainHud(ctx, atlas, game, alpha, lang);
     render_inventory(game.inventory, !paused && game.state === 'running', lang);
     if (floor.textContent !== String(game.floor))
       floor.textContent = String(game.floor);
