@@ -49,12 +49,14 @@ body {
   height: 100%;
 }
 
+/* Same painted frame and slab as the menu panels, drawn thinner; the frame's own slab fades into the tile. */
 .panel:not(#main)::before, #speech, #caption.zeryn, #skip-tutorial, #skip-intro, #jump-hint, .status-panel {
-  border-image: url("./assets/hud/panel.webp") 40 / var(--panel-frame-width, 12px) round;
+  border-image: url("./assets/hud/frame.webp") 175 / calc(var(--panel-frame-width, 12px) * 1.6) round;
   border-radius: calc(var(--panel-frame-width, 12px) / 6);
   background:
     var(--panel-light, radial-gradient(ellipse, #080e1800 35%, #080e1840)),
-    #283743 url("./assets/hud/stone-tile.webp") left top / 128px 128px repeat;
+    #2a3a4a url("./assets/hud/slab.webp") left top / 341px 341px repeat;
+  box-shadow: inset 0 0 14px 2px #00000059;
 }
 
 #hud {

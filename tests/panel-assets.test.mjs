@@ -28,3 +28,16 @@ test('the menu slab tile is opaque and square so it repeats without gaps', async
     assert.equal(image.readUInt16LE(26) & 0x3fff, 1024);
     assert.equal(image.readUInt16LE(28) & 0x3fff, 1024);
 });
+
+test('no panel uses the retired speckled stone tile or the riveted low-res frame', async () =>
+{
+    let name;
+    let css;
+
+    for (name of ['style.css', 'menus.css', 'speech.css', 'main-menu.css', 'intro.css'])
+    {
+        css = await readFile(new URL('../' + name, import.meta.url), 'utf8');
+        assert.ok(!css.includes('stone-tile.webp'), name + ' still uses stone-tile.webp');
+        assert.ok(!css.includes('hud/panel.webp'), name + ' still uses hud/panel.webp');
+    }
+});

@@ -609,7 +609,8 @@
     z-index: 2;
     transform: translateX(-50%);
     padding: 2px 17px 6px;
-    border-image: url("./assets/hud/panel.webp") 40 fill / 8px stretch;
+    border-image: url("./assets/hud/frame.webp") 175 / 12px round;
+    background: #2a3a4a url("./assets/hud/slab.webp") left top / 341px 341px repeat;
     font-size: clamp(12px, 3.9vw, 16px);
     line-height: 18px;
     text-shadow: 0 1px 2px var(--ink);
