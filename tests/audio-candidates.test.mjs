@@ -63,7 +63,8 @@ test('every variant has deterministic valid layers at the limits of its state', 
             expected = 'H';
         if (name === 'fire_breath')
             expected = 'C';
-        if (name === 'boost' || name === 'talk_blip' || name === 'fire_start' || name === 'fire_end')
+        if (name === 'boost' || name === 'talk_blip' || name === 'fire_start' || name === 'fire_end'
+            || name === 'chain_link' || name === 'chain_end')
             expected = 'A';
         assert.equal(sound.defaultVariant, expected);
         assert.equal(sound.gainDb, sound.variants[expected]);

@@ -1,6 +1,6 @@
 import { minor, pentatonic } from './scale.js';
 
-import { bandpass, highpass, limit, lowpass, noise, tone } from './layers.js';
+import { bandpass, bell, highpass, limit, lowpass, noise, tone } from './layers.js';
 import { candidates } from './candidates.js';
 import { variantFor, varyLayers } from './variants.js';
 
@@ -43,6 +43,41 @@ const recipes = {
     }
     layers.push(tone('sine', top * 2, top * 2, 0.2, 0.028, { start: 0.035 + notes * 0.048, attack: 0.004 }));
     return layers;
+  },
+
+  chain_link({ links })
+  {
+    let hz;
+
+    hz = pentatonic(Math.floor(limit(links, 1, 20, 1)) - 5);
+    return ([
+      tone('triangle', hz, hz, 0.12, 0.12, { attack: 0.004 }),
+      tone('sine', hz * 2, hz * 2, 0.09, 0.027, { start: 0.012, attack: 0.008 }),
+    ]);
+  },
+
+  chain_end({ links })
+  {
+    let tier;
+    let accent;
+    let layers;
+    let top;
+
+    tier = 0;
+    if (links >= 10)
+      tier = 2;
+    else if (links >= 5)
+      tier = 1;
+    accent = 0.18 + tier * 0.012;
+    top = pentatonic(5 + tier);
+    layers = [
+      bell(pentatonic(1), 0, 0.2, accent, 2, 0.26),
+      bell(top, 0.14, 0.28 + tier * 0.05, accent, 2, 0.25),
+      tone('triangle', top / 2, top / 2, 0.28, 0.15, { start: 0.14, attack: 0.065, hold: 0.065 }),
+    ];
+    if (tier > 0)
+      layers.push(bell(pentatonic(3), 0.07, 0.22, accent * 0.7, 2, 0.25));
+    return (layers);
   },
 
   wall_kick({ speed }) {

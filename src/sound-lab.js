@@ -18,6 +18,8 @@ let running = false;
 
 const labels = {
   jump_big: 'Big jump',
+  chain_link: 'Elder Chain link',
+  chain_end: 'Elder Chain bonus',
   fire_start: 'Fire Orb ignition',
   fire_breath: 'Fire Orb',
   fire_end: 'Fire Orb puff',
@@ -163,6 +165,10 @@ for (const key of ['speed', 'floorsGained', 'streak', 'danger']) {
 bindSlider('direction', false, (value) =>
 {
   state.direction = value;
+});
+bindSlider('links', false, (value) =>
+{
+  state.links = value;
 });
 for (const bus of ['master', 'sfx', 'music']) {
   bindSlider(bus, true, (value) => engine.setVolumes({ [bus]: value }));

@@ -269,6 +269,11 @@ export function createAudioBridge(button, {
         else if (type === 'magnet')
           play('pickup', state);
         else if (type === 'item_full') play('coin', state);
+        else if (type === 'chain_end')
+        {
+          if (state.bonus > 0)
+            play(type, state);
+        }
         else if (type !== 'fire_burst') play(type, state);
       }
       if (game.state !== 'running') fireWanted = false;
