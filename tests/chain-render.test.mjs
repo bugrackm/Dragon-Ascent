@@ -80,7 +80,7 @@ function trail(species)
     skin = dragonSkin(p);
     pose = dragonPose(game, p, 0.5);
     placement = dragonSpritePlacement(skin.frames[pose.frame], skin, p.rules.playerWidth);
-    draw = createChainTrail(ctx, { projectiles: 'projectiles', rocks: 'rocks', clouds: 'clouds', world: 'world' });
+    draw = createChainTrail(ctx, { fire: 'fire', projectiles: 'projectiles', rocks: 'rocks', clouds: 'clouds', world: 'world' });
 
     function paint(time, x, y)
     {
@@ -93,7 +93,7 @@ function trail(species)
     return ({ ctx, game, paint });
 }
 
-test('each species draws a bounded, deterministic trail from behind the dragon; Zeryn and Bora leave no loose dots', () =>
+test('each species draws bounded, deterministic painted pieces from behind the dragon, never loose dots', () =>
 {
     let species;
     let atlas;
@@ -105,7 +105,7 @@ test('each species draws a bounded, deterministic trail from behind the dragon; 
     let image;
     let before;
 
-    for ([species, atlas] of [['zeryn', null], ['orhun', 'rocks'], ['sema', 'clouds'], ['bora', 'projectiles']])
+    for ([species, atlas] of [['zeryn', 'fire'], ['orhun', 'rocks'], ['sema', 'clouds'], ['bora', 'projectiles']])
     {
         ({ ctx, paint } = trail(species));
         gradients = ctx.gradients;
@@ -114,11 +114,7 @@ test('each species draws a bounded, deterministic trail from behind the dragon; 
         {
             paint(i / 120, 95 + i * 3, 600 - i * 12);
             if (i === 0)
-            {
-                // Bora's first emission may be a skipped (dot-free) slot; the others always show a piece.
-                if (atlas && species !== 'bora')
-                    assert.ok(ctx.positions[1][0] < 95 - 10);
-            }
+                assert.ok(ctx.positions[1][0] < 95 - 10);
             else
                 assert.ok(ctx.fills > 0);
             assert.ok(ctx.images.length <= 40);
@@ -126,10 +122,9 @@ test('each species draws a bounded, deterministic trail from behind the dragon; 
                 sources.add(image[0]);
         }
         assert.ok(ctx.curves > 0);
-        if (atlas)
-            assert.ok(sources.has(atlas));
-        else
-            assert.equal(sources.size, 0);
+        assert.ok(sources.has(atlas));
+        if (species === 'bora')
+            assert.ok(sources.has('clouds'));
         assert.ok(!sources.has('world'));
         before = structuredClone(ctx.images);
         paint(1, 455, -840);
