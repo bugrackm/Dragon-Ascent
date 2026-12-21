@@ -1,4 +1,9 @@
 const POSE_MARGIN = 1.1;
+const SHARPEN = 0.55;
+const EDGE_INK = [20, 28, 18];
+const EDGE_STRENGTH = 0.6;
+const SOLID = 200;
+const CLEAR = 64;
 
 export function atlasScale(p, skin, canvas_width, player_width = p.rules.playerWidth)
 {
@@ -36,6 +41,86 @@ export function scaledFrameRect(frame, scale)
     return ({ x, y, w: Math.max(1, right - x), h: Math.max(1, bottom - y) });
 }
 
+function isEdge(data, width, height, x, y)
+{
+    let offsets;
+    let index;
+    let nx;
+    let ny;
+
+    offsets = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (index = 0; index < offsets.length; index++)
+    {
+        nx = x + offsets[index][0];
+        ny = y + offsets[index][1];
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height)
+            return (true);
+        if (data[(ny * width + nx) * 4 + 3] < CLEAR)
+            return (true);
+    }
+    return (false);
+}
+
+function sharpenPixel(source, data, width, height, x, y)
+{
+    let channel;
+    let sum;
+    let count;
+    let dx;
+    let dy;
+    let nx;
+    let ny;
+    let at;
+
+    at = (y * width + x) * 4;
+    for (channel = 0; channel < 3; channel++)
+    {
+        sum = 0;
+        count = 0;
+        for (dy = -1; dy <= 1; dy++)
+        {
+            for (dx = -1; dx <= 1; dx++)
+            {
+                nx = x + dx;
+                ny = y + dy;
+                if (nx < 0 || ny < 0 || nx >= width || ny >= height || source[(ny * width + nx) * 4 + 3] < CLEAR)
+                    continue;
+                sum += source[(ny * width + nx) * 4 + channel];
+                count++;
+            }
+        }
+        data[at + channel] = source[at + channel] + SHARPEN * (source[at + channel] - sum / count);
+    }
+}
+
+// The atlas outline is 2 source px; at a third of that size it melts into a grey fringe.
+// Re-ink the silhouette edge at one device pixel and restore some lost texture contrast.
+export function crispPixels(data, width, height)
+{
+    let source;
+    let x;
+    let y;
+    let at;
+    let channel;
+
+    source = data.slice();
+    for (y = 0; y < height; y++)
+    {
+        for (x = 0; x < width; x++)
+        {
+            at = (y * width + x) * 4;
+            if (source[at + 3] < SOLID)
+                continue;
+            sharpenPixel(source, data, width, height, x, y);
+            if (!isEdge(source, width, height, x, y))
+                continue;
+            for (channel = 0; channel < 3; channel++)
+                data[at + channel] += (EDGE_INK[channel] - data[at + channel]) * EDGE_STRENGTH;
+        }
+    }
+    return (data);
+}
+
 function prescaleAtlas(atlas, scale)
 {
     let image;
@@ -46,6 +131,7 @@ function prescaleAtlas(atlas, scale)
     let height;
     let steps;
     let index;
+    let pixels;
 
     image = atlas;
     steps = atlasScaleSteps(scale);
@@ -67,6 +153,12 @@ function prescaleAtlas(atlas, scale)
         if (image !== atlas)
             image.width = 0;
         image = output;
+    }
+    if (image !== atlas)
+    {
+        pixels = ctx.getImageData(0, 0, image.width, image.height);
+        crispPixels(pixels.data, image.width, image.height);
+        ctx.putImageData(pixels, 0, 0);
     }
     return (image);
 }
