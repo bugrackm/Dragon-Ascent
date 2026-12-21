@@ -162,7 +162,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   const ctx = canvas.getContext('2d', { alpha: false });
   glow = createMagnetGlow();
   spark_glow = createSparkGlow(ctx);
-  draw_chain_trail = createChainTrail(ctx, { world: atlas, glow: spark_glow, projectiles, rocks, clouds });
+  draw_chain_trail = createChainTrail(ctx, { world: atlas, glow: spark_glow, fire: fire_atlas, projectiles, rocks, clouds });
   draw_aura = createFireAura(ctx, fire_atlas, spark_glow);
   draw_warning = createFireWarning(ctx, p.rules.width);
   dragon = dragon_atlas;
