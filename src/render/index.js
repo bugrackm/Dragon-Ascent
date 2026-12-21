@@ -15,6 +15,7 @@ import { jumpHeight, relativeX, wrapX } from '../physics.js';
 import { zoneAtCamera } from '../theme.js';
 import { nextIntroduction } from '../world/generator.js';
 import { createDragonPainter } from './dragon.js';
+import { createDragonAtlasCache } from './dragon-atlas.js';
 import { createFireAura } from './fire-aura.js';
 import { createRisingFire, createSparkGlow } from './fire.js';
 import { createInventoryHud } from './inventory.js';
@@ -140,6 +141,8 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   let seed;
   let fire_seed;
   let draw_chain_trail;
+  let draw_dragon;
+  let get_dragon_atlas;
 
   skin = dragonSkin(p);
   requested_skin = skin;
@@ -164,7 +167,8 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   draw_warning = createFireWarning(ctx, p.rules.width);
   dragon = dragon_atlas;
   let draw_sky = createSky(ctx, p, cache, lang);
-  let draw_dragon = createDragonPainter(p, skin, dragon_atlas, draw_chain_trail);
+  get_dragon_atlas = createDragonAtlasCache();
+  draw_dragon = createDragonPainter(p, skin, dragon_atlas, draw_chain_trail, get_dragon_atlas);
   const draw_fire = createRisingFire(ctx, fire_atlas, p.rules.width, spark_glow);
   const floor = document.querySelector('#floor');
   const hurry = document.querySelector('#hurry');
@@ -212,7 +216,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     {
       skin = next;
       dragon = image;
-      draw_dragon = createDragonPainter(params, next, image, draw_chain_trail);
+      draw_dragon = createDragonPainter(params, next, image, draw_chain_trail, get_dragon_atlas);
     }
   }
 
@@ -252,7 +256,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     ctx.setTransform(canvas.width / p.rules.width, 0, 0, canvas.height / game.viewHeight, 0, 0);
     if (game.mode === 'boss')
     {
-      draw_boss ??= createBossPainter(ctx, cache, item_atlas, fire_atlas, spark_glow);
+      draw_boss ??= createBossPainter(ctx, cache, item_atlas, fire_atlas, spark_glow, get_dragon_atlas);
       draw_boss(game, lang, skin, dragon, frame_dt);
       return;
     }

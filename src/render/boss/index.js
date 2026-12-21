@@ -3,6 +3,7 @@ import { RIGS } from '../../boss/rig.js';
 import { PROJECTILE_FRAMES, WARDEN_FRAMES } from '../../boss-frames.js';
 import { bossDragonPose } from '../../dragon.js';
 import { HUD } from '../../theme.js';
+import { atlasScale } from '../dragon-atlas.js';
 import { createDustPainter } from '../dust.js';
 import { createArenaSky } from '../sky.js';
 import { drawAnchored, drawFrame, loadAtlas } from '../sprites.js';
@@ -16,6 +17,8 @@ import { createShotPainter } from './shots.js';
 
 let loading;
 let art;
+
+const PLAYER_DRAW_WIDTH = 40;
 
 async function optionalAtlas(path)
 {
@@ -135,7 +138,7 @@ export function drawWarden(ctx, game, atlas, flash, motion)
     }
 }
 
-function drawPlayer(ctx, game, skin, atlas, time, motion, draw_dust, draw_muzzle)
+function drawPlayer(ctx, game, skin, sprite, time, motion, draw_dust, draw_muzzle)
 {
     let player;
     let pose;
@@ -148,7 +151,7 @@ function drawPlayer(ctx, game, skin, atlas, time, motion, draw_dust, draw_muzzle
     player = game.player;
     pose = bossDragonPose(game, time);
     frame = skin.frames[pose.frame];
-    scale = 40 * skin.draw_scale / skin.foot_span;
+    scale = PLAYER_DRAW_WIDTH * skin.draw_scale / skin.foot_span;
     chest = frame.foot_y - skin.frames.glide.h * 0.42;
     y = player.y;
     facing = pose.facing ?? player.facing;
@@ -161,12 +164,13 @@ function drawPlayer(ctx, game, skin, atlas, time, motion, draw_dust, draw_muzzle
         ctx.globalAlpha = 0.38;
     ctx.translate(player.x, y);
     ctx.rotate(pose.tilt);
-    drawAnchored(ctx, atlas, frame, 0, 0, frame.anchor_x, chest, scale, facing < 0);
+    drawAnchored(ctx, sprite.image, frame, 0, 0, frame.anchor_x, chest, scale, facing < 0,
+        sprite.frames[pose.frame]);
     draw_muzzle(game, frame, scale, facing);
     ctx.restore();
 }
 
-export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
+export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow, get_dragon_atlas)
 {
     let wardens;
     let projectiles;
@@ -215,6 +219,8 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
     return (function paint(game, lang, skin, dragon, dt = 0)
     {
         let time;
+        let scale;
+        let sprite;
 
         time = game.tick * game.params.rules.step;
         health ??= createHealthPainter(frame);
@@ -235,7 +241,9 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow)
         drawProjectiles(ctx, projectiles, game, badges, !motion.matches, hazards, dt);
         if (game.grounded)
             draw_dust ??= createDustPainter(ctx, game.zone);
-        drawPlayer(ctx, game, skin, dragon, time, !motion.matches, draw_dust, shots.drawMuzzle);
+        scale = atlasScale(game.params, skin, ctx.canvas.width, PLAYER_DRAW_WIDTH);
+        sprite = get_dragon_atlas(dragon, skin.frames, scale);
+        drawPlayer(ctx, game, skin, sprite, time, !motion.matches, draw_dust, shots.drawMuzzle);
         ctx.restore();
         hearts.drawHearts(game, !motion.matches, dt);
         dash(game, !motion.matches);
