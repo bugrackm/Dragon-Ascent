@@ -35,6 +35,8 @@ export const CATALOG = Object.freeze({
   jump_big: sound(1, 'medium', 0.25,
     { A: 17.7, B: 12.4, C: 12.6, D: 11.4, E: 11.5, F: 11.2, G: 8, H: 6.5, I: 5.9 },
     { defaultVariant: 'H' }),
+  chain_link: sound(1, 'small', 0.12, { A: 16.6 }, { defaultVariant: 'A', maxVoices: 1 }),
+  chain_end: sound(2, 'reward', 0.24, { A: 15.8 }, { defaultVariant: 'A', maxVoices: 1 }),
   wall_kick: sound(1, 'small', 0, { A: 16, B: 10.2 }, { minInterval: 120 }),
   spring: sound(1, 'medium', 0.14, { A: 14, B: 6.5 }),
   coin: sound(1, 'small', 0.1, { A: 11.5, B: 12.7, C: 15.5 }),

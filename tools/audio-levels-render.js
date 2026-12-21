@@ -16,6 +16,8 @@ const START = 1;
 export const STATES = {
     jump: { speed: 1 },
     jump_big: { floorsGained: 4 },
+    chain_link: { links: 1 },
+    chain_end: { links: 3 },
     wall_kick: { speed: 0.7 },
     coin: { streak: 1 },
     milestone: { floor: 50 },

@@ -133,6 +133,8 @@ export function afterStep(flow, game)
         new_best = save.stats.bestFloor > flow.save.stats.bestFloor;
         return ({ ...flow, game, save, newBest: new_best, screen: 'over' });
     }
+    if (flow.game.tutorial && !game.tutorial)
+        game = { ...game, savedBestChain: flow.save.progress.bestChain };
     if (flow.replay && !game.tutorial)
         return (withPendingHatch({ ...flow, game, screen: 'main', replay: false }));
     return ({ ...flow, game });
@@ -146,6 +148,8 @@ function start(flow, action, seed)
     if (action === 'tutorial')
         game = tutorialGame(flow.query, flow.save, game.seed, game.params, game.viewHeight);
     game = stepGame(game, { start: true, seed }, game.params.rules.step);
+    if (game.mode === 'normal')
+        game = { ...game, savedBestChain: flow.save.progress.bestChain };
     return ({ ...flow, game, screen: 'play', replay: flow.replay || action === 'tutorial' });
 }
 

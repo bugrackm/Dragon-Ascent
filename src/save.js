@@ -31,7 +31,7 @@ function defaults()
         dragons: dragonProgress(),
         upgrades: { magnetTime: 0, magnetRadius: 0 },
         stats: { bestFloor: 0, runs: 0, scalesEarned: 0 },
-        progress: { introSeen: false, tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
+        progress: { bestChain: 0, introSeen: false, tutorialDone: false, seenItems: [], seenZones: [], lapSeen: false },
     });
 }
 
@@ -123,6 +123,7 @@ function restore(save, data)
     for (key of Object.keys(save.stats))
         save.stats[key] = count(data.stats?.[key]);
     progress = data.progress;
+    save.progress.bestChain = count(progress?.bestChain);
     save.progress.introSeen = progress?.introSeen === true;
     save.progress.tutorialDone = progress?.tutorialDone === true;
     save.progress.lapSeen = progress?.lapSeen === true;
@@ -236,9 +237,14 @@ export function createSaveStore(storage)
     });
 }
 
-function progressAtFloor(progress, floor)
+function runProgress(progress, game)
 {
-    if (floor >= 200 && !progress.bossUnlocked)
+    let best;
+
+    best = count(game.chain?.best);
+    if (best > progress.bestChain)
+        progress = { ...progress, bestChain: best };
+    if (game.floor >= 200 && !progress.bossUnlocked)
         return ({ ...progress, bossUnlocked: true });
     return (progress);
 }
@@ -253,7 +259,7 @@ export function checkpointRun(save, game)
     if (game.mode !== 'normal' || game.state !== 'running')
         return (save);
     ({ coins, floor } = game);
-    progress = progressAtFloor(save.progress, floor);
+    progress = runProgress(save.progress, game);
     pending = progress.pendingRun;
     if (progress === save.progress && pending?.coins === coins && pending.floor === floor)
         return (save);
@@ -273,12 +279,9 @@ export function clearPendingRun(save)
 
 function settlePendingRun(save)
 {
-    let pending;
-
-    pending = save.progress.pendingRun;
-    if (!pending)
+    if (!save.progress.pendingRun)
         return (save);
-    return (addRun(clearPendingRun(save), pending));
+    return (addRun(clearPendingRun(save), save.progress.pendingRun));
 }
 
 export function bankRun(save, game)
@@ -292,13 +295,11 @@ function addRun(save, game)
 {
     let stats;
     let scales;
-    let progress;
 
-    progress = progressAtFloor(save.progress, game.floor);
     stats = save.stats;
     scales = count(save.wallet.scales + game.coins);
     return ({
-        ...save, progress,
+        ...save, progress: runProgress(save.progress, game),
         wallet: { ...save.wallet, scales },
         stats: {
             ...stats,

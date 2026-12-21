@@ -1,8 +1,8 @@
+import { chain_en, chain_tr } from './chain-strings.js';
 import { bora_en, bora_tr } from './bora-strings.js';
 import { orhun_en, orhun_tr } from './orhun-strings.js';
 import { sema_en, sema_tr } from './sema-strings.js';
 import { tutorial_en, tutorial_tr } from './tutorial-strings.js';
-
 export const LANGUAGES = Object.freeze(['tr', 'en']);
 
 export const STRINGS = Object.freeze({
@@ -135,6 +135,7 @@ export const STRINGS = Object.freeze({
         'zone.aurora': 'Aurora',
         'zone.space': 'Uzayın Kıyısı',
         'zone.nebula': 'Nebula',
+        ...chain_tr,
         ...tutorial_tr,
         ...orhun_tr,
         ...sema_tr,
@@ -309,6 +310,7 @@ export const STRINGS = Object.freeze({
         'zone.aurora': 'Aurora',
         'zone.space': 'Edge of Space',
         'zone.nebula': 'Nebula',
+        ...chain_en,
         ...tutorial_en,
         ...orhun_en,
         ...sema_en,
