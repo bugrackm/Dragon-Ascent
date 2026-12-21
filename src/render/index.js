@@ -23,6 +23,8 @@ import { createFireWarning, createMagnetGlow, drawEnemies, drawFlyingCoins, draw
 import { drawPlatform } from './platforms.js';
 import { createSky } from './sky.js';
 import { createBackdropCache } from './backdrop-cache.js';
+import { drawChainHud } from './chain-hud.js';
+import { createChainTrail } from './chain-trail.js';
 
 function drawBonusPop(ctx, atlas, game, alpha, x, feet)
 {
@@ -137,6 +139,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   let draw_warning;
   let seed;
   let fire_seed;
+  let draw_chain_trail;
 
   skin = dragonSkin(p);
   requested_skin = skin;
@@ -144,20 +147,24 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   opening_zone = 0;
   if (mode !== 'boss')
     opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
-  const [atlas, dragon_atlas, item_atlas, fire_atlas, region_atlas] = await Promise.all([
+  const [atlas, dragon_atlas, item_atlas, fire_atlas, region_atlas, projectiles, rocks, clouds] = await Promise.all([
     loadAtlas('assets/world/world.png'), loadDragon(skin), loadAtlas('assets/items/items.png'),
     loadAtlas('assets/fire/fire.png'), loadAtlas('assets/world/regions.png'),
+    loadAtlas('assets/boss/projectiles.png').catch(() => null),
+    loadAtlas('assets/boss/rocks.png').catch(() => null),
+    loadAtlas('assets/backdrop/clouds.webp').catch(() => null),
     mode === 'boss' ? loadBossArt() : null,
     cache.get(opening_zone, false).ready, document.fonts.load(hudFont(20)),
   ]);
   const ctx = canvas.getContext('2d', { alpha: false });
   glow = createMagnetGlow();
   spark_glow = createSparkGlow(ctx);
+  draw_chain_trail = createChainTrail(ctx, { world: atlas, glow: spark_glow, projectiles, rocks, clouds });
   draw_aura = createFireAura(ctx, fire_atlas, spark_glow);
   draw_warning = createFireWarning(ctx, p.rules.width);
   dragon = dragon_atlas;
   let draw_sky = createSky(ctx, p, cache, lang);
-  let draw_dragon = createDragonPainter(p, skin, dragon_atlas);
+  let draw_dragon = createDragonPainter(p, skin, dragon_atlas, draw_chain_trail);
   const draw_fire = createRisingFire(ctx, fire_atlas, p.rules.width, spark_glow);
   const floor = document.querySelector('#floor');
   const hurry = document.querySelector('#hurry');
@@ -205,7 +212,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     {
       skin = next;
       dragon = image;
-      draw_dragon = createDragonPainter(params, next, image);
+      draw_dragon = createDragonPainter(params, next, image, draw_chain_trail);
     }
   }
 
@@ -276,6 +283,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       draw_warning(game.warning, game.viewHeight, time);
     }
     const activeEffects = renderEffects(effectsHud, game);
+    drawChainHud(ctx, game, alpha, lang);
     render_inventory(game.inventory, !paused && game.state === 'running', lang);
     if (floor.textContent !== String(game.floor))
       floor.textContent = String(game.floor);

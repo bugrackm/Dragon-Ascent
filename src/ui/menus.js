@@ -28,8 +28,22 @@ function showResult(root, flow)
     let save;
     let button;
     let label;
+    let longest_chain;
+    let suffix;
+    let best;
 
     ({ game, lang, save } = flow);
+    longest_chain = root.querySelector('#longest-chain');
+    best = game.chain?.best ?? 0;
+    longest_chain.hidden = !!game.tutorial || best < 2;
+    if (!longest_chain.hidden)
+    {
+        if (best > game.savedBestChain)
+            suffix = translate(lang, 'hud.chain_record');
+        else
+            suffix = translate(lang, 'over.chain_best', { n: game.savedBestChain });
+        longest_chain.textContent = translate(lang, 'over.longest_chain', { n: best }) + ' · ' + suffix;
+    }
     root.querySelector('#record').hidden = !flow.newBest;
     root.querySelector('#result').textContent = translate(lang, 'over.floor', { n: game.floor });
     root.querySelector('#cause').textContent = deathCause(game, lang);

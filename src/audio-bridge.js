@@ -1,3 +1,4 @@
+import { CHAIN_BANNER_LINKS } from './chain.js';
 import { createAudioEngine } from './audio/engine.js';
 import { FIRE_ORB_VARIANT } from './audio/catalog.js';
 import { parseVariants, variantFor, VARIANT_KEY, variationFor } from './audio/variants.js';
@@ -269,6 +270,11 @@ export function createAudioBridge(button, {
         else if (type === 'magnet')
           play('pickup', state);
         else if (type === 'item_full') play('coin', state);
+        else if (type === 'chain_end')
+        {
+          if (state.links >= CHAIN_BANNER_LINKS)
+            play(type, state);
+        }
         else if (type !== 'fire_burst') play(type, state);
       }
       if (game.state !== 'running') fireWanted = false;

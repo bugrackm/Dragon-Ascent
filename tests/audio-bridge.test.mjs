@@ -95,6 +95,27 @@ test('starts the danger loop above threshold, updates gain and stops on pause, m
   ]);
 });
 
+test('plays chain links and five-link endings with their payloads before the death cue', () =>
+{
+  let bridge;
+  let calls;
+
+  ({ bridge, calls } = setup());
+  bridge.update(running(), [
+    { type: 'chain_link', links: 2, gained: 3 },
+    { type: 'chain_end', links: 4, floors: 9, record: true },
+  ], false);
+  bridge.update({ state: 'dead' }, [
+    { type: 'chain_end', links: 5, floors: 12, record: false },
+    { type: 'death' },
+  ], false);
+  assert.deepEqual(calls.slice(2), [
+    ['play', 'chain_link', { links: 2, gained: 3 }],
+    ['play', 'chain_end', { links: 5, floors: 12, record: false }],
+    ['play', 'death', {}],
+  ]);
+});
+
 test('routes item and enemy cues and manages the fire loop across gameplay states', () => {
   const { bridge, calls } = setup();
   const update = (types, game = running(), paused = false) =>

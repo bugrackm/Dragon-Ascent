@@ -63,6 +63,37 @@ test('big jump is a wing beat plus a rising pentatonic run, one note per floor g
   assert.ok(end(recipe('jump_big', { floorsGained: 5 })) > end(recipe('jump_big', { floorsGained: 3 })));
 });
 
+test('chain links rise by one pentatonic degree and endings grow at five, ten and on records', () =>
+{
+  let links;
+  let note;
+  let shimmer;
+  let base;
+  let five;
+  let ten;
+  let record;
+
+  for (links = 1; links <= 20; links++)
+  {
+    [note, shimmer] = recipe('chain_link', { links });
+    assert.equal(note.f0, pentatonic(links - 5));
+    assert.equal(shimmer.f0, 2 * note.f0);
+    assert.ok(shimmer.gain < note.gain);
+  }
+  base = recipe('chain_end', { links: 3 });
+  five = recipe('chain_end', { links: 5 });
+  ten = recipe('chain_end', { links: 10 });
+  record = recipe('chain_end', { links: 10, record: true });
+  assert.ok(record[1].f0 > ten[1].f0);
+  assert.ok(record[1].dur > ten[1].dur);
+  assert.equal(base.length, 3);
+  assert.equal(five.length, base.length + 1);
+  assert.ok(base[0].f0 < base[1].f0 && base[0].start < base[1].start);
+  assert.ok(five[0].f0 < five[3].f0 && five[3].f0 < five[1].f0);
+  assert.ok(five[1].f0 > base[1].f0 && ten[1].f0 > five[1].f0);
+  assert.ok(five[1].dur > base[1].dur && ten[1].dur > five[1].dur);
+});
+
 test('coin streaks climb eight pentatonic degrees with a higher second note', () => {
   for (let streak = 1; streak <= 8; streak++) {
     const [bell, chime] = recipe('coin', { streak });
