@@ -2,7 +2,6 @@ import { BACKDROP_FRAMES } from '../backdrop-frames.js';
 import { PROJECTILE_FRAMES } from '../boss-frames.js';
 import { wrapX } from '../physics.js';
 import { ROCK_FRAMES } from '../rock-frames.js';
-import { WORLD_FRAMES } from '../world-frames.js';
 import { drawFrame } from './sprites.js';
 
 const CAPACITY = 40;
@@ -19,17 +18,6 @@ export function trailNoise(seed)
     return (((bits ^ (bits >>> 16)) >>> 0) / 4294967296);
 }
 
-function paintGlow(ctx, glow, size, alpha)
-{
-    ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.scale(size, size);
-    ctx.fillStyle = glow;
-    ctx.fillRect(-1, -1, 2, 2);
-    ctx.restore();
-}
-
 function chooseSprite(piece, art, species, seed)
 {
     let variant;
@@ -38,9 +26,8 @@ function chooseSprite(piece, art, species, seed)
     variant = trailNoise(seed + 1);
     scale = trailNoise(seed + 2);
     scale *= scale;
-    piece.atlas = art.projectiles;
-    piece.frame = PROJECTILE_FRAMES.ember;
-    piece.size = 4 + 10 * scale;
+    // Zeryn's ribbon carries the fire alone; loose ember dots read as noise next to it.
+    piece.atlas = null;
     if (species === 'orhun')
     {
         piece.atlas = art.rocks;
@@ -58,20 +45,12 @@ function chooseSprite(piece, art, species, seed)
         piece.angle *= 0.16;
         piece.spin *= 0.18;
     }
-    else if (species === 'bora')
+    else if (species === 'bora' && variant < 0.32)
     {
-        if (variant < 0.32)
-        {
-            piece.frame = PROJECTILE_FRAMES.lightning;
-            piece.life = 0.08 + 0.07 * trailNoise(seed + 3);
-            piece.size = 17 + 23 * scale;
-        }
-        else
-        {
-            piece.atlas = art.world;
-            piece.frame = WORLD_FRAMES.sparkle;
-            piece.size = 3 + 6 * scale;
-        }
+        piece.atlas = art.projectiles;
+        piece.frame = PROJECTILE_FRAMES.lightning;
+        piece.life = 0.08 + 0.07 * trailNoise(seed + 3);
+        piece.size = 17 + 23 * scale;
     }
 }
 
@@ -140,13 +119,8 @@ function drawPiece(ctx, art, p, piece, time)
     else if (p.species === 'bora')
     {
         ctx.globalCompositeOperation = 'lighter';
-        if (piece.frame === WORLD_FRAMES.sparkle)
-            paintGlow(ctx, art.blue, size * 1.5, 0.8);
-        else
-            ctx.globalAlpha = Math.sqrt(fade) * (0.72 + 0.28 * Math.cos(age * 140));
+        ctx.globalAlpha = Math.sqrt(fade) * (0.72 + 0.28 * Math.cos(age * 140));
     }
-    else if (p.species === 'zeryn')
-        paintGlow(ctx, art.glow, size * 1.25, 0.72);
     size /= Math.max(piece.frame.w, piece.frame.h);
     width = size * piece.frame.w;
     height = size * piece.frame.h;
@@ -164,10 +138,6 @@ export function createChainParticles(ctx, art)
     art.dust = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     art.dust.addColorStop(0, '#b39876a3');
     art.dust.addColorStop(1, '#ab937b00');
-    art.blue = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    art.blue.addColorStop(0, '#cefaff');
-    art.blue.addColorStop(0.38, '#42baff');
-    art.blue.addColorStop(1, '#086aff00');
     pool = [];
     for (i = 0; i < CAPACITY; i++)
     {
