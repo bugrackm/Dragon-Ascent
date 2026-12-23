@@ -7,6 +7,7 @@ import { ROCK_FRAMES } from '../src/rock-frames.js';
 import { RIGS } from '../src/boss/rig.js';
 import { createHazardEffects, drawProjectiles } from '../src/render/boss/hazards.js';
 import { createBolt, sampleBolt } from '../src/render/boss/lightning.js';
+import { drawWarning } from '../src/render/boss/warnings.js';
 
 function canvas()
 {
@@ -236,4 +237,26 @@ test('warning gradients and debris slots are reused across heights and fights', 
         for (j = 0; j < chips.length; j++)
             assert.equal(fx.debris[j], chips[j]);
     }
+});
+
+test('boss warnings submit the white flash rectangle only at positive alpha', () =>
+{
+    let ctx;
+    let game;
+    let flashes;
+
+    ctx = canvas();
+    flashes = [];
+    ctx.fillRect = function fillRect()
+    {
+        if (this.fillStyle === '#fff')
+            flashes.push(this.globalAlpha);
+    };
+    game = prepare('meander', 'fist');
+    drawWarning(ctx, game, {}, false);
+    assert.deepEqual(flashes, []);
+    game = advance(game, game.attack.launch - 8);
+    drawWarning(ctx, game, {}, true);
+    assert.equal(flashes.length, 1);
+    assert.ok(flashes[0] > 0);
 });

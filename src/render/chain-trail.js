@@ -219,7 +219,7 @@ export function createChainTrail(ctx, atlas)
         // Lightning runs over its storm cloud; the other ribbons only warm the wake from below.
         if (game.params.species !== 'bora')
             drawRibbon(ctx, path, styles[game.params.species], game);
-        particles(game, from, to, reset);
+        particles(game, from, to, reset, camera_y);
         if (game.params.species === 'bora')
             drawRibbon(ctx, path, styles.bora, game);
         ctx.restore();

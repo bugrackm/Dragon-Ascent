@@ -116,9 +116,12 @@ function lane(ctx, length, half, phase)
         ctx.fillRect(0, -half, length, half * 2);
         stripes(ctx, length, half, phase.offset);
         edges(ctx, length, half, phase.glow);
-        ctx.globalAlpha = phase.flash;
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, -half, length, half * 2);
+        if (phase.flash > 0)
+        {
+            ctx.globalAlpha = phase.flash;
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, -half, length, half * 2);
+        }
     }
     ctx.globalAlpha = 1;
     ctx.save();
