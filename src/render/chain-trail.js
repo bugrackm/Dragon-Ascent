@@ -188,7 +188,7 @@ export function createChainTrail(ctx, art)
     let particles;
 
     styles = {
-        zeryn: ribbon(ctx, 8, '#ff8a1e', '#e2441cc4', '#c8200000', '#ffd25a'),
+        zeryn: ribbon(ctx, 5, '#ff8a1e70', '#e2441c58', '#c8200000', '#ffd25a80'),
         orhun: ribbon(ctx, 5, '#906d506e', '#92775845', '#ac917200', '#e3c6a471'),
         sema: ribbon(ctx, 16, '#eefaffb8', '#bbddff80', '#9ecaff00', '#ffffff91'),
         bora: ribbon(ctx, 7, '#2f8cff', '#1b4fe0b8', '#0a2fd000', '#c9f4ff'),
