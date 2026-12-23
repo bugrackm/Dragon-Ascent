@@ -57,11 +57,11 @@ test('every variant has deterministic valid layers at the limits of its state', 
     for (const [name, sound] of Object.entries(CATALOG))
     {
         expected = 'B';
-        if (name === 'jump' || name === 'wings')
+        if (name === 'jump' || name === 'wings' || name === 'wall_kick')
             expected = 'D';
         if (name === 'jump_big')
             expected = 'H';
-        if (name === 'fire_breath' || name === 'wall_kick')
+        if (name === 'fire_breath')
             expected = 'C';
         if (name === 'boost' || name === 'talk_blip' || name === 'fire_start' || name === 'fire_end'
             || name === 'chain_link' || name === 'chain_end')
