@@ -21,57 +21,71 @@ function portraits(cards, atlas)
         }
         frame = WARDEN_FRAMES[WARDENS[i].id + '_idle'];
         ctx = cards.children[i].querySelector('canvas').getContext('2d');
-        scale = ctx.canvas.width / frame.w;
-        drawFrame(ctx, atlas, frame, 0, (ctx.canvas.height - frame.h * scale) / 2,
+        scale = Math.min(ctx.canvas.width / frame.w, ctx.canvas.height / frame.h);
+        // Every Warden stands on the floor of its arena.
+        drawFrame(ctx, atlas, frame, (ctx.canvas.width - frame.w * scale) / 2, ctx.canvas.height - frame.h * scale,
             frame.w * scale, frame.h * scale);
     }
 }
 
-export async function showWardens(root, save, lang)
+function showChip(chip, value, label)
 {
-    let atlas;
-    let cards;
-    let template;
-    let i;
-    let card;
-    let row;
+    chip.textContent = value;
+    chip.setAttribute('aria-label', label);
+}
+
+function showCard(row, card, lang)
+{
     let button;
-    let text;
+    let chip;
+    let seconds;
     let stage;
 
-    atlas = await loadBossArt();
+    row.querySelector('h3').textContent = translate(lang, 'boss.' + card.id);
+    row.querySelector('.people').textContent = translate(lang, 'boss.people.' + card.id);
+    showChip(row.querySelector('.prize'), String(card.reward), translate(lang, 'boss.reward', { n: card.reward }));
+    chip = row.querySelector('.time');
+    chip.hidden = !card.bestTime;
+    if (card.bestTime)
+    {
+        seconds = { s: card.bestTime.toFixed(1) };
+        showChip(chip, translate(lang, 'boss.seconds', seconds), translate(lang, 'boss.time', seconds));
+    }
+    chip = row.querySelector('.beaten');
+    chip.hidden = !card.beaten;
+    chip.textContent = translate(lang, 'boss.beaten');
+    button = row.querySelector('button');
+    button.dataset.value = card.id;
+    button.disabled = !card.enabled || !card.unlocked;
+    if (card.lockedReason === 'boss.locked_stage')
+    {
+        stage = translate(lang, 'stage.' + card.minStage);
+        button.textContent = translate(lang, card.lockedReason, { stage });
+    }
+    else
+        button.textContent = translate(lang, card.lockedReason ?? 'boss.fight');
+}
+
+export async function showWardens(root, save, lang)
+{
+    let cards;
+    let template;
+    let is_new;
+    let i;
+
     cards = root.querySelector('#cards');
-    if (!cards.children.length)
+    is_new = !cards.children.length;
+    if (is_new)
     {
         template = root.querySelector('#warden-card');
         for (i = 0; i < WARDENS.length; i++)
             cards.append(template.content.cloneNode(true));
-        portraits(cards, atlas);
     }
     for (i = 0; i < WARDENS.length; i++)
-    {
-        card = wardenCard(save.progress, WARDENS[i].id, selectedStage(save));
-        row = cards.children[i];
-        row.querySelector('h3').textContent = translate(lang, 'boss.' + card.id);
-        row.querySelector('.people').textContent = translate(lang, 'boss.people.' + card.id);
-        row.querySelector('.prize').textContent = translate(lang, 'boss.reward', { n: card.reward });
-        text = '';
-        if (card.beaten)
-            text = translate(lang, 'boss.beaten');
-        if (card.bestTime)
-            text += ' · ' + translate(lang, 'boss.time', { s: card.bestTime.toFixed(1) });
-        row.querySelector('.beaten').textContent = text;
-        button = row.querySelector('button');
-        button.dataset.value = card.id;
-        button.disabled = !card.enabled || !card.unlocked;
-        if (card.lockedReason === 'boss.locked_stage')
-        {
-            stage = translate(lang, 'stage.' + card.minStage);
-            button.textContent = translate(lang, card.lockedReason, { stage });
-        }
-        else
-            button.textContent = translate(lang, card.lockedReason ?? 'boss.fight');
-    }
+        showCard(cards.children[i], wardenCard(save.progress, WARDENS[i].id, selectedStage(save)), lang);
+    // The boss art is large; the cards are usable before their portraits arrive.
+    if (is_new)
+        portraits(cards, await loadBossArt());
 }
 
 export function showFightResult(root, flow)
@@ -79,11 +93,14 @@ export function showFightResult(root, flow)
     let lang;
     let game;
     let time;
+    let back;
 
     ({ lang, game } = flow);
     root.querySelector('#boss-result [data-action="again"]').hidden = !!flow.hatch;
-    root.querySelector('#boss-result [data-action="back"]').textContent =
-        translate(lang, flow.hatch ? 'tut2.continue' : 'common.back');
+    back = root.querySelector('#boss-result [data-action="back"]');
+    back.textContent = translate(lang, flow.hatch ? 'tut2.continue' : 'common.back');
+    // Here the button leads on to the egg, so it must not carry the back arrow.
+    back.dataset.onward = String(!!flow.hatch);
     time = game.tick * game.params.rules.step;
     root.querySelector('#opponent').textContent = translate(lang, 'boss.' + game.id);
     root.querySelector('#verdict').textContent = translate(lang, game.state === 'victory' ? 'boss.victory' : 'boss.defeat');

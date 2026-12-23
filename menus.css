@@ -605,30 +605,76 @@
 #selection { padding-inline: 24px; width: min(100%, 390px); }
 #cards { display: grid; gap: 10px; }
 #cards article {
+    position: relative;
     display: grid;
-    grid-template-columns: 28% 1fr;
-    gap: 6px 10px;
-    align-items: center;
-    border-radius: 8px;
-    border: 1px solid var(--rim);
-    padding: 10px;
-    background: linear-gradient(115deg, #182635, #293949);
-    box-shadow: inset 0 2px 6px #0b131c;
+    grid-template: 100% / 45% minmax(0, 1fr);
+    height: 150px;
+    border-radius: 10px;
+    border: 1px solid #b98d45;
+    background: var(--arena) left center / cover;
+    box-shadow: inset 0 0 0 2px #0f1a24b3, inset 0 0 16px 3px #060d16b3, 0 1px #cfe0e54d, 0 3px 4px #060d16a6;
     text-align: left;
 }
+#cards article:has([data-value="meander"]) { --arena: url("./assets/boss/scene-meander.webp"); }
+#cards article:has([data-value="sailwing"]) { --arena: url("./assets/boss/scene-sailwing.webp"); }
+#cards article:has([data-value="thunderanvil"]) { --arena: url("./assets/boss/scene-thunderanvil.webp"); }
 
 #cards canvas {
+    align-self: end;
+    justify-self: center;
     width: 100%;
-    background: radial-gradient(#ffe19480, #ffe19420 58%, transparent 72%);
+    margin-bottom: 5px;
+    filter: drop-shadow(0 4px 3px #050a12b3) drop-shadow(0 0 7px #ffd58a40);
 }
 #cards canvas[hidden] + div { grid-column: 1 / -1; }
-#cards h3 { color: var(--gold); font-size: min(8.6cqw, 22px); }
-#cards small { display: block; line-height: 1.3; }
-#cards .beaten { color: var(--fast); }
-#cards .prize { color: var(--gold); margin-top: 4px; }
-#cards button { grid-column: 1 / -1; min-height: 44px; }
-#cards button:disabled { font-size: 14px; padding: 4px; }
-#cards article:has(:disabled) canvas { opacity: 0.8; filter: saturate(0.55); }
+#cards article > div {
+    display: grid;
+    align-content: center;
+    gap: 2px;
+    padding: 8px 10px 9px 4px;
+}
+#cards h3 { color: var(--gold); font-size: min(8.4cqw, 23px); line-height: 1.05; }
+#cards small { display: block; line-height: 1.2; font-size: 13px; }
+#cards article > div > div { display: flex; gap: 14px; }
+
+/* warden-icons.webp cells: swords, padlock, laurel seal, watch, coins. */
+#cards button::before, #cards .prize::before, #cards .time::before, #cards .beaten {
+    content: "";
+    flex: none;
+    aspect-ratio: 7 / 6;
+    background: url("./assets/hud/warden-icons.webp") calc(var(--icon) * 25%) center / 500% 100% no-repeat;
+    filter: drop-shadow(0 2px 2px #060d16c0);
+}
+#cards :is(.prize, .time) {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--gold);
+    font-size: 16px;
+    white-space: nowrap;
+}
+#cards :is(.prize, .time)::before { width: 30px; }
+#cards .prize { --icon: 4; }
+#cards .time { --icon: 3; color: var(--fast); }
+#cards button { --icon: 0; min-height: 44px; margin-top: 4px; padding: 3px 8px; }
+#cards button::before { width: 34px; }
+#cards button:disabled { --icon: 1; font-size: 13px; line-height: 1.15; opacity: 1; filter: grayscale(0.6); }
+
+/* The seal's word stays for screen readers; the wreath says it to everyone else. */
+#cards .beaten {
+    --icon: 2;
+    position: absolute;
+    top: -8px;
+    left: -11px;
+    width: 54px;
+    overflow: hidden;
+    text-indent: 100px;
+    white-space: nowrap;
+}
+
+#cards article:has(:disabled) { background-blend-mode: luminosity; background-color: #1a2836; }
+#cards article:has(:disabled) canvas { filter: brightness(0.5) saturate(0.5) drop-shadow(0 4px 3px #050a12b3); }
+.panel > [data-onward="true"]::before { display: none; }
 #prize {
     display: flex;
     align-items: center;
@@ -641,8 +687,9 @@
 }
 @media (max-height: 700px) {
     #cards, #selection { gap: 6px; }
-    #cards article { padding: 6px; }
-    #cards h3 { font-size: 18px; }
+    #cards article { height: 138px; }
+    #cards article > div { padding-block: 5px; }
+    #cards h3 { font-size: 19px; }
     #cards small { font-size: 12px; }
 }
 
@@ -728,6 +775,11 @@
 @container (max-width: 292px) {
     #species { gap: 3px; margin-inline: -5px; }
     #species button { padding-inline: 0; font-size: 14px; }
+    #cards .people { display: none; }
+    #cards article { height: 116px; }
+    #cards article > div > div { gap: 6px; }
+    #cards :is(.prize, .time) { gap: 2px; font-size: 13px; }
+    #cards :is(.prize, .time)::before { width: 24px; }
     #upgrades .slot { --shop-icon-width: 40px; gap: 6px; }
     #upgrades .pips { --gem: 18px; }
     #upgrades button { min-width: 72px; font-size: 13px; padding-inline: 4px; }
