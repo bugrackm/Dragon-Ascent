@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { BREATH_FRAMES } from '../src/breath-frames.js';
 import { dragonPose, dragonSpritePlacement } from '../src/dragon.js';
 import { dragonSkin } from '../src/dragon-skins.js';
 import { parseParams } from '../src/params.js';
@@ -14,7 +15,7 @@ function canvas()
 
     gradient = { addColorStop() {} };
     ctx = {
-        images: [], labels: [], fills: 0, curves: 0, gradients: 0, positions: [],
+        images: [], labels: [], fills: 0, curves: 0, gradients: 0, positions: [], angles: [],
         save() {},
         restore() {},
         translate(x, y)
@@ -22,7 +23,10 @@ function canvas()
             ctx.positions.push([x, y]);
         },
         scale() {},
-        rotate() {},
+        rotate(angle)
+        {
+            ctx.angles.push(angle);
+        },
         transform() {},
         beginPath() {},
         closePath() {},
@@ -80,12 +84,13 @@ function trail(species)
     skin = dragonSkin(p);
     pose = dragonPose(game, p, 0.5);
     placement = dragonSpritePlacement(skin.frames[pose.frame], skin, p.rules.playerWidth);
-    draw = createChainTrail(ctx, { fire: 'fire', projectiles: 'projectiles', rocks: 'rocks', clouds: 'clouds', world: 'world' });
+    draw = createChainTrail(ctx, { breath: 'breath', projectiles: 'projectiles', rocks: 'rocks', clouds: 'clouds', world: 'world' });
 
     function paint(time, x, y)
     {
         ctx.images.length = 0;
         ctx.positions.length = 0;
+        ctx.angles.length = 0;
         ctx.fills = 0;
         draw(game, x, y, 0, time, pose, placement);
     }
@@ -105,7 +110,7 @@ test('each species draws bounded, deterministic painted pieces from behind the d
     let image;
     let before;
 
-    for ([species, atlas] of [['zeryn', 'fire'], ['orhun', 'rocks'], ['sema', 'clouds'], ['bora', 'projectiles']])
+    for ([species, atlas] of [['zeryn', 'breath'], ['orhun', 'rocks'], ['sema', 'clouds'], ['bora', 'projectiles']])
     {
         ({ ctx, paint } = trail(species));
         gradients = ctx.gradients;
@@ -131,6 +136,34 @@ test('each species draws bounded, deterministic painted pieces from behind the d
         assert.deepEqual(ctx.images, before);
         assert.equal(ctx.gradients, gradients);
     }
+});
+
+test('Zeryn leaves burning wisps that lie along the flight and cool from flame to smoke', () =>
+{
+    let ctx;
+    let game;
+    let paint;
+    let flight;
+    let i;
+    let image;
+    let angle;
+    let stages;
+
+    ({ ctx, game, paint } = trail('zeryn'));
+    flight = Math.atan2(game.player.vy, game.player.vx);
+    stages = new Set();
+    for (i = 0; i <= 120; i++)
+    {
+        paint(i / 120, 95 + i * 3, 600 - i * 10);
+        assert.equal(ctx.angles.length, ctx.images.length);
+        for (angle of ctx.angles)
+            assert.ok(Math.abs(angle - flight) < 0.6, 'a wisp stands ' + angle + ' off the flight ' + flight);
+        for (image of ctx.images)
+            stages.add(image[1] + ',' + image[2]);
+        if (i === 1)
+            assert.deepEqual([...stages], [BREATH_FRAMES.breath_0.x + ',' + BREATH_FRAMES.breath_0.y]);
+    }
+    assert.equal(stages.size, 6);
 });
 
 test('wrap, teleport and death break the ribbon without joining distant samples', () =>
