@@ -61,18 +61,6 @@
 
 .menu-actions::before { inset: 0; }
 
-.menu-icon {
-    flex: none;
-    width: var(--menu-icon-width);
-    aspect-ratio: 7 / 6;
-    background: url("./assets/hud/menu-icons.webp") left center / 600% 100% no-repeat;
-    filter: drop-shadow(0 2px 2px #060d16c0);
-}
-
-[data-action="settings"] .menu-icon { background-position-x: 20%; }
-#wardens .menu-icon { background-position-x: 40%; }
-#intro .menu-icon { background-position-x: 60%; }
-
 #wardens {
     --menu-icon-width: 47px;
     padding-block: 3px;
