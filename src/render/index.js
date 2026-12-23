@@ -68,7 +68,7 @@ function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_
     drawPlatform(ctx, atlas, region_atlas, item_atlas, platform, cameraY, time, p, platformDip(impact, platform));
   }
 
-  drawImpact(ctx, impact, game, x, feet, cameraY);
+  drawImpact(ctx, impact, game, cameraY);
   drawFlyingCoins(ctx, atlas, game, x, feet, cameraY, time);
   drawEnemies(ctx, atlas, game.tower.enemies, cameraY, viewHeight, time, p);
   draw_effects(game, x, feet, cameraY, alpha);

@@ -80,7 +80,7 @@ function paint(ctx, impact, game, time, reduced = false)
     stepImpact(impact, game, time, reduced);
     ctx.save();
     nudgeWorld(ctx, impact, game);
-    drawImpact(ctx, impact, game, game.player.x, game.player.y - game.cameraY, game.cameraY);
+    drawImpact(ctx, impact, game, game.cameraY);
     ctx.restore();
     assert.equal(ctx.depth, 0);
     return (ctx.calls);
@@ -195,7 +195,7 @@ test('wall speed drives wedge, inward chips and bounded camera recovery', () =>
     }
 });
 
-test('big jumps by height or speed widen the ring, trail three strokes and settle exactly', () =>
+test('big jumps by height or speed widen the ring and settle exactly', () =>
 {
     let ctx;
     let game;
@@ -214,8 +214,8 @@ test('big jumps by height or speed widen the ring, trail three strokes and settl
         impact = createImpact(ctx, 0);
         first = paint(ctx, impact, game, 1);
         assert.equal(impact.dy, 3);
-        assert.equal(countCalls(first, 'stroke'), impact.landing.count + 4);
-        assert.equal(countCalls(first, 'moveTo'), impact.landing.count * 2 + 3);
+        assert.equal(countCalls(first, 'stroke'), impact.landing.count + 2);
+        assert.equal(countCalls(first, 'moveTo'), impact.landing.count * 2);
         later = paint(ctx, impact, game, 1.1);
         assert.ok(impact.dy > 0 && impact.dy < 3);
         assert.ok(later.find(call => call[0] === 'ellipse')[3] > first.find(call => call[0] === 'ellipse')[3]);
@@ -223,6 +223,28 @@ test('big jumps by height or speed widen the ring, trail three strokes and settl
         assert.equal(impact.dy, 0);
         assert.ok(!paint(ctx, impact, game, 1.23).some(call => call[0] === 'ellipse'));
         assert.deepEqual(paint(ctx, impact, game, 1.36), []);
+    }
+});
+
+test('at the very edge of a platform the ring stays on the stone', () =>
+{
+    let ctx;
+    let game;
+    let impact;
+    let slab;
+    let side;
+    let ring;
+
+    ctx = recorder();
+    for (side of [0, 1])
+    {
+        game = landing();
+        slab = game.tower.platforms[1];
+        game.player.x = slab.x + side * slab.width;
+        game.pop = { tick: game.tick, gained: 3 };
+        impact = createImpact(ctx, 0);
+        ring = paint(ctx, impact, game, 1.19).find(call => call[0] === 'ellipse');
+        assert.ok(ring[1] - ring[3] >= slab.x - 1e-9 && ring[1] + ring[3] <= slab.x + slab.width + 1e-9);
     }
 });
 
@@ -377,7 +399,7 @@ test('overlapping impacts cover the viewport and stay within 24 shapes', () =>
             assert.ok(Math.abs(calls[0][1]) <= 2.5);
             assert.ok(calls[0][1] + calls[1][1] * width <= width + 2.5);
             assert.ok(calls[0][2] + calls[1][2] * height <= height + 3);
-            shapes = countCalls(calls, 'fillRect') + countCalls(calls, 'closePath') / 2 + 4;
+            shapes = countCalls(calls, 'fillRect') + countCalls(calls, 'closePath') / 2 + 1;
             assert.ok(shapes <= 24);
         }
     }

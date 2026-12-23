@@ -1,14 +1,14 @@
 import { clamp } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
 import { hashString, nextRandom } from '../rng.js';
-import { HUD, mixColor, zoneIdAtFloor } from '../theme.js';
+import { HUD, mixColor, zoneAtFloor, zoneIdAtFloor, zonePalette } from '../theme.js';
 import { platformPose } from '../world-sprites.js';
 import { platformX } from '../world/platforms.js';
 import { dustGradient } from './dust.js';
 
 const GROWTH = [0.6, 0.8, 1, 1.2];
 const SHAPE_LIMIT = 24;
-const BURST_EXTRAS = 7; // Two puffs, wedge, ring and three streaks.
+const BURST_EXTRAS = 4; // Two puffs, wedge and ring.
 const DIP = { time: 0.26, peak: 0.06, rebound: 0.17, overshoot: 0.17, soft: 5, hard: 7 };
 const SOFT_DROP = 0.25;
 const HARD_DROP = 2;
@@ -21,8 +21,9 @@ const LIFT = { min: 0.6, range: 0.55 };
 const SIZE = { min: 0.7, range: 0.5 };
 const PUFF = { time: 0.25, radius: 4.5, drift: 18, lift: 9, alpha: 0.8, start: 0.85, stretch: 0.75 };
 const WEDGE = { time: 0.12, height: 70, width: 17, ink: 2 };
-const RING = { time: 0.22, radius: 15, spread: 44, width: 4, aspect: 0.22 };
-const STREAK = { time: 0.15, length: 29, gap: 10, width: 2.4, outer: 0.65 };
+const RING = { time: 0.2, radius: 13, spread: 21, width: 3.4, aspect: 0.2 };
+const BIG_CHIPS = 1.45;
+const WALL_STONE = { fill: 0.3, light: 0.68 };
 const NUDGE = { time: 0.13, jump: 3, wall: 2.5, fast: 0.7 };
 const TIME_EPSILON = 1e-9;
 const CHIP_FACE = [-1, -0.3, -0.3, -1, 0.9, -0.55, 0.65, 0.7, -0.55, 0.85];
@@ -38,7 +39,7 @@ function createBurst(settings)
     for (i = 0; i < Math.round(settings.max * GROWTH[3]); i++)
         chips.push({ size: 0, vx: 0, vy: 0, spin: 0 });
     return ({
-        settings, chips, count: 0, tick: -Infinity, age: Infinity, x: 0, y: 0, scale: 1, side: 0,
+        settings, chips, count: 0, tick: -Infinity, age: Infinity, x: 0, y: 0, ring_x: 0, scale: 1, side: 0,
         floor: 0, backbone: false, big: false, growth: 1, depth: 0, speed: 0, light: '', fill: '',
     });
 }
@@ -116,7 +117,7 @@ function fallHeight(game, y)
 
 function land(burst, game)
 {
-    let p, jump, lag, x, platform, pose, drop, gained;
+    let p, jump, lag, x, platform, pose, drop, gained, chip, reach, center;
 
     p = game.params;
     jump = game.takeoff;
@@ -140,15 +141,24 @@ function land(burst, game)
     burst.floor = jump.floor;
     burst.backbone = platform.backbone;
     burst.x = x;
+    // At the very edge the ring stays on the stone.
+    reach = Math.min(platform.width / 2, (RING.radius + RING.spread) * GROWTH[p.dragonStage]);
+    center = platformX(platform, (jump.tick - 1) * p.rules.step) + platform.width / 2;
+    burst.ring_x = center + clamp(relativeX(x, center, p), reach - platform.width / 2, platform.width / 2 - reach);
     burst.y = platform.y;
     burst.light = pose.slab.light;
     burst.fill = mixColor(pose.slab.ink, burst.light, CHIP.tint);
     emit(burst, game, jump.tick, clamp((drop - SOFT_DROP) / (HARD_DROP - SOFT_DROP), 0, 1));
+    if (burst.big)
+    {
+        for (chip of burst.chips)
+            chip.vy *= BIG_CHIPS;
+    }
 }
 
 function hitWall(burst, game)
 {
-    let p, kick, speed;
+    let p, kick, speed, stone;
 
     p = game.params;
     kick = game.kick;
@@ -159,8 +169,9 @@ function hitWall(burst, game)
     burst.side = kick.side;
     burst.x = kick.side > 0 ? p.rules.width : 0;
     burst.y = kick.y - p.rules.playerHeight / 2;
-    burst.light = HUD.parchment;
-    burst.fill = HUD.fast;
+    stone = zonePalette(zoneAtFloor(game.floor, p).zone).wall;
+    burst.light = mixColor(stone, HUD.parchment, WALL_STONE.light);
+    burst.fill = mixColor(stone, HUD.parchment, WALL_STONE.fill);
     emit(burst, game, kick.tick, burst.speed);
 }
 
@@ -334,30 +345,18 @@ function outlinedStroke(ctx, width)
     ctx.strokeStyle = HUD.ink;
 }
 
-function drawJump(ctx, landing, x, feet, y)
+function drawRing(ctx, landing, y)
 {
-    let age, radius, length, offset, i;
+    let age, radius;
 
     age = landing.age / RING.time;
     radius = (RING.radius + RING.spread * age) * landing.growth;
     ctx.beginPath();
-    ctx.ellipse(landing.x, y, radius, radius * RING.aspect, 0, 0, Math.PI * 2);
+    ctx.ellipse(landing.ring_x, y, radius, radius * RING.aspect, 0, 0, Math.PI * 2);
     outlinedStroke(ctx, RING.width * (1 - age) * landing.growth);
-    if (landing.age >= STREAK.time)
-        return;
-    length = STREAK.length * landing.growth * (1 - landing.age / STREAK.time);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (i = -1; i <= 1; i++)
-    {
-        offset = i * STREAK.gap * landing.growth;
-        ctx.moveTo(x + offset, feet + STREAK.gap);
-        ctx.lineTo(x + offset, feet + STREAK.gap + length * (i ? STREAK.outer : 1));
-    }
-    outlinedStroke(ctx, STREAK.width * length / STREAK.length);
 }
 
-export function drawImpact(ctx, impact, game, x, feet, camera_y)
+export function drawImpact(ctx, impact, game, camera_y)
 {
     let landing, wall;
 
@@ -375,7 +374,7 @@ export function drawImpact(ctx, impact, game, x, feet, camera_y)
     ctx.strokeStyle = HUD.ink;
     ctx.lineJoin = 'round';
     if (landing.big && landing.age < RING.time)
-        drawJump(ctx, landing, x, feet, landing.y - camera_y + impact.dip);
+        drawRing(ctx, landing, landing.y - camera_y + impact.dip);
     if (wall.age < WEDGE.time)
         drawWedge(ctx, wall, camera_y);
     drawChips(ctx, landing, camera_y, game.params);
