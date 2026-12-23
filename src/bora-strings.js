@@ -1,5 +1,5 @@
 export const bora_tr = {
-    'dragon.power.bora': 'Şimşek Atılma · İvmen %25 artar. Bekçi dövüşlerinde atılma %30 daha hızlı dolar.',
+    'dragon.power.bora': 'Şimşek Atılma · İvmen %25 artar. Koruyucu dövüşlerinde atılma %30 daha hızlı dolar.',
     'bora.name': 'Tufryn',
     'bora.hatch': 'Ben {name}! Yarış nerede? Daha başlamadı, değil mi?',
     'bora.power': 'Şimşek Atılma! Bir baktın buradayım. Bir daha bak!',
