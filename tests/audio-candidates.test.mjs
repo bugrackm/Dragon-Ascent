@@ -57,7 +57,7 @@ test('every variant has deterministic valid layers at the limits of its state', 
     for (const [name, sound] of Object.entries(CATALOG))
     {
         expected = 'B';
-        if (name === 'jump' || name === 'wings')
+        if (name === 'jump' || name === 'wings' || name === 'wall_kick')
             expected = 'D';
         if (name === 'jump_big')
             expected = 'H';
@@ -84,6 +84,25 @@ test('every variant has deterministic valid layers at the limits of its state', 
         }
     }
     assert.deepEqual(recipe('toString'), []);
+});
+
+test('a wall hit is a low thud that grows with speed, with no bright noise', () =>
+{
+    let variant, soft, hard, layer;
+
+    for (variant of ['C', 'D', 'E'])
+    {
+        soft = recipe('wall_kick', { speed: 0 }, variant);
+        hard = recipe('wall_kick', { speed: 1 }, variant);
+        assert.equal(soft[0].wave, 'triangle');
+        assert.ok(soft[0].f1 < soft[0].f0 && soft[0].f0 < 200);
+        assert.ok(hard[0].f0 > soft[0].f0 && hard[0].dur > soft[0].dur);
+        for (layer of hard)
+        {
+            if (layer.kind === 'noise')
+                assert.ok(layer.filter.type === 'lowpass' && Math.max(layer.filter.f0, layer.filter.f1) <= 1300);
+        }
+    }
 });
 
 test('new jump candidates have distinct attacks and finish between jumps at three per second', () =>
