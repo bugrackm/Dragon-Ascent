@@ -90,6 +90,11 @@ test('wing summons render deterministically within 700 ms', () =>
     checkDuration('wings', 'CDE', 0.7);
 });
 
+test('wall thuds render deterministically within 250 ms', () =>
+{
+    checkDuration('wall_kick', 'CDE', 0.25);
+});
+
 test('all browser candidates meet class and peak targets in the Node dry estimate', () =>
 {
     let results, reference, target, error, levels, label, options;
@@ -108,7 +113,7 @@ test('all browser candidates meet class and peak targets in the Node dry estimat
             results.push({ sound, name, variant, levels });
         }
     }
-    assert.equal(results.length, 61);
+    assert.equal(results.length, 64);
     for (const result of results)
     {
         target = LEVEL_CLASSES[result.sound.class];

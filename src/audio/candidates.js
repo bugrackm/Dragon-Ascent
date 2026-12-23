@@ -1,5 +1,6 @@
 import { pentatonic } from './scale.js';
 import { launch, summon } from './flight.js';
+import { wallKick } from './impact.js';
 import { bandpass, bell, limit, lowpass, noise, pluck, tone } from './layers.js';
 
 function flap(start, gain)
@@ -175,15 +176,6 @@ function pickup(state, variant)
     }
     layers.push(noise(bandpass(2500, 5200), 0.14, 0.042, { start: 0.11, attack: 0.03 }));
     return (layers);
-}
-
-function wallKick()
-{
-    return ([
-        noise(bandpass(1200, 1050), 0.025, 0.28, { attack: 0.002, hold: 0.01 }),
-        tone('sine', 160, 108, 0.096, 0.09, { hold: 0.014 }),
-        tone('triangle', 710, 1600, 0.028, 0.05, { attack: 0.002, hold: 0.006 }),
-    ]);
 }
 
 function spring()
