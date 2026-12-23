@@ -12,7 +12,7 @@ function cardRow()
     return ({
         querySelector(selector)
         {
-            nodes[selector] ??= {};
+            nodes[selector] ??= { setAttribute(name, value) { this[name] = value; } };
             return (nodes[selector]);
         },
     });
@@ -26,6 +26,7 @@ test('atlas failure leaves three labelled cards without portraits', async (t) =>
     let row;
     let i;
     let labels;
+    let pending;
 
     globalThis.Image = class
     {
@@ -56,7 +57,9 @@ test('atlas failure leaves three labelled cards without portraits', async (t) =>
     save = loadSave();
     save.progress.bossUnlocked = true;
     labels = ['Requires Young', 'Requires Adolescent', 'Requires Legend'];
-    await showWardens(root, save, 'en');
+    pending = showWardens(root, save, 'en');
+    assert.equal(cards.children[0].querySelector('button').textContent, labels[0], 'cards wait for the boss art');
+    await pending;
     for (i = 0; i < labels.length; i++)
         assert.equal(cards.children[i].querySelector('button').textContent, labels[i]);
     labels = ['Genç evresi gerekir', 'Ergen evresi gerekir', 'Efsane evresi gerekir'];
@@ -80,6 +83,19 @@ test('atlas failure leaves three labelled cards without portraits', async (t) =>
     assert.equal(cards.children[0].querySelector('button').textContent, 'Dövüş');
     assert.equal(cards.children[1].querySelector('button').disabled, true);
     assert.equal(cards.children[1].querySelector('button').textContent, 'Önce bir öncekini yen');
+    assert.equal(cards.children[0].querySelector('.beaten').hidden, true);
+    assert.equal(cards.children[0].querySelector('.time').hidden, true);
+    save.progress.wardens = { meander: { beaten: true, bestTime: 41.23 } };
+    await showWardens(root, save, 'tr');
+    assert.equal(cards.children[0].querySelector('.beaten').hidden, false);
+    assert.equal(cards.children[0].querySelector('.beaten').textContent, 'Yenildi');
+    assert.equal(cards.children[0].querySelector('.time').hidden, false);
+    assert.equal(cards.children[0].querySelector('.time').textContent, '41.2 sn');
+    assert.equal(cards.children[0].querySelector('.time')['aria-label'], 'Süre: 41.2 sn');
+    assert.equal(cards.children[0].querySelector('.prize').textContent, '20');
+    assert.equal(cards.children[0].querySelector('.prize')['aria-label'], 'Ödül: 20 Ata pulu');
+    assert.equal(cards.children[1].querySelector('.beaten').hidden, true);
+    assert.equal(cards.children[1].querySelector('button').disabled, false);
     checkPainter(t);
 });
 

@@ -10,7 +10,8 @@ test('panel art keeps alpha and equal icon cells', async () =>
     let image;
 
     for ([name, width, height] of [['plaque', 760, 233], ['settings-icons', 6 * 112, 96],
-        ['menu-icons', 7 * 168, 144], ['shop-icons', 5 * 168, 144], ['gems', 72, 2 * 84], ['frame', 819, 798]])
+        ['menu-icons', 7 * 168, 144], ['shop-icons', 5 * 168, 144],
+        ['warden-icons', 5 * 112, 96], ['gems', 72, 2 * 84], ['frame', 819, 798]])
     {
         image = await readFile(new URL('../assets/hud/' + name + '.webp', import.meta.url));
         assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8X');
