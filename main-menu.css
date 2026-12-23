@@ -46,15 +46,75 @@
 }
 
 .menu-actions {
+    --panel-frame-width: 20px;
+    --menu-icon-width: 56px;
+    position: relative;
+    isolation: isolate;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-self: center;
     gap: clamp(6px, 1dvh, 10px);
-    width: min(94%, 336px);
-    padding: clamp(10px, 1.7dvh, 16px);
-    background: linear-gradient(#162137bf, #090f1dde);
-    border: 1px solid var(--rim);
-    border-radius: 14px;
-    box-shadow: inset 0 0 0 3px #10192291, inset 0 0 0 4px #d6ac654d, 0 6px 14px #070c17a8;
+    width: min(100%, 350px);
+    padding: 24px 25px 26px;
+    filter: drop-shadow(0 8px 9px #0b101787);
+}
+
+.menu-actions::before { inset: 0; }
+
+.menu-icon {
+    flex: none;
+    width: var(--menu-icon-width);
+    aspect-ratio: 7 / 6;
+    background: url("./assets/hud/menu-icons.webp") left center / 600% 100% no-repeat;
+    filter: drop-shadow(0 2px 2px #060d16c0);
+}
+
+[data-action="settings"] .menu-icon { background-position-x: 20%; }
+#wardens .menu-icon { background-position-x: 40%; }
+#intro .menu-icon { background-position-x: 60%; }
+
+/* Raised stone tablets: the panel's own slab, lit from above, with a worn brass edge. */
+#wardens, .menu-grid button {
+    border-color: #b98d45;
+    background:
+        linear-gradient(#a9c6d638, #6f8fa314 45%, #050c1759),
+        #2a3a4a url("./assets/hud/slab.webp") center / 260px;
+    box-shadow: inset 0 1px #cfe0e580, inset 0 0 0 2px #0f1a2499, inset 0 -4px #0d1723b3, 0 3px 4px #060d16cc;
+}
+
+#wardens {
+    --menu-icon-width: 47px;
+    padding-block: 3px;
+    font-size: 21px;
+}
+
+#wardens small {
+    display: block;
+    line-height: 1.1;
+    color: var(--gold);
+}
+
+/* Emerald studs in brass, matching the plaque and the buckle. */
+#main .primary::before, #main .primary::after {
+    width: 11px;
+    height: 11px;
+    border: 2px solid #7a4312;
+    background: linear-gradient(135deg, #9df2b8, #17905c 45%, #06492f);
+    box-shadow: 1px 1px #fff0bd;
+}
+
+.menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    gap: 7px;
+}
+
+.menu-grid button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 2px 8px;
+    font-size: 16px;
+    line-height: 1.2;
 }
 
 #main footer {
@@ -62,17 +122,22 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-evenly;
-    gap: 3px 8px;
+    gap: 2px 8px;
     color: var(--parchment);
-    padding-top: 4px;
-    font-size: clamp(12px, 4cqw, 15px);
+    font-size: clamp(12px, 3.9cqw, 15px);
 }
 
 @media (max-height: 700px) {
     #menus[data-screen="main"] { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
-    #main .primary { min-height: 48px; font-size: 22px; }
-    #main .menu-grid { gap: 6px; }
-    #main .menu-grid button { font-size: 14px; }
+    #main .primary { min-height: 48px; font-size: 22px; margin-bottom: 0; }
     #main header { margin-top: 0; }
-    .menu-actions { width: 100%; }
+    #main { gap: 8px; }
+    .menu-actions {
+        --panel-frame-width: 15px;
+        --menu-icon-width: 42px;
+        gap: 5px;
+        padding: 18px 19px 19px;
+    }
+    #main #wardens { --menu-icon-width: 38px; min-height: 44px; font-size: 18px; }
+    .menu-grid button { padding-block: 4px 5px; font-size: 14px; }
 }

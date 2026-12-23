@@ -280,7 +280,9 @@ function handleAction(flow, action, value, next_seed)
         if (game.state === 'ready' && action === 'start')
             return (start(flow, action));
     }
-    if (screen === 'main' && (action === 'climb' || action === 'tutorial'))
+    if (screen === 'main' && action === 'climb')
+        return (start(flow, action));
+    if (screen === 'settings' && flow.from === 'main' && action === 'tutorial')
         return (start(flow, action));
     if (screen === 'pause' && (action === 'escape' || action === 'resume'))
         return ({ ...flow, save: clearPendingRun(save), screen: 'play' });

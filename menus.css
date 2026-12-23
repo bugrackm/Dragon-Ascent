@@ -48,7 +48,7 @@
 }
 
 /* Keep the whole plaque in the scroll area. Only the stone starts below it. */
-.panel:not(#main)::before {
+.panel:not(#main)::before, .menu-actions::before {
     content: "";
     position: absolute;
     z-index: -1;
@@ -69,7 +69,7 @@
     pointer-events: none;
 }
 
-.panel:not(#main)::after {
+.panel:not(#main)::after, .menu-actions::after {
     content: "";
     position: absolute;
     bottom: -9px;
@@ -198,37 +198,6 @@
     background: linear-gradient(#334859, #1d2b39);
     box-shadow: inset 0 1px #94aabb75, inset 0 -3px #14202d, 0 2px 3px #0e1725b3;
     cursor: pointer;
-}
-
-.panel button svg {
-    position: absolute;
-    left: 20px;
-    width: 22px;
-    height: 22px;
-    stroke: var(--gold);
-    stroke-width: 1.65;
-    stroke-linejoin: round;
-    fill: none;
-}
-
-.menu-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: clamp(5px, 1.2vh, 10px);
-}
-
-.menu-grid button {
-    min-height: 44px;
-    padding: 5px 6px;
-    gap: 5px;
-    font-size: 16px;
-}
-
-.menu-grid button svg {
-    position: static;
-    flex: none;
-    width: 18px;
-    height: 18px;
 }
 
 .panel .primary, .choices [aria-pressed="true"] {
@@ -362,6 +331,9 @@
 [data-i18n="settings.music"]::before { background-position-x: 40%; }
 [data-i18n="settings.effects"]::before { background-position-x: 60%; }
 [data-i18n="settings.sound"]::before { background-position-x: 80%; }
+#replay-tutorial .setting-name::before {
+    background: url("./assets/hud/menu-icons.webp") 80% center / 600% 100% no-repeat;
+}
 #settings .danger::before { background-position-x: 100%; }
 
 .choices { display: flex; gap: 5px; }
@@ -374,7 +346,7 @@
 }
 
 #settings [data-action="language"] { width: clamp(44px, 18cqw, 54px); }
-#settings [data-action="sound"] { width: clamp(93px, 38cqw, 113px); }
+#settings [data-action="sound"], #settings [data-action="tutorial"] { width: clamp(93px, 38cqw, 113px); }
 #settings .choices [data-action="theme"] {
     flex: 1;
     padding-inline: 2px;
@@ -449,8 +421,11 @@
 
 #settings input:focus-visible { outline-offset: -2px; }
 
-@media (max-height: 740px) {
+@media (max-height: 920px) {
     #menus[data-screen="settings"] #menu-speech { display: none; }
+}
+
+@media (max-height: 740px) {
     #settings { --slot-gap: 5px; }
     .slot { padding-block: 3px; }
     .volume {
@@ -665,3 +640,9 @@
 #hatch > div { display: contents; }
 #hatch-name { grid-area: 1 / 1; }
 #hatch p { min-height: 3.54em; font-size: 19px; }
+
+@media (max-height: 700px) {
+    .setting-group h3 { display: none; }
+    #settings { --slot-gap: 3px; }
+    #settings .slot { padding-block: 2px; }
+}

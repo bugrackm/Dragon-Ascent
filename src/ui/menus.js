@@ -260,7 +260,10 @@ export function createMenus(root, dispatch, audio)
         if (flow.screen === 'dragon')
             showShop(root, save, lang, evolved);
         if (flow.screen === 'settings')
+        {
             showSettings(root, save.settings, lang);
+            root.querySelector('#replay-tutorial').hidden = flow.from !== 'main';
+        }
         if (flow.screen === 'over')
             showResult(root, flow);
         if (changed)

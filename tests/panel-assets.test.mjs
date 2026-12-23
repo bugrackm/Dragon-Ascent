@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-test('panel art keeps alpha and six equal settings sprite cells', async () =>
+test('panel art keeps alpha and equal icon cells', async () =>
 {
     let name;
     let width;
     let height;
     let image;
 
-    for ([name, width, height] of [['plaque', 760, 233], ['settings-icons', 6 * 112, 96], ['frame', 819, 798]])
+    for ([name, width, height] of [['plaque', 760, 233], ['settings-icons', 6 * 112, 96],
+        ['menu-icons', 6 * 168, 144], ['frame', 819, 798]])
     {
         image = await readFile(new URL('../assets/hud/' + name + '.webp', import.meta.url));
         assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8X');

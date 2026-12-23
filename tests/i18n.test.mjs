@@ -248,3 +248,12 @@ test('the dictionaries match the keys used by game markup, source and dynamic lo
     for (lang of LANGUAGES)
         assert.deepEqual(new Set(Object.keys(STRINGS[lang])), names);
 });
+
+test('Turkish calls the bosses Koruyucu everywhere', () =>
+{
+    let key;
+
+    assert.equal(STRINGS.tr['menu.wardens'], 'Koruyucular');
+    for (key of Object.keys(STRINGS.tr))
+        assert.doesNotMatch(STRINGS.tr[key], /bekçi/i, key);
+});
