@@ -5,6 +5,8 @@ const IGNITE = 0.25;
 export const EXTINGUISH = 0.3;
 const SPACING = 22.5;
 const TONGUE_TIME = 0.6;
+// Longer than the slowest spark's life, so every spark on screen was born after ignition.
+export const FIRE_RISE_TIME = 2.4;
 
 function smooth(value)
 {
@@ -148,6 +150,20 @@ export function fireLayout(width, back)
     return (flames);
 }
 
+// Flames catch one after another; each one licks slightly past its height before settling.
+export function flameRise(age, phase)
+{
+    let t;
+
+    t = clamp((age - 0.25 - phase * 0.16) / 1.15, 0, 1) - 1;
+    return (Math.max(0, 1 + 2.2 * t * t * t + 1.2 * t * t));
+}
+
+export function fireBedRise(age)
+{
+    return (smooth(age / 1.4));
+}
+
 export function fireFrameIndex(time, phase)
 {
     return (Math.floor(time / 0.08 + phase) % 6);
@@ -174,7 +190,7 @@ export function createEmber(width)
     });
 }
 
-function stepTongues(ember, seed)
+function stepTongues(ember, seed, age)
 {
     let i;
     let tongue;
@@ -193,13 +209,13 @@ function stepTongues(ember, seed)
         tongue.x = 20 + (ember.width - 40) * sample(seed, i, cycle);
         tongue.height = 44 * (1 + rise * 0.8) * (1 + 0.24 * ember.intensity);
         tongue.frame = fireFrameIndex(ember.clock, i * 1.7);
-        tongue.alpha = smooth(rise);
+        tongue.alpha = smooth(rise) * smooth((age - 1.4) / 0.8);
         if (i >= 2)
             tongue.alpha *= ember.intensity;
     }
 }
 
-function stepEmbers(ember, seed)
+function stepEmbers(ember, seed, age)
 {
     let i;
     let spark;
@@ -221,10 +237,12 @@ function stepEmbers(ember, seed)
         spark.alpha = Math.sin(Math.PI * t);
         if (i >= 12)
             spark.alpha *= ember.intensity;
+        if (age < FIRE_RISE_TIME && cycle === Math.floor(i * 0.618))
+            spark.alpha = 0;
     }
 }
 
-export function stepEmber(ember, time, danger, hurry, seed)
+export function stepEmber(ember, time, danger, hurry, seed, age = Infinity)
 {
     let dt;
     let target;
@@ -244,6 +262,6 @@ export function stepEmber(ember, time, danger, hurry, seed)
     // Integrate speed instead of rescaling elapsed time when the warning changes.
     ember.clock += dt * (1 + ember.intensity * 0.55);
     ember.time = time;
-    stepTongues(ember, seed);
-    stepEmbers(ember, seed);
+    stepTongues(ember, seed, age);
+    stepEmbers(ember, seed, age);
 }

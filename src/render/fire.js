@@ -1,5 +1,5 @@
 import { FIRE_FRAMES } from '../fire-frames.js';
-import { createEmber, fireFrameIndex, stepEmber } from '../fire-motion.js';
+import { createEmber, fireBedRise, fireFrameIndex, flameRise, stepEmber } from '../fire-motion.js';
 import { drawFrame } from './sprites.js';
 
 export { fireFrameIndex, fireLayout } from '../fire-motion.js';
@@ -17,8 +17,9 @@ function fireFrames(layer)
 
 export const FRONT_FRAMES = fireFrames('front');
 const BACK_FRAMES = fireFrames('back');
+const BED_DEPTH = 48;
 
-function drawRow(ctx, atlas, flames, frames, base_y, height, clock, intensity)
+function drawRow(ctx, atlas, flames, frames, base_y, height, clock, intensity, age)
 {
     let i;
     let flame;
@@ -29,8 +30,8 @@ function drawRow(ctx, atlas, flames, frames, base_y, height, clock, intensity)
     for (i = 0; i < flames.length; i++)
     {
         flame = flames[i];
-        h = flame.height * (1 + 0.24 * intensity);
-        if (base_y - h >= height || base_y <= 0)
+        h = flame.height * (1 + 0.24 * intensity) * flameRise(age, flame.phase);
+        if (h <= 0 || base_y - h >= height || base_y <= 0)
             continue;
         frame = frames[fireFrameIndex(clock, flame.phase)];
         left = flame.left;
@@ -58,7 +59,7 @@ function drawTongues(ctx, atlas, tongues, base_y, height)
     ctx.globalAlpha = 1;
 }
 
-function drawShimmer(ctx, ember)
+function drawShimmer(ctx, ember, bed)
 {
     let i;
     let x;
@@ -74,7 +75,7 @@ function drawShimmer(ctx, ember)
         wave = 4 * Math.sin(phase);
         x = ember.width * (i + 0.5) / 3 + 26 * Math.cos(phase * 0.6);
         y = -83 - 16 * ember.intensity + wave;
-        ctx.globalAlpha = 0.1 + 0.06 * Math.cos(phase);
+        ctx.globalAlpha = (0.1 + 0.06 * Math.cos(phase)) * bed;
         ctx.beginPath();
         ctx.moveTo(x - 42, y);
         ctx.bezierCurveTo(x - 20, y - wave, x + 20, y + wave, x + 42, y);
@@ -141,14 +142,18 @@ export function createRisingFire(ctx, atlas, width, spark_glow = '#ffcf65')
     lip.addColorStop(0.6, '#ffac24');
     lip.addColorStop(1, '#e7551800');
 
-    return (function drawRisingFire(height, line, time, danger = 0, hurry = false, seed = 0)
+    return (function drawRisingFire(height, line, time, danger = 0, hurry = false, seed = 0, age = Infinity)
     {
         let breath;
+        let bed;
 
         if (line - 140 >= height)
             return;
-        stepEmber(ember, time, danger, hurry, seed);
+        stepEmber(ember, time, danger, hurry, seed, age);
         breath = Math.sin(time * 2.1);
+        // Only the picture starts below the edge; the death line itself never moves.
+        bed = fireBedRise(age);
+        line += (1 - bed) * BED_DEPTH;
         ctx.save();
         ctx.translate(0, line);
         if (line - 36 < height)
@@ -156,20 +161,20 @@ export function createRisingFire(ctx, atlas, width, spark_glow = '#ffcf65')
             ctx.fillStyle = body;
             ctx.fillRect(0, -36, width, height - line + 36);
         }
-        ctx.globalAlpha = 0.62 + 0.1 * breath + 0.28 * ember.intensity;
+        ctx.globalAlpha = (0.62 + 0.1 * breath + 0.28 * ember.intensity) * bed;
         ctx.fillStyle = glow;
         ctx.fillRect(0, -140, width, 164);
         ctx.translate(0, -line);
         ctx.globalAlpha = 1;
         // Grow from fixed bases so the danger boundary never moves with the animation.
-        drawRow(ctx, atlas, ember.back, BACK_FRAMES, line - 12, height, ember.clock * 0.64, ember.intensity);
-        drawRow(ctx, atlas, ember.front, FRONT_FRAMES, line - 10, height, ember.clock, ember.intensity);
+        drawRow(ctx, atlas, ember.back, BACK_FRAMES, line - 12, height, ember.clock * 0.64, ember.intensity, age);
+        drawRow(ctx, atlas, ember.front, FRONT_FRAMES, line - 10, height, ember.clock, ember.intensity, age);
         drawTongues(ctx, atlas, ember.tongues, line - 10, height);
         ctx.translate(0, line);
         ctx.fillStyle = lip;
         ctx.fillRect(0, -25, width, 25);
         drawParticles(ctx, ember.sparks, spark_glow, 0, 0, 1.5);
-        drawShimmer(ctx, ember);
+        drawShimmer(ctx, ember, bed);
         ctx.restore();
     });
 }
