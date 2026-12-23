@@ -23,15 +23,21 @@ def save(frame, name):
     print(path.name, frame.size, path.stat().st_size)
 
 
-def sliceIcons(sheet, cell):
+def cutIcons(sheet):
     side = sheet.width // 3
     if sheet.size != (3 * side, 2 * side):
         sys.exit("Expected a 3 by 2 grid of square cells")
-    strip = Image.new("RGBA", (6 * cell[0], cell[1]))
+    icons = []
     for i in range(6):
         x = i % 3 * side
         y = i // 3 * side
-        icon = trim(sheet.crop((x, y, x + side, y + side)))
+        icons.append(trim(sheet.crop((x, y, x + side, y + side))))
+    return (icons)
+
+
+def iconStrip(icons, cell):
+    strip = Image.new("RGBA", (len(icons) * cell[0], cell[1]))
+    for i, icon in enumerate(icons):
         icon.thumbnail(cell, Image.Resampling.LANCZOS)
         left = i * cell[0] + (cell[0] - icon.width) // 2
         strip.paste(icon, (left, (cell[1] - icon.height) // 2))
@@ -46,9 +52,9 @@ def main():
         plaque.thumbnail((760, plaque.height), Image.Resampling.LANCZOS)
         save(plaque, "plaque.webp")
     with Image.open(sys.argv[2]) as source:
-        save(sliceIcons(source.convert("RGBA"), SETTINGS_CELL), "settings-icons.webp")
+        save(iconStrip(cutIcons(source.convert("RGBA")), SETTINGS_CELL), "settings-icons.webp")
     with Image.open(sys.argv[3]) as source:
-        save(sliceIcons(source.convert("RGBA"), MENU_CELL), "menu-icons.webp")
+        save(iconStrip(cutIcons(source.convert("RGBA")), MENU_CELL), "menu-icons.webp")
 
 
 if __name__ == "__main__":

@@ -100,14 +100,16 @@
       </div>
     </template>
     <template id="ability">
-      <div class="ability">
+      <div class="ability slot">
+        <i class="shop-icon" aria-hidden="true"></i>
         <span></span>
         <div class="track" aria-hidden="true"><div></div><div></div></div>
         <small></small>
       </div>
     </template>
     <template id="upgrade">
-      <div class="pair">
+      <div class="slot pair">
+        <i class="shop-icon" aria-hidden="true"></i>
         <div><span></span><div class="pips" role="img"></div></div>
         <button data-action="upgrade">
           <canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span>
@@ -188,15 +190,20 @@
         <h2 id="dragon-title" data-i18n="dragon.title"></h2>
         <span class="wallet"><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span></span>
         <div id="species"></div>
-        <div class="crest"><img alt="" draggable="false"></div>
-        <div><h3 id="stage-name"></h3><span id="stage-number"></span></div>
+        <div class="crest">
+          <img alt="" draggable="false">
+          <div>
+            <h3 id="stage-name"></h3>
+            <div class="pips" id="stage-number" role="img"></div>
+          </div>
+        </div>
         <div id="abilities"></div>
         <button class="primary" data-action="evolve">
           <span data-i18n="dragon.evolve"></span>
           <canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span id="cost"></span>
         </button>
         <small id="poor" data-i18n="dragon.poor"></small>
-        <p id="legend" data-i18n="dragon.max" hidden></p>
+        <p id="legend" class="divider" data-i18n="dragon.max" hidden></p>
         <div class="meander" aria-hidden="true"></div>
         <h3 data-i18n="dragon.upgrades"></h3>
         <div id="upgrades"></div>

@@ -1,3 +1,4 @@
+import { STAGES } from '../evolution.js';
 import { translate } from '../i18n.js';
 import { setPortrait } from '../render/recolour.js';
 import { available, SPECIES } from '../species.js';
@@ -80,20 +81,24 @@ function showAbility(element, bar, lang)
     element.querySelector('small').textContent = label;
 }
 
+function showPips(pips, level, max, label)
+{
+    pips.style.setProperty('--level', level);
+    pips.style.setProperty('--max', max);
+    pips.setAttribute('aria-label', label);
+}
+
 function showUpgrade(element, upgrade, lang)
 {
     let button;
-    let pips;
     let level;
     let name;
     let price;
 
     name = translate(lang, upgrade.nameKey);
-    level = translate(lang, 'dragon.level', upgrade);
+    level = translate(lang, 'dragon.level', { n: upgrade.level, max: upgrade.max });
     element.querySelector('span').textContent = name;
-    pips = element.querySelector('.pips');
-    pips.textContent = upgrade.pips;
-    pips.setAttribute('aria-label', level);
+    showPips(element.querySelector('.pips'), upgrade.level, upgrade.max, level);
     button = element.querySelector('button');
     button.dataset.value = upgrade.id;
     button.disabled = upgrade.disabled;
@@ -120,6 +125,7 @@ export function showShop(root, save, lang, evolved)
     max = model.price === null;
     portrait = root.querySelector('#dragon .crest img');
     setPortrait(portrait, save.dragon.selected, model.stage.index);
+    root.querySelector('#dragon .crest').dataset.species = save.dragon.selected;
     if (evolved && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     {
         portrait.animate([
@@ -129,7 +135,8 @@ export function showShop(root, save, lang, evolved)
         ], { duration: 660 });
     }
     root.querySelector('#stage-name').textContent = translate(lang, model.stage.nameKey);
-    root.querySelector('#stage-number').textContent = translate(lang, 'dragon.stage', { n: model.stage.index + 1 });
+    showPips(root.querySelector('#stage-number'), model.stage.index + 1, STAGES.length,
+        translate(lang, 'dragon.stage', { n: model.stage.index + 1 }));
     for (i = 0; i < model.bars.length; i++)
     {
         element = row(root, '#ability', '#abilities', i);
