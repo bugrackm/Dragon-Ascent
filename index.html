@@ -110,14 +110,17 @@
     </template>
     <template id="warden-card">
       <article>
-        <canvas width="176" height="176" aria-hidden="true"></canvas>
+        <canvas width="360" height="320" aria-hidden="true"></canvas>
         <div>
           <h3></h3>
           <small class="people"></small>
-          <small class="prize"></small>
-          <small class="beaten"></small>
+          <div>
+            <small class="prize" role="img"></small>
+            <small class="time" role="img"></small>
+          </div>
+          <button data-action="fight"></button>
         </div>
-        <button data-action="fight"></button>
+        <small class="beaten"></small>
       </article>
     </template>
     <div id="menus" hidden>
