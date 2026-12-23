@@ -1,0 +1,82 @@
+:root {
+    /* Keep durations in milliseconds for the frame loop and Web Animations. */
+    --panel: 240ms;
+    --stagger: 35ms;
+    --button-step: 45ms;
+    --return: 150ms;
+    --press: 60ms;
+    --release: 180ms;
+    --leave: 170ms;
+    --flight: 400ms;
+    --fall: 420ms;
+    --count: 500ms;
+    --earned: 250ms;
+    --total: 250ms;
+    --stamp: 300ms;
+    --burst: 510ms;
+    --bump: 200ms;
+    --evolution: 660ms;
+    --settle: cubic-bezier(.22, .85, .32, 1.13);
+}
+
+#menus[data-leaving], #menus[data-leaving] * {
+    pointer-events: none;
+}
+
+#menus[data-falling] {
+    opacity: 0;
+}
+
+#result, #earned, #total, #fight-time, #prize {
+    font-variant-numeric: tabular-nums;
+}
+
+#record, #time-record, #longest-chain {
+    position: relative;
+}
+
+#time-record {
+    font-size: 22px;
+}
+
+.record-shard {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 5px;
+    height: 10px;
+    margin: -5px 0 0 -2px;
+    border-radius: 70% 0;
+    background: #77fac1;
+    pointer-events: none;
+}
+
+.record-shard:nth-child(even) {
+    background: #ffdc77;
+}
+
+#longest-chain .record-shard {
+    width: 4px;
+    height: 7px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    button {
+        transition: transform var(--release) cubic-bezier(.2, 1.6, .4, 1);
+    }
+
+    #stage button:enabled:active {
+        transform: translateY(2px) scale(.96);
+        transition: transform var(--press) ease-out;
+    }
+}
+
+#mute-sound:active::before, #pause-run:active::before {
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #stage button:enabled:active {
+        transform: none;
+    }
+}

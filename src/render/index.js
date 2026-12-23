@@ -1,3 +1,5 @@
+import { motionSettings } from '../ui/motion.js';
+import { createScreenFade } from './screen-fade.js';
 import { createBossPainter, loadBossArt } from './boss/index.js';
 import { loadDragon } from './recolour.js';
 import { dragonSkin } from '../dragon-skins.js';
@@ -9,7 +11,7 @@ import { hashString } from '../rng.js';
 import { deathLineAt } from '../fire-warning.js';
 import { tutorialPaused } from '../tutorial.js';
 import { KICK_TIME } from '../game.js';
-import { translate } from '../i18n.js';
+import { createCounters } from '../ui/counters.js';
 import { clamp, tuningEntries, wingThreshold } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
 import { zoneAtCamera } from '../theme.js';
@@ -167,6 +169,9 @@ export function renderSpeed(fill, velocity, max_speed, threshold)
 
 export async function createRenderer(canvas, p, opening_y, fire_preview, lang, mode)
 {
+  let motion;
+  let fade;
+  let counters;
   let requested_skin;
   let draw_menu;
   let in_menu;
@@ -209,10 +214,10 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   get_dragon_atlas = createDragonAtlasCache();
   draw_dragon = createDragonPainter(p, skin, dragon_atlas, draw_chain_trail, get_dragon_atlas);
   const draw_fire = createRisingFire(ctx, fire_atlas, p.rules.width, spark_glow);
-  const floor = document.querySelector('#floor');
   const hurry = document.querySelector('#hurry');
-  const coins = document.querySelector('#coins');
-  const coin_count = document.querySelector('#coin-count');
+  motion = motionSettings(document);
+  fade = createScreenFade(ctx, motion);
+  counters = createCounters(document, motion);
   const fill = document.querySelector('#speed-fill');
   const mark = document.querySelector('#speed-mark');
   const status = document.querySelector('#status');
@@ -271,6 +276,8 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     next = dragonSkin(game.params);
     if (next !== requested_skin)
       changeStage(game.params, next);
+    if (paused || menu_theme)
+      fade.clear();
     if (menu_theme)
     {
       draw_menu ??= createMenuPainter(ctx, game.seed);
@@ -287,6 +294,8 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     }
     if (in_menu)
     {
+      if (!paused && game.state === 'running')
+        fade.capture();
       in_menu = false;
       draw_menu(null);
     }
@@ -301,6 +310,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       draw_sky = null;
       draw_boss ??= createBossPainter(ctx, cache, item_atlas, fire_atlas, spark_glow, get_dragon_atlas);
       draw_boss(game, lang, skin, dragon, frame_dt);
+      fade.draw(frame_dt);
       return;
     }
     if (!draw_sky)
@@ -335,15 +345,9 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     }
     const activeEffects = renderEffects(effectsHud, game);
     drawChainHud(ctx, game, alpha, lang);
+    fade.draw(frame_dt);
     render_inventory(game.inventory, !paused && game.state === 'running', lang);
-    if (floor.textContent !== String(game.floor))
-      floor.textContent = String(game.floor);
-    if (coin_count.textContent !== String(game.coins))
-    {
-      coin_count.textContent = String(game.coins);
-      coins.dataset.i18nN = coin_count.textContent;
-      coins.setAttribute('aria-label', translate(lang, 'aria.coins', { n: game.coins }));
-    }
+    counters(game, lang);
     hidden = paused || game.state !== 'running' || game.tick >= game.scroll.hurryUntil;
     if (hurry.hidden !== hidden)
       hurry.hidden = hidden;

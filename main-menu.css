@@ -1,10 +1,10 @@
-#menus[data-screen="main"] {
+#menus:is([data-screen="main"], [data-leaving="main"]) {
     background: linear-gradient(transparent 60%, #080e1b4d);
     container-type: inline-size;
     padding-bottom: max(3dvh, env(safe-area-inset-bottom));
 }
 
-#menus[data-screen="main"] #menu-speech {
+#menus:is([data-screen="main"], [data-leaving="main"]) #menu-speech {
     min-height: max(74px, 9dvh);
 }
 
@@ -98,7 +98,7 @@
 }
 
 @media (max-height: 700px) {
-    #menus[data-screen="main"] { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+    #menus:is([data-screen="main"], [data-leaving="main"]) { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
     #main .primary { min-height: 48px; font-size: 22px; margin-bottom: 0; }
     #main header { margin-top: 0; }
     #main { gap: 8px; }
