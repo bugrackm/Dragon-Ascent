@@ -329,7 +329,8 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       death_line_y -= 140;
     if (fire_preview || (!game.grounded && !game.tutorial))
     {
-      draw_fire(game.viewHeight, death_line_y, fire_time, game.danger, game.tick < game.scroll.hurryUntil, fire_seed);
+      draw_fire(game.viewHeight, death_line_y, fire_time, game.danger, game.tick < game.scroll.hurryUntil, fire_seed,
+        fire_preview ? Infinity : fire_time);
       draw_warning(game.warning, game.viewHeight, time);
     }
     const activeEffects = renderEffects(effectsHud, game);
