@@ -228,12 +228,22 @@ export function createMenus(root, dispatch, audio)
         let wallet;
         let changed;
         let evolved;
+        let hidden;
+        let disabled;
 
         game = flow.game;
-        pause.hidden = flow.screen !== 'play' || game.state !== 'running';
-        skip.hidden = pause.hidden || !game.tutorial;
+        hidden = flow.screen !== 'play' || game.state !== 'running';
+        if (pause.hidden !== hidden)
+            pause.hidden = hidden;
+        hidden = hidden || !game.tutorial;
+        if (skip.hidden !== hidden)
+            skip.hidden = hidden;
         if (flow.screen === 'over')
-            again.disabled = !canRetry(game);
+        {
+            disabled = !canRetry(game);
+            if (again.disabled !== disabled)
+                again.disabled = disabled;
+        }
         if (screen === flow.screen && save === flow.save && lang === flow.lang)
             return;
         changed = screen !== flow.screen;

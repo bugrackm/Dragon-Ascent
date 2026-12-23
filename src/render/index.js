@@ -100,37 +100,69 @@ function createEffectsHud(atlas)
   {
     effect = document.querySelector(`#effect-${kind}`);
     setEffectIcon(effect.firstElementChild, atlas, kind);
-    hud[kind] = effect;
+    hud[kind] = { icon: effect, bar: effect.lastElementChild.firstElementChild.style, scale: null };
   }
   return (hud);
 }
 
-function renderEffects(hud, game) {
-  const { fireUntil, tick, params: p } = game;
-  const active = game.state === 'running';
-  const timers = [
+function renderEffects(hud, game)
+{
+  let fire_until;
+  let tick;
+  let p;
+  let active;
+  let timers;
+  let labels;
+  let kind;
+  let seconds;
+  let total;
+  let effect;
+  let hidden;
+  let scale;
+
+  ({ fireUntil: fire_until, tick, params: p } = game);
+  active = game.state === 'running';
+  timers = [
     ['boost', game.player.boostLeft, p.boost[1]],
     ['magnet', (game.effects.magnetUntil - tick) * p.rules.step, p.magnetTime],
-    ['fire', (fireUntil - tick) * p.rules.step, p.fireTime],
+    ['fire', (fire_until - tick) * p.rules.step, p.fireTime],
   ];
-  const labels = [];
-  for (const [kind, seconds, total] of timers) {
-    const icon = hud[kind];
-    icon.hidden = !active || seconds <= 1e-9;
-    if (icon.hidden) continue;
-    icon.lastElementChild.firstElementChild.style.transform = `scaleX(${clamp(seconds / total, 0, 1)})`;
-    labels.push(`${kind} ${seconds.toFixed(1)}s`);
+  if (p.debug)
+    labels = [];
+  for ([kind, seconds, total] of timers)
+  {
+    effect = hud[kind];
+    hidden = !active || seconds <= 1e-9;
+    if (effect.icon.hidden !== hidden)
+      effect.icon.hidden = hidden;
+    if (hidden)
+      continue;
+    scale = clamp(seconds / total, 0, 1);
+    if (effect.scale !== scale)
+    {
+      effect.bar.transform = `scaleX(${scale})`;
+      effect.scale = scale;
+    }
+    if (labels)
+      labels.push(`${kind} ${seconds.toFixed(1)}s`);
   }
-  return labels.join(', ') || 'none';
+  if (labels)
+    return (labels.join(', ') || 'none');
 }
 
 export function renderSpeed(fill, velocity, max_speed, threshold)
 {
   let speed;
+  let fraction;
+  let fast;
 
   speed = Math.abs(velocity);
-  fill.style.setProperty('--speed', clamp(speed / max_speed, 0, 1));
-  fill.classList.toggle('fast', speed >= threshold);
+  fraction = String(clamp(speed / max_speed, 0, 1));
+  fast = speed >= threshold;
+  if (fill.style.getPropertyValue('--speed') !== fraction)
+    fill.style.setProperty('--speed', fraction);
+  if (fill.classList.contains('fast') !== fast)
+    fill.classList.toggle('fast', fast);
 }
 
 export async function createRenderer(canvas, p, opening_y, fire_preview, lang, mode)
@@ -233,6 +265,8 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     let death_line_y;
     let next;
     let dpr;
+    let hidden;
+    let stats_text;
 
     next = dragonSkin(game.params);
     if (next !== requested_skin)
@@ -243,7 +277,8 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       if (!in_menu)
       {
         in_menu = true;
-        status.hidden = true;
+        if (!status.hidden)
+          status.hidden = true;
         render_inventory(game.inventory, false, language);
       }
       dpr = Math.min(window.devicePixelRatio || 1, p.rules.maxDpr);
@@ -308,10 +343,14 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       coins.dataset.i18nN = coin_count.textContent;
       coins.setAttribute('aria-label', translate(lang, 'aria.coins', { n: game.coins }));
     }
-    hurry.hidden = paused || game.state !== 'running' || game.tick >= game.scroll.hurryUntil;
+    hidden = paused || game.state !== 'running' || game.tick >= game.scroll.hurryUntil;
+    if (hurry.hidden !== hidden)
+      hurry.hidden = hidden;
     renderSpeed(fill, game.player.vx, p.maxSpeed, threshold);
 
-    status.hidden = paused || game.state !== 'ready';
+    hidden = paused || game.state !== 'ready';
+    if (status.hidden !== hidden)
+      status.hidden = hidden;
 
     if (p.debug) {
       if (frame_dt > 0 && !paused) {
@@ -328,7 +367,9 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
           : '–';
         const next = nextIntroduction(game.floor, p.rules);
         const introduction = next ? `${next.type} (floor ${next.floor})` : 'all introduced';
-        stats.textContent = `vx ${game.player.vx.toFixed(0)}  vy ${game.player.vy.toFixed(0)}\nJump ${lastJump}\nScroll ${game.scroll.speed.toFixed(1)} u/s · Frame p95 ${p95} ms\nSeed ${game.seed || '(empty)'}\nNext platform: ${introduction}\nEffects: ${activeEffects}\nEnemies: ${game.tower.enemies.length}`;
+        stats_text = `vx ${game.player.vx.toFixed(0)}  vy ${game.player.vy.toFixed(0)}\nJump ${lastJump}\nScroll ${game.scroll.speed.toFixed(1)} u/s · Frame p95 ${p95} ms\nSeed ${game.seed || '(empty)'}\nNext platform: ${introduction}\nEffects: ${activeEffects}\nEnemies: ${game.tower.enemies.length}`;
+        if (stats.textContent !== stats_text)
+          stats.textContent = stats_text;
       }
     }
   });

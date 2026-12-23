@@ -420,3 +420,61 @@ test('Settings offers the tutorial only when opened from the main menu', async (
     menuClick(ui.root, 'settings');
     assert.equal(row.hidden, true);
 });
+
+test('unchanged menu frames do not write pause, skip or retry controls', async t =>
+{
+    let ui;
+    let render;
+    let flow;
+    let game;
+    let writes;
+    let selector;
+    let field;
+    let node;
+
+    function watch(control, property)
+    {
+        let value;
+
+        value = control[property];
+        Object.defineProperty(control, property, {
+            get()
+            {
+                return (value);
+            },
+            set(next)
+            {
+                value = next;
+                writes.push([property, next]);
+            },
+        });
+    }
+
+    ui = await boot(t, '?seed=menu-writes', returningStorage());
+    render = createMenus(ui.root, () => {});
+    game = { state: 'running', tutorial: {}, mode: 'normal', coins: 0, floor: 1,
+        params: { rules: { step: 1 / 120, retryDelay: 1 } } };
+    flow = { screen: 'play', game, lang: 'en', save: loadSave() };
+    writes = [];
+    for ([selector, field] of [['#pause-run', 'hidden'], ['#skip-tutorial', 'hidden'],
+        ['#over [data-action="again"]', 'disabled']])
+    {
+        node = ui.root.querySelector(selector);
+        watch(node, field);
+    }
+    render(flow);
+    writes.length = 0;
+    render(flow);
+    assert.deepEqual(writes, []);
+    game.state = 'dead';
+    game.deadTicks = 0;
+    flow.screen = 'over';
+    render(flow);
+    assert.deepEqual(writes, [['hidden', true], ['hidden', true], ['disabled', true]]);
+    writes.length = 0;
+    render(flow);
+    assert.deepEqual(writes, []);
+    game.deadTicks = 120;
+    render(flow);
+    assert.deepEqual(writes, [['disabled', false]]);
+});

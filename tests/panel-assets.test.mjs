@@ -36,11 +36,19 @@ test('the HUD clips speed by magnitude and lights up at the wing threshold', () 
             {
                 this[name] = String(value);
             },
+            getPropertyValue(name)
+            {
+                return (this[name] ?? '');
+            },
         },
         classList: {
             toggle(name, active)
             {
                 this[name] = active;
+            },
+            contains(name)
+            {
+                return (this[name] ?? false);
             },
         },
     };
@@ -49,7 +57,7 @@ test('the HUD clips speed by magnitude and lights up at the wing threshold', () 
     {
         renderSpeed(fill, velocity, 100, 50);
         assert.equal(fill.style['--speed'], String(fraction));
-        assert.equal(fill.classList.fast, fast);
+        assert.equal(fill.classList.contains('fast'), fast);
     }
 });
 
