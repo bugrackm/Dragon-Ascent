@@ -170,6 +170,7 @@ export function shakeArena(ctx, game)
     offset = 4 * Math.cos(age * 98) * (1 - age / 0.15);
     ctx.translate(0, offset - 4);
     ctx.scale(1, 1 + 8 / game.viewHeight);
+    return (true);
 }
 
 export function createRigPainter(ctx, atlas, flash, projectiles)

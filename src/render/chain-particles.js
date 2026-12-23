@@ -59,8 +59,9 @@ function emit(piece, game, from, to, start, speed, growth, seed)
     piece.spin = (trailNoise(seed + 10) - 0.5) * 0.5;
 }
 
-function drawPiece(ctx, atlas, frames, p, piece, first, time)
+function drawPiece(ctx, atlas, frames, game, piece, first, time, camera_y)
 {
+    let p;
     let age;
     let burnt;
     let frame;
@@ -69,10 +70,16 @@ function drawPiece(ctx, atlas, frames, p, piece, first, time)
     let y;
     let width;
     let height;
+    let angle;
+    let cos;
+    let sin;
+    let half_x;
+    let half_y;
 
     age = time - piece.start;
     if (!atlas || age < 0 || age >= piece.life)
         return;
+    p = game.params;
     burnt = age / piece.life;
     frame = frames[first + Math.floor(burnt * (STAGES - first))];
     x = piece.x + piece.vx * age;
@@ -82,10 +89,18 @@ function drawPiece(ctx, atlas, frames, p, piece, first, time)
     size = piece.size * (0.8 + 0.5 * burnt) / Math.max(frame.w, frame.h);
     width = size * frame.w;
     height = size * frame.h;
+    angle = piece.angle + piece.spin * age;
+    cos = Math.abs(Math.cos(angle));
+    sin = Math.abs(Math.sin(angle));
+    half_x = (width * cos + height * sin) / 2;
+    half_y = (width * sin + height * cos) / 2;
+    if (x + half_x < 0 || x - half_x > p.rules.width
+        || y + half_y < camera_y || y - half_y > camera_y + game.viewHeight)
+        return;
     ctx.save();
     ctx.globalAlpha = 1 - 0.7 * burnt * burnt;
     ctx.translate(x, y);
-    ctx.rotate(piece.angle + piece.spin * age);
+    ctx.rotate(angle);
     drawFrame(ctx, atlas, frame, -width / 2, -height / 2, width, height);
     ctx.restore();
 }
@@ -103,7 +118,7 @@ export function createChainParticles(ctx, atlas)
     for (i = 0; i < CAPACITY; i++)
         pool.push({ start: -Infinity, life: 0, x: 0, y: 0, vx: 0, vy: 0, angle: 0, spin: 0, size: 0 });
 
-    return (function drawParticles(game, from, to, reset)
+    return (function drawParticles(game, from, to, reset, camera_y = 0)
     {
         let growth;
         let speed;
@@ -135,6 +150,6 @@ export function createChainParticles(ctx, atlas)
         }
         // Oldest first, so fresh pieces cover the ones they leave behind.
         for (index = 0; index < CAPACITY; index++)
-            drawPiece(ctx, atlas, frames, game.params, pool[(next + index) % CAPACITY], growth.first, to.time);
+            drawPiece(ctx, atlas, frames, game, pool[(next + index) % CAPACITY], growth.first, to.time, camera_y);
     });
 }

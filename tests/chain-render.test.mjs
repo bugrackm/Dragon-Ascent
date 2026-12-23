@@ -86,13 +86,13 @@ function trail(species, stage = 3)
     placement = dragonSpritePlacement(skin.frames[pose.frame], skin, p.rules.playerWidth);
     draw = createChainTrail(ctx, 'wakes');
 
-    function paint(time, x, y)
+    function paint(time, x, y, camera = 0)
     {
         ctx.images.length = 0;
         ctx.positions.length = 0;
         ctx.angles.length = 0;
         ctx.fills = 0;
-        draw(game, x, y, 0, time, pose, placement);
+        draw(game, x, y, camera, time, pose, placement);
     }
 
     return ({ ctx, game, paint });
@@ -235,4 +235,53 @@ test('only chains of five or more show a banner and only records get a second li
     drawChainHud(ctx, game, 0, 'tr');
     assert.deepEqual(ctx.labels, ['Ata Zinciri ×5']);
     assert.deepEqual(ctx.images, []);
+});
+
+test('off-screen rotated wake pieces are skipped without changing the sampled wake', () =>
+{
+    let ctx;
+    let game;
+    let paint;
+    let images;
+    let angles;
+    let positions;
+    let visible;
+    let edges;
+    let cutoff;
+    let i;
+
+    ({ ctx, game, paint } = trail('zeryn'));
+    paint(0, 100, 500);
+    paint(0.03, 104, 480);
+    images = structuredClone(ctx.images);
+    angles = ctx.angles.slice();
+    positions = structuredClone(ctx.positions);
+    assert.ok(images.length > 1);
+
+    paint(0.03, 104, 480 - 460, 460);
+    assert.deepEqual(ctx.images, images);
+    assert.deepEqual(ctx.angles, angles);
+    assert.deepEqual(ctx.positions.slice(1), positions.slice(1));
+
+    visible = [];
+    edges = [];
+    for (i = 0; i < images.length; i++)
+        edges.push(positions[i + 1][1] + (Math.abs(Math.sin(angles[i])) * images[i][7]
+            + Math.abs(Math.cos(angles[i])) * images[i][8]) / 2);
+    cutoff = (Math.min(...edges) + Math.max(...edges)) / 2;
+    for (i = 0; i < images.length; i++)
+    {
+        if (edges[i] > cutoff)
+            visible.push(images[i]);
+    }
+    assert.ok(visible.length > 0 && visible.length < images.length);
+    paint(0.03, 104, 480 - cutoff, cutoff);
+    assert.deepEqual(ctx.images, visible);
+
+    paint(0.03, 104, 480 - 800, 800);
+    assert.deepEqual(ctx.images, []);
+    paint(0.03, 104, 480, 0);
+    assert.deepEqual(ctx.images, images);
+    assert.deepEqual(ctx.angles, angles);
+    assert.deepEqual(ctx.positions, positions);
 });

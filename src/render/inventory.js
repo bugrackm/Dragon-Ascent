@@ -37,6 +37,7 @@ function drawSlot(button, atlas, kind)
 export function createInventoryHud(group, atlas, slot_count, lang)
 {
     let previous;
+    let previous_lang;
     let i;
 
     for (i = 0; i < slot_count; i++)
@@ -48,31 +49,40 @@ export function createInventoryHud(group, atlas, slot_count, lang)
         let item_key;
         let kind;
         let slot;
+        let changed_language;
+        let changed_kind;
+        let pressed;
+        let label;
 
-        if (language !== lang)
-        {
-            lang = language;
-            previous = null;
-        }
-        group.hidden = !visible;
-        if (!visible || inventory === previous)
+        lang = language;
+        changed_language = lang !== previous_lang;
+        if (group.hidden === visible)
+            group.hidden = !visible;
+        if (!visible || (!changed_language && inventory === previous))
             return;
         for (slot = 0; slot < inventory.slots.length; slot++)
         {
             button = group.children[slot];
             kind = inventory.slots[slot];
-            button.setAttribute('aria-pressed', String(slot === inventory.selected));
-            if (kind !== previous?.slots[slot])
-            {
+            pressed = String(slot === inventory.selected);
+            if (button.getAttribute('aria-pressed') !== pressed)
+                button.setAttribute('aria-pressed', pressed);
+            changed_kind = kind !== previous?.slots[slot];
+            if (changed_kind)
                 drawSlot(button, atlas, kind);
+            if (changed_kind || changed_language)
+            {
                 item_key = 'aria.slot_empty';
                 if (kind)
                     item_key = 'item.' + kind;
-                button.setAttribute('aria-label', translate(lang, 'aria.slot', {
+                label = translate(lang, 'aria.slot', {
                     n: slot + 1, item: translate(lang, item_key),
-                }));
+                });
+                if (button.getAttribute('aria-label') !== label)
+                    button.setAttribute('aria-label', label);
             }
         }
         previous = inventory;
+        previous_lang = lang;
     });
 }

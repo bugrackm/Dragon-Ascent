@@ -36,8 +36,20 @@ function makeMist(tint, points, offset)
     let point;
     let i;
     let arc;
+    let rx;
+    let ry;
+    let x;
+    let y;
+    let left;
+    let top;
+    let right;
+    let bottom;
 
     ctx = texture(320, 96);
+    left = ctx.canvas.width;
+    top = ctx.canvas.height;
+    right = 0;
+    bottom = 0;
     gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     gradient.addColorStop(0, tint);
     gradient.addColorStop(0.46, tint + '88');
@@ -47,12 +59,23 @@ function makeMist(tint, points, offset)
     {
         point = points[i + offset];
         arc = Math.sin(i * Math.PI / 23);
-        ctx.setTransform(28 + point.size * 25, 0, 0, 6 + point.y * arc * 28,
-            54 + i * 9, 57 - arc * point.x * 23);
+        rx = 28 + point.size * 25;
+        ry = 6 + point.y * arc * 28;
+        x = 54 + i * 9;
+        y = 57 - arc * point.x * 23;
+        left = Math.min(left, x - rx);
+        top = Math.min(top, y - ry);
+        right = Math.max(right, x + rx);
+        bottom = Math.max(bottom, y + ry);
+        ctx.setTransform(rx, 0, 0, ry, x, y);
         ctx.globalAlpha = 0.22 + point.phase * 0.4;
         ctx.fillRect(-1, -1, 2, 2);
     }
-    return (ctx.canvas);
+    left = Math.max(0, Math.floor(left) - 2);
+    top = Math.max(0, Math.floor(top) - 2);
+    right = Math.min(ctx.canvas.width, Math.ceil(right) + 2);
+    bottom = Math.min(ctx.canvas.height, Math.ceil(bottom) + 2);
+    return ({ image: ctx.canvas, x: left, y: top, width: right - left, height: bottom - top });
 }
 
 function makeGlow(core, edge, size)

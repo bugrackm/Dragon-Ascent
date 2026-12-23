@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { parseParams } from '../src/params.js';
 import { BACKDROP_LAYERS } from '../src/render/backdrop-layout.js';
 import { createArenaSky, createSky } from '../src/render/sky.js';
-import { farGeometry, zoneId } from '../src/theme.js';
+import { drawMist } from '../src/render/atmosphere.js';
+import { skyTextures } from '../src/render/sky-textures.js';
+import { farGeometry, zoneId, zonePalette } from '../src/theme.js';
 
 function backdrop(zone)
 {
@@ -25,6 +27,8 @@ function recorder(t)
     let calls;
     let stack;
     let name;
+    let gradients;
+    let ellipses;
 
     function method(key)
     {
@@ -46,11 +50,22 @@ function recorder(t)
 
         allocations++;
         tile = {
-            getContext()
+            getContext(type, options)
             {
                 return ({
                     canvas: tile, createLinearGradient: gradient, createRadialGradient: gradient,
-                    translate() {}, scale() {}, setTransform() {}, fillRect() {}, drawImage() {},
+                    translate() {}, scale() {}, drawImage() {},
+                    setTransform(...args)
+                    {
+                        this.transform = args;
+                    },
+                    fillRect(...args)
+                    {
+                        if (options?.alpha === false)
+                            gradients.push([tile.width, tile.height, ...args]);
+                        if (tile.width === 320 && tile.height === 96)
+                            ellipses.push([tile, ...this.transform]);
+                    },
                     rotate() {}, save() {}, restore() {},
                     beginPath() {}, arc() {}, fill() {}, moveTo() {}, lineTo() {},
                 });
@@ -77,20 +92,25 @@ function recorder(t)
     allocations = 0;
     cache = { get: backdrop, select() {} };
     stack = [];
+    gradients = [];
+    ellipses = [];
     ctx = {
-        canvas: { width: 540, clientWidth: 390 },
+        canvas: { width: 540, height: 1080, clientWidth: 390 },
         globalAlpha: 1,
+        imageSmoothingEnabled: true,
         createLinearGradient: gradient,
         save()
         {
-            stack.push(this.globalAlpha);
+            stack.push([this.globalAlpha, this.imageSmoothingEnabled]);
         },
         restore()
         {
-            this.globalAlpha = stack.pop();
+            [this.globalAlpha, this.imageSmoothingEnabled] = stack.pop();
         },
         drawImage(image, ...args)
         {
+            if (image.height === this.canvas.height && image.width === this.canvas.width)
+                assert.equal(this.imageSmoothingEnabled, false);
             calls.push([image.name ?? image.width, this.globalAlpha, ...args]);
         },
     };
@@ -110,11 +130,11 @@ function recorder(t)
             paint = createArenaSky(ctx, cache);
         else
             paint = createSky(ctx, p, cache, 'en');
-        return (function frame(time, camera = -900)
+        return (function frame(time, camera = -900, shaken = false)
         {
             calls = [];
             if (boss)
-                paint(game, time);
+                paint(game, time, shaken);
             else
                 paint(game, camera, time);
             assert.equal(stack.length, 0);
@@ -123,7 +143,7 @@ function recorder(t)
         });
     }
 
-    return ({ painter, motion, allocations: () => allocations });
+    return ({ painter, motion, ctx, gradients, ellipses, reset: () => calls = [], allocations: () => allocations });
 }
 
 test('all skies replay by seed and time independently of intervening frames', t =>
@@ -187,7 +207,7 @@ test('per-zone particle limits and textures stay fixed over long climbs', t =>
                 if (call[0] === 320)
                     banks++;
             }
-            assert.ok(banks >= 5 && banks <= 10);
+            assert.ok(banks > 0 && banks <= 10);
             assert.ok(twinkles <= 9);
             peak = Math.max(peak, particles);
             assert.ok(calls.length < 125);
@@ -217,8 +237,8 @@ test('both layers of mist travel sideways and scroll at distinct depths', t =>
     {
         if (first[i][0] !== 320)
             continue;
-        shifts.add(Math.round((wind[i][2] - first[i][2]) * 100));
-        depths.add(Math.round((climb[i][3] - first[i][3]) * 1000));
+        shifts.add(Math.round((wind[i][6] - first[i][6]) * 100));
+        depths.add(Math.round((climb[i][7] - first[i][7]) * 1000));
     }
     assert.ok(shifts.size >= 2);
     assert.deepEqual(depths, new Set([75, 240]));
@@ -298,4 +318,146 @@ test('boss arenas share the endless zone sky and local storm flashes stay dim', 
             flash = call[1];
     }
     assert.ok(flash > 0 && flash <= 0.55);
+});
+
+test('each scene paints an opaque sky once per backing size in endless play and arenas', t =>
+{
+    let rig;
+    let draw;
+    let boss;
+    let width;
+
+    rig = recorder(t);
+    for (boss of [false, true])
+    {
+        rig.gradients.length = 0;
+        rig.ctx.canvas.width = 828;
+        rig.ctx.canvas.height = 1792;
+        draw = rig.painter(2, 'bitmap', boss);
+        for (width of [828, 826])
+        {
+            rig.ctx.canvas.width = width;
+            assert.deepEqual(draw(0)[0], [width, 1, 0, 0, parseParams().rules.width, 1080]);
+            assert.deepEqual(draw(1)[0], [width, 1, 0, 0, parseParams().rules.width, 1080]);
+            assert.deepEqual(rig.gradients.at(-1), [width, 1792, 0, 0, width, 1792]);
+            assert.equal(rig.ctx.imageSmoothingEnabled, true);
+        }
+        assert.equal(rig.gradients.length, 2);
+        rig.ctx.canvas.height = 1794;
+        draw(2);
+        assert.equal(rig.gradients.length, 3);
+    }
+});
+
+test('cropped mist preserves the full texture mapping and keeps a gutter around every ellipse', t =>
+{
+    let rig;
+    let art;
+    let points;
+    let scene;
+    let call;
+    let near;
+    let calls;
+    let source;
+    let image;
+    let width;
+    let height;
+    let x;
+    let y;
+    let dx;
+    let i;
+    let ellipse;
+    let matches;
+    let visible;
+    let rect;
+    let bank;
+    let banks;
+    let depth;
+    let start;
+    let count;
+    let climb;
+    let y_start;
+
+    rig = recorder(t);
+    art = zonePalette(0);
+    points = farGeometry('crop', 0);
+    points[24].x = 0;
+    points[25].x = 0.409;
+    points[26].x = 0.94;
+    points[27].x = 0.499;
+    points[0].size = 0.3;
+    points[11].size = 0.3;
+    scene = { art, points, textures: skyTextures(art, points) };
+    for (near of [false, true])
+    {
+        calls = rig.reset();
+        drawMist(rig.ctx, scene, 100, 100, 60, 0, 1, near);
+        assert.ok(calls.length > 0);
+        assert.equal(calls[0].length, 10);
+        source = calls[0].slice(2, 6);
+        image = rig.ellipses[near ? 24 : 0][0];
+        for (ellipse of rig.ellipses)
+        {
+            if (ellipse[0] !== image)
+                continue;
+            assert.ok(source[0] <= Math.max(0, Math.floor(ellipse[5] - ellipse[1]) - 2));
+            assert.ok(source[1] <= Math.max(0, Math.floor(ellipse[6] - ellipse[4]) - 2));
+            assert.ok(source[0] + source[2] >= Math.min(320, Math.ceil(ellipse[5] + ellipse[1]) + 2));
+            assert.ok(source[1] + source[3] >= Math.min(96, Math.ceil(ellipse[6] + ellipse[4]) + 2));
+        }
+        assert.ok(source[3] < 96);
+        width = near ? 100 : 82;
+        height = near ? 18 : 12;
+        start = near ? 27 : 24;
+        count = near ? 2 : 3;
+        depth = near ? 0.24 : 0.075;
+        y_start = near ? 0.16 : 0;
+        y = ((0.12 + points[start].y * 0.4) / count + y_start) * 100;
+        for (climb of [60, (100 + height / 2 - y + 0.25) / depth])
+        {
+            calls = rig.reset();
+            drawMist(rig.ctx, scene, 100, 100, climb, 0, 1, near);
+            banks = [];
+            for (i = 0; i < count; i++)
+            {
+                bank = points[start + i];
+                x = bank.x * 100 - width / 2;
+                y = (i + 0.12 + bank.y * 0.4) / count + y_start;
+                y = (y * 100 + climb * depth + height / 2) % (100 + height) - height;
+                banks.push([x, y]);
+                if (x < 0)
+                    banks.push([x + 100, y]);
+                else if (x + width > 100)
+                    banks.push([x - 100, y]);
+            }
+            visible = 0;
+            for ([x, y] of banks)
+            {
+                dx = x + source[0] * width / 320;
+                rect = [dx, y + source[1] * height / 96, source[2] * width / 320, source[3] * height / 96];
+                if (dx >= 100 || dx + rect[2] <= 0 || rect[1] >= 100 || rect[1] + rect[3] <= 0)
+                    continue;
+                matches = calls[visible++].slice(6);
+                for (i = 0; i < 4; i++)
+                    assert.ok(Math.abs(matches[i] - rect[i]) < 1e-10);
+            }
+            assert.equal(calls.length, visible);
+            assert.ok(visible < banks.length);
+            for (call of calls)
+                assert.deepEqual(call.slice(2, 6), source);
+        }
+    }
+});
+
+test('arena shake keeps the original gradient while the 1:1 sky bitmap is reused afterwards', t =>
+{
+    let rig;
+    let draw;
+
+    rig = recorder(t);
+    draw = rig.painter(2, 'shake', true);
+    assert.equal(draw(0)[0][0], 540);
+    assert.equal(draw(1, 0, true)[0][0], 'fillRect');
+    assert.equal(draw(2)[0][0], 540);
+    assert.equal(rig.gradients.length, 1);
 });
