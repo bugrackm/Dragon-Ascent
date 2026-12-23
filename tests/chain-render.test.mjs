@@ -95,7 +95,7 @@ function trail(species, stage = 3)
         draw(game, x, y, camera, time, pose, placement);
     }
 
-    return ({ ctx, game, paint });
+    return ({ ctx, game, pose, paint });
 }
 
 function cell(image)
@@ -235,6 +235,25 @@ test('only chains of five or more show a banner and only records get a second li
     drawChainHud(ctx, game, 0, 'tr');
     assert.deepEqual(ctx.labels, ['Ata Zinciri ×5']);
     assert.deepEqual(ctx.images, []);
+});
+
+test('turning keeps the ribbon and every wisp already in the air', () =>
+{
+    let wake;
+    let i;
+    let before;
+
+    wake = trail('sema');
+    for (i = 0; i < 18; i++)
+        wake.paint(1 + i / 60, 200 + i * 5, 500 - i * 9);
+    before = wake.ctx.images.length;
+    assert.equal(wake.ctx.fills, 4);
+    wake.pose.facing = -1;
+    wake.game.facing = -1;
+    wake.game.player.vx = -450;
+    wake.paint(1 + 18 / 60, 283, 338);
+    assert.equal(wake.ctx.fills, 4, 'the ribbon vanished');
+    assert.ok(wake.ctx.images.length >= before - 2);
 });
 
 test('off-screen rotated wake pieces are skipped without changing the sampled wake', () =>
