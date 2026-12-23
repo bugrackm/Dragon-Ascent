@@ -249,7 +249,7 @@ test('menu panels keep the selected painting and pause panels keep the game', ()
     assert.equal(menuTheme(transition(paused, 'resume')), null);
 });
 
-test('catalog drives prices, poor states, pips and the preview of the next stage', () =>
+test('catalog drives prices, poor states, levels and the preview of the next stage', () =>
 {
     let flow;
     let shop;
@@ -267,7 +267,8 @@ test('catalog drives prices, poor states, pips and the preview of the next stage
     {
         assert.equal(upgrade.price, upgradeCost(upgrade.id, 0));
         assert.equal(upgrade.disabled, true);
-        assert.equal(upgrade.pips, '○○○○○');
+        assert.equal(upgrade.level, 0);
+        assert.equal(upgrade.max, 5);
         assert.equal(transition(flow, 'upgrade', upgrade.id), flow);
     }
     index = 0;
@@ -307,7 +308,7 @@ test('purchases refresh the next run and maxed rows have no price', () =>
     {
         assert.equal(upgrade.price, null);
         assert.equal(upgrade.disabled, true);
-        assert.equal(upgrade.pips, '●●●●●');
+        assert.equal(upgrade.level, upgrade.max);
     }
     flow = transition(transition(flow, 'back'), 'climb');
     assert.equal(flow.game.params.dragonStage, 3);

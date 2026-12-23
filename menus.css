@@ -159,27 +159,6 @@
     filter: drop-shadow(0 1px 0 #0c1219);
 }
 
-.crest {
-    width: 118px;
-    height: 118px;
-    justify-self: center;
-    position: relative;
-    display: grid;
-    place-items: end center;
-    border-radius: 50%;
-    border: 3px solid var(--brass);
-    background: repeating-conic-gradient(#ffecac1a 0 7deg, transparent 7deg 14deg),
-        radial-gradient(#ffdc7b, #82642f 56%, var(--ink) 71%);
-    box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 1px #f2ce74, 0 0 0 5px #202a33, 0 5px 8px #111c29;
-}
-
-.crest img {
-    position: absolute;
-    width: 100%;
-    bottom: 0;
-    border-radius: 0 0 48% 48%;
-}
-
 .panel button {
     position: relative;
     display: flex;
@@ -226,6 +205,25 @@
 }
 
 .primary::after { right: 19px; left: auto; }
+/* Emerald studs in brass, matching the plaque and the buckle. */
+#main .primary::before, #main .primary::after,
+#dragon .primary::before, #dragon .primary::after {
+    width: 11px;
+    height: 11px;
+    border: 2px solid #7a4312;
+    background: linear-gradient(135deg, #9df2b8, #17905c 45%, #06492f);
+    box-shadow: 1px 1px #fff0bd;
+}
+
+/* Raised stone tablets: the panel's own slab, lit from above, with a worn brass edge. */
+#main #wardens, #main .menu-grid button, #upgrades button {
+    border-color: #b98d45;
+    background:
+        linear-gradient(#a9c6d638, #6f8fa314 45%, #050c1759),
+        #2a3a4a url("./assets/hud/slab.webp") center / 260px;
+    box-shadow: inset 0 1px #cfe0e580, inset 0 0 0 2px #0f1a2499, inset 0 -4px #0d1723b3, 0 3px 4px #060d16cc;
+}
+
 .panel .danger { background: linear-gradient(#973a30, #641f1b); }
 .panel .highlight, [data-action="sound"][aria-checked="true"] {
     color: var(--gold);
@@ -470,42 +468,115 @@
     font-size: 15px;
 }
 #dragon > h3 { color: var(--gold); }
-#dragon .crest { margin: 18px 0 1px; width: 78px; height: 78px; }
-#dragon .primary { font-size: 21px; min-height: 50px; }
-#legend { color: var(--gold); font-size: 20px; padding: 8px; }
-#poor { color: #ffe1b5; }
-#upgrades { display: grid; gap: 9px; }
-#upgrades button { min-width: 86px; font-size: 16px; padding: 5px 9px; }
-.pips { color: var(--gold); letter-spacing: 3px; line-height: 1; margin-top: 4px; }
-.ability {
+[data-value="zeryn"], [data-species="zeryn"] { --scene: url("./assets/zeryn/scene.webp"); }
+[data-value="orhun"], [data-species="orhun"] { --scene: url("./assets/orhun/scene.webp"); }
+[data-value="sema"], [data-species="sema"] { --scene: url("./assets/sema/scene.webp"); }
+[data-value="bora"], [data-species="bora"] { --scene: url("./assets/bora/scene.webp"); }
+
+/* The selected dragon stands in front of its own people's hall. */
+.crest {
+    position: relative;
     display: grid;
-    grid-template-columns: 36% 1fr auto;
+    grid-template: 100% / 45% 1fr;
     align-items: center;
-    gap: 6px;
-    text-align: left;
-    min-height: 26px;
-    font-size: 14px;
+    height: 116px;
+    margin-top: 6px;
+    border: 1px solid #b98d45;
+    border-radius: 10px;
+    background:
+        linear-gradient(90deg, transparent 34%, #08111cd9 62%),
+        linear-gradient(transparent 62%, #08111cb0),
+        var(--scene) 0 24% / 100% auto;
+    box-shadow: inset 0 0 0 2px #0f1a24b3, inset 0 0 16px 3px #060d16b3, 0 1px #cfe0e54d, 0 3px 4px #060d16a6;
 }
 
-.ability small { font-size: 12px; }
+.crest img {
+    align-self: end;
+    justify-self: center;
+    height: 122px;
+    filter: drop-shadow(0 3px 4px #050a12d9);
+}
+
+#stage-name { font-size: 25px; color: var(--gold); }
+
+/* One socket per level: gems.webp holds the lit gem above the empty rim. */
+.pips {
+    --gem: 21px;
+    position: relative;
+    width: calc(var(--max) * var(--gem));
+    height: calc(var(--gem) * 7 / 6);
+    background: url("./assets/hud/gems.webp") left bottom / var(--gem) auto repeat-x;
+}
+
+.pips::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--level) * var(--gem));
+    background: url("./assets/hud/gems.webp") left top / var(--gem) auto repeat-x;
+    filter: drop-shadow(0 0 3px #45e39a8c);
+}
+
+#stage-number { --gem: 25px; margin: 5px auto 0; }
+
+.shop-icon {
+    flex: none;
+    width: var(--shop-icon-width);
+    aspect-ratio: 7 / 6;
+    background: url("./assets/hud/shop-icons.webp") left center / 500% 100% no-repeat;
+    filter: drop-shadow(0 2px 2px #060d16c0);
+}
+
+.ability:nth-child(2) .shop-icon { background-position-x: 25%; }
+.ability:nth-child(3) .shop-icon { background-position-x: 50%; }
+#upgrades .shop-icon { background-position-x: 75%; }
+#upgrades > :nth-child(2) .shop-icon { background-position-x: 100%; }
+
+#dragon .primary { font-size: 21px; min-height: 50px; }
+#legend { font-size: 19px; }
+#legend:not([hidden]) + .meander { display: none; }
+#poor { color: #ffe1b5; }
+
+#upgrades { display: grid; gap: 8px; }
+#upgrades .slot { --shop-icon-width: 54px; justify-content: flex-start; gap: 8px; }
+#upgrades .slot > div { flex: 1; min-width: 0; line-height: 1.2; }
+#upgrades .pips { margin-top: 3px; }
+#upgrades button { min-width: 82px; font-size: 16px; padding: 5px 8px; }
+
+#abilities { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ability {
+    --shop-icon-width: 48px;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 2px;
+    padding: 5px 2px 6px;
+    font-size: clamp(11.5px, 4.4cqw, 14px);
+    line-height: 1.2;
+}
+
+.ability small { font-size: 12px; color: var(--gold); white-space: nowrap; }
 .track {
     position: relative;
-    height: 12px;
-    background: #16212b;
-    border-radius: 4px;
-    box-shadow: 0 1px #a2b5bc66;
+    width: 88%;
+    height: 9px;
+    margin-top: 2px;
+    background: #0c1620;
+    border-radius: 5px;
+    box-shadow: inset 0 1px 3px #080c10, 0 1px #becdd966;
 }
 .track div {
     position: absolute;
-    inset: 2px auto 2px 0;
-    border-radius: 3px;
-    background: var(--fast);
+    inset: 1px auto 1px 0;
+    border-radius: 4px;
+    background: linear-gradient(#9df2b8, #17905c);
 }
-.track div:last-child { background: linear-gradient(#ffecad, var(--brass)); }
+.track div:last-child { background: linear-gradient(90deg, #ed872a, #ffda68); }
 
 @media (max-height: 780px) {
     #dragon { gap: 6px; padding-inline: 23px; }
-    #dragon .crest { width: 62px; height: 62px; margin-top: 15px; }
+    .crest { height: 100px; }
+    .crest img { height: 106px; }
     .panel { gap: 8px; }
     .panel button:not(.primary) { min-height: 44px; }
 }
@@ -513,8 +584,9 @@
 @media (max-height: 700px) {
     #menu-speech { min-height: 72px; }
     #dragon { padding-inline: 22px; gap: 5px; }
-    #dragon .crest { width: 54px; height: 54px; margin-top: 13px; }
-    #dragon .ability { min-height: 23px; }
+    .crest { height: 92px; }
+    .crest img { height: 98px; }
+    .ability { --shop-icon-width: 38px; }
 }
 
 #menus[data-screen="selection"] #menu-speech { display: none; }
@@ -614,25 +686,42 @@
     flex-direction: column;
     justify-content: flex-start;
     font-size: 16px;
-    padding: 5px 2px;
-    gap: 2px;
+    line-height: 1.15;
+    padding: 5px 2px 6px;
+    gap: 1px;
+    border-color: #997540;
+    background:
+        linear-gradient(transparent 38%, #08111ce6 68%),
+        var(--scene) center top / auto 112%;
+    box-shadow: inset 0 0 0 2px #0f1a24b3, inset 0 0 9px 1px #060d16a6, 0 3px 4px #060d16a6;
 }
-#species img { width: 100%; height: 46px; object-fit: contain; }
+#species img { width: 100%; height: 58px; object-fit: contain; filter: drop-shadow(0 2px 3px #050a12d9); }
 #species small { font-size: min(4.2cqw, 12px); line-height: 1.12; overflow-wrap: anywhere; hyphens: none; }
 #species [aria-pressed="true"] {
     color: var(--gold);
-    border-color: var(--gold);
-    background: radial-gradient(ellipse at top, #41695b, #153535);
+    border-color: #ffe69a;
+    box-shadow: inset 0 0 0 1px #ffdb88, inset 0 0 12px 1px #ffcf6a59, 0 0 9px 1px #ffc95a8c;
 }
 #species button:disabled { opacity: 1; color: #ccd4dc; }
 #species button:disabled small { font-size: clamp(8.5px, 3.25cqw, 10.5px); letter-spacing: -0.2px; }
 #species button:disabled img { filter: brightness(0.16) drop-shadow(0 0 1px #ffe4a6); }
-#species p { grid-column: 1 / -1; color: var(--gold); font-size: 14px; }
+#species p {
+    grid-column: 1 / -1;
+    margin-top: 2px;
+    color: var(--gold);
+    font-size: 14px;
+    text-wrap: balance;
+}
 #species p[data-active="false"] { color: #b5c1ca; }
 
 @container (max-width: 292px) {
     #species { gap: 3px; margin-inline: -5px; }
     #species button { padding-inline: 0; font-size: 14px; }
+    #upgrades .slot { --shop-icon-width: 40px; gap: 6px; }
+    #upgrades .pips { --gem: 18px; }
+    #upgrades button { min-width: 72px; font-size: 13px; padding-inline: 4px; }
+    #dragon .primary::before { left: 9px; }
+    #dragon .primary::after { right: 9px; }
 }
 
 #menus[data-screen="hatch"] #menu-speech { display: none; }

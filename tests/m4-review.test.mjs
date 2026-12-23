@@ -272,6 +272,28 @@ test('Dragon cards show the active species, locked Wardens and Legend power in T
     assert.equal(ui.root.querySelector('#dragon .crest img').src, './assets/orhun/portrait-3.webp');
 });
 
+test('Dragon shows the stage and upgrade levels as gem sockets with a spoken level', async (t) =>
+{
+    let ui;
+    let save;
+    let stage;
+    let pips;
+
+    ui = await boot(t, '?seed=gems', returningStorage());
+    shopRows(ui.root);
+    save = loadSave();
+    save.dragons.zeryn.stage = 1;
+    save.upgrades = { magnetTime: 3, magnetRadius: 3 };
+    showShop(ui.root, save, 'tr', false);
+    stage = ui.root.querySelector('#stage-number');
+    assert.deepEqual([stage.style['--level'], stage.style['--max']], [2, 4]);
+    assert.equal(stage['aria-label'], 'Evre 2/4');
+    pips = ui.root.querySelector('#test-upgrade').querySelector('.pips');
+    assert.deepEqual([pips.style['--level'], pips.style['--max']], [3, 5]);
+    assert.equal(pips['aria-label'], 'Seviye 3/5');
+    assert.equal(ui.root.querySelector('#dragon .crest').dataset.species, 'zeryn');
+});
+
 test('final evolution moves focus from the hidden button to the Dragon panel', async (t) =>
 {
     let ui;

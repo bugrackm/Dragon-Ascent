@@ -33,7 +33,6 @@ export function shopView(save)
         price = upgradeCost(id, level);
         upgrades.push({
             id, nameKey: UPGRADES[id].nameKey, level, max, price,
-            pips: '●'.repeat(level) + '○'.repeat(max - level),
             disabled: !canBuyUpgrade(save, id),
         });
     }
