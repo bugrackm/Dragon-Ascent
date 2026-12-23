@@ -100,14 +100,14 @@ export function createStage(store, dispatch, get_flow)
         let hint;
 
         if (current.screen === 'intro')
-            menus(current);
+            menus(current, dt);
         if (intro(current, dt))
             return (false);
         if (hatch(current, dt))
             return (false);
         if (current.screen === 'hatch')
         {
-            menus(current);
+            menus(current, dt);
             return (true);
         }
         game = current.game;
@@ -116,7 +116,7 @@ export function createStage(store, dispatch, get_flow)
         hint = showHint(game, current.lang, paused);
         speech(game, events, dt, paused, hint);
         current.save = store.current;
-        menus(current);
+        menus(current, dt);
         return (true);
     }
 

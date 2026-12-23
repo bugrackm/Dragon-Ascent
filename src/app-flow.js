@@ -102,6 +102,7 @@ function fightResult(flow, game)
     let save;
     let reward;
     let time;
+    let new_time;
     let hatch;
 
     if (flow.game.state !== 'running')
@@ -109,15 +110,17 @@ function fightResult(flow, game)
     if (game.state === 'running')
         return ({ ...flow, game });
     save = flow.save;
+    new_time = false;
     reward = 0;
     if (game.state === 'victory')
     {
         time = game.tick * game.params.rules.step;
         save = bankVictory(save, game.id, time);
+        new_time = save !== flow.save && time < (flow.save.progress.wardens?.[game.id]?.bestTime ?? Infinity);
         reward = save.wallet.scales - flow.save.wallet.scales;
         hatch = pendingHatch(save);
     }
-    return ({ ...flow, game, save, reward, hatch, screen: 'boss-result' });
+    return ({ ...flow, game, save, reward, hatch, newTime: new_time, screen: 'boss-result' });
 }
 
 export function afterStep(flow, game)

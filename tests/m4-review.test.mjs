@@ -369,6 +369,8 @@ test('pause settings keeps the score audible and previews effects once on releas
     menuClick(ui.root, 'settings');
     assert.equal(audio.playing, true);
     menus = ui.root.querySelector('#menus');
+    assert.deepEqual(audio.effects.slice(-2), ['ui_tap', 'ui_tap']);
+    audio.effects.length = 0;
     menus.id = 'music';
     menus.valueAsNumber = 35;
     menus.dispatchEvent(new Event('input'));

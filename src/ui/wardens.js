@@ -1,3 +1,4 @@
+import { counter } from './count-up.js';
 import { selectedStage } from '../species.js';
 import { WARDENS, wardenCard } from '../boss/wardens.js';
 import { WARDEN_FRAMES } from '../boss-frames.js';
@@ -88,7 +89,7 @@ export async function showWardens(root, save, lang)
         portraits(cards, await loadBossArt());
 }
 
-export function showFightResult(root, flow)
+export function showFightResult(root, flow, motion, rows)
 {
     let lang;
     let game;
@@ -101,10 +102,12 @@ export function showFightResult(root, flow)
     back.textContent = translate(lang, flow.hatch ? 'tut2.continue' : 'common.back');
     // Here the button leads on to the egg, so it must not carry the back arrow.
     back.dataset.onward = String(!!flow.hatch);
-    time = game.tick * game.params.rules.step;
     root.querySelector('#opponent').textContent = translate(lang, 'boss.' + game.id);
     root.querySelector('#verdict').textContent = translate(lang, game.state === 'victory' ? 'boss.victory' : 'boss.defeat');
-    root.querySelector('#fight-time').textContent = translate(lang, 'boss.time', { s: time.toFixed(1) });
+    root.querySelector('#time-record').hidden = !flow.newTime;
     root.querySelector('#prize').hidden = !flow.reward;
-    root.querySelector('#prize span').textContent = translate(lang, 'boss.reward', { n: flow.reward });
+    time = game.tick * game.params.rules.step;
+    rows.push(counter(root.querySelector('#fight-time'), lang, 'boss.time', time, motion.count));
+    if (flow.reward)
+        rows.push(counter(root.querySelector('#prize span'), lang, 'boss.reward', flow.reward, motion.earned));
 }
