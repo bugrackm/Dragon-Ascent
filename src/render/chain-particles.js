@@ -1,20 +1,22 @@
-import { BACKDROP_FRAMES } from '../backdrop-frames.js';
-import { PROJECTILE_FRAMES } from '../boss-frames.js';
-import { BREATH_FRAMES } from '../breath-frames.js';
 import { wrapX } from '../physics.js';
-import { ROCK_FRAMES } from '../rock-frames.js';
+import { WAKE_FRAMES } from '../wake-frames.js';
 import { drawFrame } from './sprites.js';
 
 const CAPACITY = 40;
-// Dense enough that single wisps close into one flame; CAPACITY still holds them all.
-const BREATH_RATE = 84;
-const CLOUDS = BACKDROP_FRAMES.clouds;
-const WISPS = [CLOUDS.wisps, CLOUDS.cloud, CLOUDS.lowCloud, CLOUDS.cumulus];
-const CHIPS = [ROCK_FRAMES.debris, ROCK_FRAMES.stone1, ROCK_FRAMES.stone2, ROCK_FRAMES.stone3];
-// Painted from the hottest flame to the last smoke; a wisp plays them once as it cools.
-const BREATH = [BREATH_FRAMES.breath_0, BREATH_FRAMES.breath_1, BREATH_FRAMES.breath_2,
-    BREATH_FRAMES.breath_3, BREATH_FRAMES.breath_4, BREATH_FRAMES.breath_5];
-const STORM_TINT = '#2e3d5cc4';
+// Dense enough that single wisps close into one wake; CAPACITY still holds them all.
+const RATE = 84;
+const STAGES = 6;
+
+// The wake grows up with the dragon: a hatchling coughs small cooling puffs, a Legend trails the full flame.
+export const WAKE_GROWTH = Object.freeze([
+    Object.freeze({ size: 0.44, life: 0.62, rate: 0.26, first: 1, ribbon: 0 }),
+    Object.freeze({ size: 0.6, life: 0.55, rate: 0.7, first: 1, ribbon: 0 }),
+    Object.freeze({ size: 0.8, life: 0.8, rate: 0.9, first: 0, ribbon: 0.8 }),
+    Object.freeze({ size: 1, life: 1, rate: 1, first: 0, ribbon: 1 }),
+]);
+
+// How each people's matter behaves once the dragon has left it: dust sinks, cloud rises.
+const SINK = Object.freeze({ zeryn: -30, orhun: 170, sema: -70, bora: 0 });
 
 export function trailNoise(seed)
 {
@@ -25,193 +27,95 @@ export function trailNoise(seed)
     return (((bits ^ (bits >>> 16)) >>> 0) / 4294967296);
 }
 
-function chooseSprite(piece, art, species, flight, speed, seed)
+function wakeFrames(species)
 {
-    let variant;
-    let scale;
+    let frames;
+    let i;
 
-    variant = trailNoise(seed + 1);
-    scale = trailNoise(seed + 2);
-    scale *= scale;
-    piece.atlas = null;
-    if (species === 'zeryn')
-    {
-        // The wake is torn back by speed, so every wisp lies along the flight.
-        piece.atlas = art.breath;
-        piece.frame = BREATH[0];
-        piece.size = (34 + 16 * scale) * (1 + 0.4 * speed);
-        piece.life = (0.36 + 0.22 * trailNoise(seed + 3)) * (1 - 0.25 * speed);
-        piece.vx *= 0.3;
-        piece.vy *= 0.3;
-        piece.angle = flight + (variant - 0.5) * 0.5;
-        piece.spin *= 0.05;
-    }
-    else if (species === 'orhun')
-    {
-        piece.atlas = art.rocks;
-        piece.frame = CHIPS[Math.floor(variant * CHIPS.length)];
-        piece.size = 4 + 9 * scale;
-        if (piece.frame === ROCK_FRAMES.debris)
-            piece.size *= 1.6;
-        piece.spin *= 2;
-    }
-    else if (species === 'sema')
-    {
-        piece.atlas = art.clouds;
-        piece.frame = WISPS[Math.floor(variant * WISPS.length)];
-        piece.size = 16 + 24 * scale;
-        piece.angle *= 0.16;
-        piece.spin *= 0.18;
-    }
-    else if (species === 'bora' && variant < 0.32)
-    {
-        piece.atlas = art.projectiles;
-        piece.frame = PROJECTILE_FRAMES.lightning;
-        piece.life = 0.08 + 0.07 * trailNoise(seed + 3);
-        piece.size = 17 + 23 * scale;
-    }
-    else if (species === 'bora')
-    {
-        // Dark storm wisps, so the bolts flicker out of a cloud instead of empty sky.
-        piece.atlas = art.storm;
-        piece.frame = WISPS[Math.floor(variant * WISPS.length)];
-        piece.size = 13 + 19 * scale;
-        piece.angle *= 0.16;
-        piece.spin *= 0.18;
-    }
+    frames = [];
+    for (i = 0; i < STAGES; i++)
+        frames.push(WAKE_FRAMES[species + '_' + i]);
+    return (frames);
 }
 
-function emit(piece, art, game, from, to, start, speed, seed)
+// The wake is torn back by speed, so every wisp lies along the flight.
+function emit(piece, game, from, to, start, speed, growth, seed)
 {
     let blend;
-    let spread;
+    let scale;
 
     blend = 1;
     if (to.time > from.time)
         blend = (start - from.time) / (to.time - from.time);
+    scale = trailNoise(seed + 2);
     piece.start = start;
-    piece.life = 0.35 + 0.45 * trailNoise(seed + 4);
-    spread = 1;
-    if (game.params.species === 'zeryn')
-        spread = 0.5;
-    piece.x = from.x + (to.x - from.x) * blend + (trailNoise(seed + 5) - 0.5) * 16 * spread;
-    piece.y = from.y + (to.y - from.y) * blend + (trailNoise(seed + 6) - 0.5) * 14 * spread;
-    piece.vx = (trailNoise(seed + 7) - 0.5) * 116 - game.facing * 22;
-    piece.vy = (trailNoise(seed + 8) - 0.5) * 96 - 21;
-    piece.angle = (trailNoise(seed + 9) - 0.5) * Math.PI * 2;
-    piece.spin = (trailNoise(seed + 10) - 0.5) * 10;
-    chooseSprite(piece, art, game.params.species, Math.atan2(game.player.vy, game.player.vx), speed, seed);
+    piece.life = (0.36 + 0.22 * trailNoise(seed + 3)) * (1 - 0.25 * speed) * growth.life;
+    piece.size = (34 + 16 * scale * scale) * (1 + 0.4 * speed) * growth.size;
+    piece.x = from.x + (to.x - from.x) * blend + (trailNoise(seed + 5) - 0.5) * 8 * growth.size;
+    piece.y = from.y + (to.y - from.y) * blend + (trailNoise(seed + 6) - 0.5) * 7 * growth.size;
+    piece.vx = (trailNoise(seed + 7) - 0.5) * 35 - game.facing * 7;
+    piece.vy = (trailNoise(seed + 8) - 0.5) * 29 - 6;
+    piece.angle = Math.atan2(game.player.vy, game.player.vx) + (trailNoise(seed + 1) - 0.5) * 0.5;
+    piece.spin = (trailNoise(seed + 10) - 0.5) * 0.5;
 }
 
-function drawChipDust(ctx, dust, x, y, fade)
-{
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(17 - 10 * fade, 12 - 7 * fade);
-    ctx.fillStyle = dust;
-    ctx.fillRect(-1, -1, 2, 2);
-    ctx.restore();
-}
-
-function drawPiece(ctx, art, p, piece, time)
+function drawPiece(ctx, atlas, frames, p, piece, first, time)
 {
     let age;
-    let fade;
+    let burnt;
+    let frame;
     let size;
     let x;
     let y;
     let width;
     let height;
-    let burnt;
 
     age = time - piece.start;
-    if (!piece.atlas || age < 0 || age >= piece.life)
+    if (!atlas || age < 0 || age >= piece.life)
         return;
-    fade = 1 - age / piece.life;
-    fade *= fade;
-    size = piece.size * (0.52 + 0.48 * fade);
+    burnt = age / piece.life;
+    frame = frames[first + Math.floor(burnt * (STAGES - first))];
     x = piece.x + piece.vx * age;
-    y = piece.y + piece.vy * age;
+    y = piece.y + piece.vy * age + SINK[p.species] * age * age;
     if (!p.walls)
         x = wrapX(x, p.rules.width);
+    size = piece.size * (0.8 + 0.5 * burnt) / Math.max(frame.w, frame.h);
+    width = size * frame.w;
+    height = size * frame.h;
     ctx.save();
-    ctx.globalAlpha = fade;
-    if (p.species === 'orhun')
-    {
-        drawChipDust(ctx, art.dust, x, y, fade);
-        y += 260 * age * age;
-    }
+    ctx.globalAlpha = 1 - 0.7 * burnt * burnt;
     ctx.translate(x, y);
     ctx.rotate(piece.angle + piece.spin * age);
-    if (p.species === 'zeryn')
-    {
-        burnt = age / piece.life;
-        piece.frame = BREATH[Math.floor(burnt * BREATH.length)];
-        size = piece.size * (0.8 + 0.5 * burnt);
-        ctx.globalAlpha = 1 - 0.7 * burnt * burnt;
-    }
-    else if (p.species === 'sema' || (p.species === 'bora' && piece.frame !== PROJECTILE_FRAMES.lightning))
-    {
-        size = piece.size * (1.8 - fade);
-        ctx.globalAlpha *= 0.75;
-    }
-    else if (p.species === 'bora')
-    {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = Math.sqrt(fade) * (0.72 + 0.28 * Math.cos(age * 140));
-    }
-    size /= Math.max(piece.frame.w, piece.frame.h);
-    width = size * piece.frame.w;
-    height = size * piece.frame.h;
-    drawFrame(ctx, piece.atlas, piece.frame, -width / 2, -height / 2, width, height);
+    drawFrame(ctx, atlas, frame, -width / 2, -height / 2, width, height);
     ctx.restore();
 }
 
-function stormClouds(clouds)
+export function createChainParticles(ctx, atlas)
 {
-    let canvas;
-    let paint;
-
-    if (!clouds || typeof clouds !== 'object' || typeof document === 'undefined')
-        return (clouds);
-    canvas = document.createElement('canvas');
-    canvas.width = clouds.width;
-    canvas.height = clouds.height;
-    paint = canvas.getContext('2d');
-    paint.drawImage(clouds, 0, 0);
-    paint.globalCompositeOperation = 'source-atop';
-    paint.fillStyle = STORM_TINT;
-    paint.fillRect(0, 0, canvas.width, canvas.height);
-    return (canvas);
-}
-
-export function createChainParticles(ctx, art)
-{
+    let frames;
+    let species;
     let pool;
     let i;
     let next;
     let start;
 
-    art.dust = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    art.dust.addColorStop(0, '#b39876a3');
-    art.dust.addColorStop(1, '#ab937b00');
-    art.storm = stormClouds(art.clouds);
     pool = [];
     for (i = 0; i < CAPACITY; i++)
-    {
-        pool.push({
-            start: -Infinity, life: 0, x: 0, y: 0, vx: 0, vy: 0, angle: 0, spin: 0,
-            atlas: null, frame: null, size: 0,
-        });
-    }
+        pool.push({ start: -Infinity, life: 0, x: 0, y: 0, vx: 0, vy: 0, angle: 0, spin: 0, size: 0 });
 
     return (function drawParticles(game, from, to, reset)
     {
+        let growth;
         let speed;
         let rate;
         let seed;
         let index;
 
+        if (species !== game.params.species)
+        {
+            species = game.params.species;
+            frames = wakeFrames(species);
+        }
         if (reset)
         {
             for (index = 0; index < CAPACITY; index++)
@@ -219,19 +123,18 @@ export function createChainParticles(ctx, art)
             next = 0;
             start = to.time;
         }
+        growth = WAKE_GROWTH[game.params.dragonStage];
         speed = Math.min(1, Math.hypot(game.player.vx, game.player.vy) / game.params.jumpMax);
-        rate = (13 + 23 * speed) * (0.65 + Math.min(6, game.chain.links) * 0.11);
-        if (game.params.species === 'zeryn')
-            rate = BREATH_RATE * (0.4 + 0.6 * speed);
+        rate = RATE * (0.4 + 0.6 * speed) * growth.rate;
         while (start <= to.time)
         {
             seed = Math.floor(start / game.params.rules.step) * 1024 + next * 16;
-            emit(pool[next], art, game, from, to, start, speed, seed);
+            emit(pool[next], game, from, to, start, speed, growth, seed);
             start += (0.38 + 1.24 * trailNoise(seed + 11)) / rate;
             next = (next + 1) % CAPACITY;
         }
         // Oldest first, so fresh pieces cover the ones they leave behind.
         for (index = 0; index < CAPACITY; index++)
-            drawPiece(ctx, art, game.params, pool[(next + index) % CAPACITY], to.time);
+            drawPiece(ctx, atlas, frames, game.params, pool[(next + index) % CAPACITY], growth.first, to.time);
     });
 }

@@ -150,20 +150,17 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   opening_zone = 0;
   if (mode !== 'boss')
     opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
-  const [atlas, dragon_atlas, item_atlas, fire_atlas, region_atlas, projectiles, rocks, clouds, breath] = await Promise.all([
+  const [atlas, dragon_atlas, item_atlas, fire_atlas, region_atlas, wakes] = await Promise.all([
     loadAtlas('assets/world/world.png'), loadDragon(skin), loadAtlas('assets/items/items.png'),
     loadAtlas('assets/fire/fire.png'), loadAtlas('assets/world/regions.png'),
-    loadAtlas('assets/boss/projectiles.png').catch(() => null),
-    loadAtlas('assets/boss/rocks.png').catch(() => null),
-    loadAtlas('assets/backdrop/clouds.webp').catch(() => null),
-    loadAtlas('assets/fire/breath.webp').catch(() => null),
+    loadAtlas('assets/trail/wakes.webp').catch(() => null),
     mode === 'boss' ? loadBossArt() : null,
     cache.get(opening_zone, false).ready, document.fonts.load(hudFont(20)),
   ]);
   const ctx = canvas.getContext('2d', { alpha: false });
   glow = createMagnetGlow();
   spark_glow = createSparkGlow(ctx);
-  draw_chain_trail = createChainTrail(ctx, { breath, projectiles, rocks, clouds });
+  draw_chain_trail = createChainTrail(ctx, wakes);
   draw_aura = createFireAura(ctx, fire_atlas, spark_glow);
   draw_warning = createFireWarning(ctx, p.rules.width);
   dragon = dragon_atlas;

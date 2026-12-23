@@ -1,5 +1,5 @@
 import { wrapX } from '../physics.js';
-import { createChainParticles, trailNoise } from './chain-particles.js';
+import { createChainParticles, trailNoise, WAKE_GROWTH } from './chain-particles.js';
 
 const SAMPLES = 80;
 const DURATION = 0.32;
@@ -168,9 +168,9 @@ function drawRibbon(ctx, path, style, game)
 {
     let strength;
 
-    if (path.count < 2)
+    if (path.count < 2 || !WAKE_GROWTH[game.params.dragonStage].ribbon)
         return;
-    strength = 0.7 + 0.05 * Math.min(6, game.chain.links);
+    strength = (0.7 + 0.05 * Math.min(6, game.chain.links)) * WAKE_GROWTH[game.params.dragonStage].ribbon;
     shape(path, style.radius * strength, game.params.species === 'bora');
     ctx.save();
     strip(ctx, path, 1, style.wash, 0.16);
@@ -180,7 +180,7 @@ function drawRibbon(ctx, path, style, game)
     ctx.restore();
 }
 
-export function createChainTrail(ctx, art)
+export function createChainTrail(ctx, atlas)
 {
     let styles;
     let path;
@@ -189,14 +189,14 @@ export function createChainTrail(ctx, art)
 
     styles = {
         zeryn: ribbon(ctx, 5, '#ff8a1e70', '#e2441c58', '#c8200000', '#ffd25a80'),
-        orhun: ribbon(ctx, 5, '#906d506e', '#92775845', '#ac917200', '#e3c6a471'),
-        sema: ribbon(ctx, 16, '#eefaffb8', '#bbddff80', '#9ecaff00', '#ffffff91'),
-        bora: ribbon(ctx, 7, '#2f8cff', '#1b4fe0b8', '#0a2fd000', '#c9f4ff'),
+        orhun: ribbon(ctx, 5, '#b9874a70', '#92775850', '#ac917200', '#f0cd9070'),
+        sema: ribbon(ctx, 7, '#eefaff80', '#bbddff60', '#9ecaff00', '#ffffff80'),
+        bora: ribbon(ctx, 6, '#38b6ff80', '#2f7bff60', '#0a2fd000', '#e9fcff'),
     };
     path = { points: [], head: 0, count: 0, seed: null, facing: 0, x: 0 };
     for (i = 0; i < SAMPLES; i++)
         path.points.push({ x: 0, y: 0, time: 0, cx: 0, cy: 0, nx: 0, ny: 0 });
-    particles = createChainParticles(ctx, art);
+    particles = createChainParticles(ctx, atlas);
 
     return (function drawChainTrail(game, x, feet, camera_y, time, pose, placement)
     {
@@ -216,8 +216,12 @@ export function createChainTrail(ctx, art)
             from = path.points[(path.head + SAMPLES - 1) % SAMPLES];
         ctx.save();
         ctx.translate(0, -camera_y);
-        drawRibbon(ctx, path, styles[game.params.species], game);
+        // Lightning runs over its storm cloud; the other ribbons only warm the wake from below.
+        if (game.params.species !== 'bora')
+            drawRibbon(ctx, path, styles[game.params.species], game);
         particles(game, from, to, reset);
+        if (game.params.species === 'bora')
+            drawRibbon(ctx, path, styles.bora, game);
         ctx.restore();
     });
 }

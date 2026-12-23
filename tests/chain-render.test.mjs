@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BREATH_FRAMES } from '../src/breath-frames.js';
 import { dragonPose, dragonSpritePlacement } from '../src/dragon.js';
 import { dragonSkin } from '../src/dragon-skins.js';
 import { parseParams } from '../src/params.js';
 import { drawChainHud } from '../src/render/chain-hud.js';
 import { createChainTrail } from '../src/render/chain-trail.js';
+import { WAKE_FRAMES } from '../src/wake-frames.js';
 import { launch } from './launch.mjs';
 
 function canvas()
@@ -65,7 +65,7 @@ function canvas()
     return (ctx);
 }
 
-function trail(species)
+function trail(species, stage = 3)
 {
     let ctx;
     let p;
@@ -76,7 +76,7 @@ function trail(species)
     let placement;
 
     ctx = canvas();
-    p = parseParams('?duvar=0&soy=' + species);
+    p = parseParams('?duvar=0&soy=' + species + '&evre=' + stage);
     game = launch('ribbon', p);
     game.chain.links = 6;
     game.player.vx = 450;
@@ -84,7 +84,7 @@ function trail(species)
     skin = dragonSkin(p);
     pose = dragonPose(game, p, 0.5);
     placement = dragonSpritePlacement(skin.frames[pose.frame], skin, p.rules.playerWidth);
-    draw = createChainTrail(ctx, { breath: 'breath', projectiles: 'projectiles', rocks: 'rocks', clouds: 'clouds', world: 'world' });
+    draw = createChainTrail(ctx, 'wakes');
 
     function paint(time, x, y)
     {
@@ -98,23 +98,35 @@ function trail(species)
     return ({ ctx, game, paint });
 }
 
-test('each species draws bounded, deterministic painted pieces from behind the dragon, never loose dots', () =>
+function cell(image)
+{
+    return (image[1] + ',' + image[2]);
+}
+
+test('every species leaves its own painted wisps that lie along the flight and burn out in order', () =>
 {
     let species;
-    let atlas;
     let ctx;
+    let game;
     let paint;
     let gradients;
+    let flight;
+    let own;
+    let seen;
     let i;
-    let sources;
     let image;
+    let angle;
     let before;
 
-    for ([species, atlas] of [['zeryn', 'breath'], ['orhun', 'rocks'], ['sema', 'clouds'], ['bora', 'projectiles']])
+    for (species of ['zeryn', 'orhun', 'sema', 'bora'])
     {
-        ({ ctx, paint } = trail(species));
+        ({ ctx, game, paint } = trail(species));
         gradients = ctx.gradients;
-        sources = new Set();
+        flight = Math.atan2(game.player.vy, game.player.vx);
+        own = [];
+        for (i = 0; i < 6; i++)
+            own.push(WAKE_FRAMES[species + '_' + i].x + ',' + WAKE_FRAMES[species + '_' + i].y);
+        seen = new Set();
         for (i = 0; i <= 120; i++)
         {
             paint(i / 120, 95 + i * 3, 600 - i * 12);
@@ -123,14 +135,15 @@ test('each species draws bounded, deterministic painted pieces from behind the d
             else
                 assert.ok(ctx.fills > 0);
             assert.ok(ctx.images.length <= 40);
+            assert.equal(ctx.angles.length, ctx.images.length);
+            for (angle of ctx.angles)
+                assert.ok(Math.abs(angle - flight) < 0.6, species + ' wisp stands ' + angle + ' off the flight ' + flight);
             for (image of ctx.images)
-                sources.add(image[0]);
+                seen.add(cell(image));
+            if (i === 1)
+                assert.deepEqual([...seen], [own[0]]);
         }
-        assert.ok(ctx.curves > 0);
-        assert.ok(sources.has(atlas));
-        if (species === 'bora')
-            assert.ok(sources.has('clouds'));
-        assert.ok(!sources.has('world'));
+        assert.deepEqual([...seen].sort(), own.sort());
         before = structuredClone(ctx.images);
         paint(1, 455, -840);
         assert.deepEqual(ctx.images, before);
@@ -138,32 +151,41 @@ test('each species draws bounded, deterministic painted pieces from behind the d
     }
 });
 
-test('Zeryn leaves burning wisps that lie along the flight and cool from flame to smoke', () =>
+test('the wake grows with the dragon, from sparse small puffs to the full Legend wake', () =>
 {
+    let species;
+    let stage;
     let ctx;
-    let game;
     let paint;
-    let flight;
+    let area;
+    let last;
+    let widest;
     let i;
     let image;
-    let angle;
-    let stages;
 
-    ({ ctx, game, paint } = trail('zeryn'));
-    flight = Math.atan2(game.player.vy, game.player.vx);
-    stages = new Set();
-    for (i = 0; i <= 120; i++)
+    for (species of ['zeryn', 'orhun', 'sema', 'bora'])
     {
-        paint(i / 120, 95 + i * 3, 600 - i * 10);
-        assert.equal(ctx.angles.length, ctx.images.length);
-        for (angle of ctx.angles)
-            assert.ok(Math.abs(angle - flight) < 0.6, 'a wisp stands ' + angle + ' off the flight ' + flight);
-        for (image of ctx.images)
-            stages.add(image[1] + ',' + image[2]);
-        if (i === 1)
-            assert.deepEqual([...stages], [BREATH_FRAMES.breath_0.x + ',' + BREATH_FRAMES.breath_0.y]);
+        last = 0;
+        widest = 0;
+        for (stage = 0; stage <= 3; stage++)
+        {
+            ({ ctx, paint } = trail(species, stage));
+            area = 0;
+            for (i = 0; i <= 120; i++)
+            {
+                paint(i / 120, 95 + i * 3, 600 - i * 10);
+                for (image of ctx.images)
+                {
+                    area += image[7] * image[8];
+                    if (stage === 0)
+                        widest = Math.max(widest, image[7]);
+                }
+            }
+            assert.ok(area > last * 1.5, species + ' stage ' + stage + ' covers ' + area + ' after ' + last);
+            last = area;
+        }
+        assert.ok(widest < 40, species + ' hatchling wisp is ' + widest + ' px wide');
     }
-    assert.equal(stages.size, 6);
 });
 
 test('wrap, teleport and death break the ribbon without joining distant samples', () =>
