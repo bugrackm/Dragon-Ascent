@@ -291,7 +291,7 @@
     text-align: left;
 }
 
-#menus[data-screen="settings"] #menu-speech:has(#speech[hidden]) { min-height: 0; }
+#menus:is([data-screen="settings"], [data-leaving="settings"]) #menu-speech:has(#speech[hidden]) { min-height: 0; }
 
 #settings {
     --slot-gap: clamp(5px, 1dvh, 9px);
@@ -432,7 +432,7 @@
 #settings input:focus-visible { outline-offset: -2px; }
 
 @media (max-height: 920px) {
-    #menus[data-screen="settings"] #menu-speech { display: none; }
+    #menus:is([data-screen="settings"], [data-leaving="settings"]) #menu-speech { display: none; }
 }
 
 @media (max-height: 800px) {
@@ -601,7 +601,7 @@
     .ability { --shop-icon-width: 38px; }
 }
 
-#menus[data-screen="selection"] #menu-speech { display: none; }
+#menus:is([data-screen="selection"], [data-leaving="selection"]) #menu-speech { display: none; }
 #selection { padding-inline: 24px; width: min(100%, 390px); }
 #cards { display: grid; gap: 10px; }
 #cards article {

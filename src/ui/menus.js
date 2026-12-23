@@ -1,10 +1,12 @@
 import { selectedStage } from '../species.js';
-import { showFightResult, showWardens } from './wardens.js';
+import { showWardens } from './wardens.js';
 import { menuOptions } from '../app-flow.js';
-import { resultShopLabel } from '../evolution.js';
+import { motionSettings } from './motion.js';
+import { createPanelMotion } from './panel-motion.js';
+import { createResults } from './results.js';
 import { translate } from '../i18n.js';
 import { applyStaticText } from '../render/text.js';
-import { canRetry, deathCause } from '../status.js';
+import { canRetry } from '../status.js';
 import { showShop } from './shop.js';
 
 function showMain(root, save, lang)
@@ -19,42 +21,6 @@ function showMain(root, save, lang)
     wardens.disabled = options.locked;
     wardens.querySelector('small').hidden = !options.locked;
     root.querySelector('#best').textContent = translate(lang, 'menu.best', { n: save.stats.bestFloor });
-}
-
-function showResult(root, flow)
-{
-    let game;
-    let lang;
-    let save;
-    let button;
-    let label;
-    let longest_chain;
-    let suffix;
-    let best;
-
-    ({ game, lang, save } = flow);
-    longest_chain = root.querySelector('#longest-chain');
-    best = game.chain?.best ?? 0;
-    longest_chain.hidden = !!game.tutorial || best < 2;
-    if (!longest_chain.hidden)
-    {
-        if (best > game.savedBestChain)
-            suffix = translate(lang, 'hud.chain_record');
-        else
-            suffix = translate(lang, 'over.chain_best', { n: game.savedBestChain });
-        longest_chain.textContent = translate(lang, 'over.longest_chain', { n: best }) + ' · ' + suffix;
-    }
-    root.querySelector('#record').hidden = !flow.newBest;
-    root.querySelector('#result').textContent = translate(lang, 'over.floor', { n: game.floor });
-    root.querySelector('#cause').textContent = deathCause(game, lang);
-    root.querySelector('#reward').hidden = !!game.tutorial;
-    root.querySelector('#earned').textContent = translate(lang, 'over.earned', { n: game.coins });
-    root.querySelector('#total').textContent = translate(lang, 'over.total', { n: save.wallet.scales });
-    button = root.querySelector('#over [data-action="dragon"]');
-    label = resultShopLabel(save);
-    button.hidden = !label;
-    if (label)
-        button.textContent = translate(lang, label);
 }
 
 function showVolume(root, key, volume)
@@ -84,7 +50,9 @@ function showSettings(root, settings, lang)
     button.textContent = translate(lang, settings.muted ? 'settings.off' : 'settings.on');
 }
 
-function bindButtons(menus, pause, dispatch)
+const OWN_CUE = new Set(['climb', 'again', 'tutorial', 'fight', 'resume', 'evolve', 'upgrade']);
+
+function bindButtons(menus, pause, dispatch, audio)
 {
     pause.addEventListener('pointerdown', (event) =>
     {
@@ -97,6 +65,9 @@ function bindButtons(menus, pause, dispatch)
     });
     pause.addEventListener('click', () =>
     {
+        if (pause.disabled)
+            return;
+        audio?.play('ui_tap');
         dispatch('pause');
     });
     menus.addEventListener('pointerdown', (event) =>
@@ -108,13 +79,17 @@ function bindButtons(menus, pause, dispatch)
         let button;
 
         button = event.target.closest('button');
+        if (menus.inert || button?.disabled)
+            return;
+        if (button && !OWN_CUE.has(button.dataset.action))
+            audio?.play('ui_tap');
         if (menus.dataset.screen === 'hatch')
             dispatch('skip');
         else if (!button && menus.dataset.screen === 'over')
             dispatch('tap');
         else if (button?.dataset.action)
             dispatch(button.dataset.action, button.dataset.value);
-    });
+    }, true);
 }
 
 function bindSliders(root, menus, dispatch, audio)
@@ -179,6 +154,9 @@ function menuKey(event, screen, dispatch)
 export function createMenus(root, dispatch, audio)
 {
     let menus;
+    let motion;
+    let panels;
+    let results;
     let pause;
     let hud;
     let speech;
@@ -194,35 +172,63 @@ export function createMenus(root, dispatch, audio)
     speech = root.querySelector('#speech');
     skip = root.querySelector('#skip-tutorial');
     again = root.querySelector('#over [data-action="again"]');
-    bindButtons(menus, pause, dispatch);
+    motion = motionSettings(root);
+    panels = createPanelMotion(menus, hud, motion);
+    results = createResults(root, motion, audio);
+    bindButtons(menus, pause, dispatch, audio);
     bindSliders(root, menus, dispatch, audio);
     window.addEventListener('keydown', (event) =>
     {
         menuKey(event, screen, dispatch);
     });
 
-    function open(next)
+    function reveal(flow, previous)
+    {
+        let panel;
+
+        if (screen === 'over' || screen === 'boss-result')
+            results.show(flow, previous === 'dragon');
+        panel = root.querySelector('#' + screen);
+        panel.hidden = false;
+        panels.enter(panel, previous);
+        panel.focus({ preventScroll: true });
+    }
+
+    function open(flow)
     {
         let panel;
         let playing;
         let slot;
+        let previous;
 
-        screen = next;
+        previous = screen;
+        screen = flow.screen;
         playing = screen === 'play';
-        menus.hidden = playing || screen === 'intro';
         hud.hidden = !playing;
         slot = root.querySelector(playing ? '.hud-extra' : '#menu-speech');
         slot.append(speech);
         speech.inert = screen === 'over';
         menus.dataset.screen = screen;
+        delete menus.dataset.falling;
+        results.cancel();
+        if (playing && panels.leave(previous))
+            return;
+        panels.cancel();
+        menus.hidden = playing || screen === 'intro';
         menus.scrollTop = 0;
         for (panel of menus.querySelectorAll('.panel'))
-            panel.hidden = panel.id !== screen;
-        if (!menus.hidden)
-            root.querySelector('#' + screen).focus({ preventScroll: true });
+            panel.hidden = true;
+        if (menus.hidden)
+            return;
+        if (screen === 'over' && previous === 'play' && results.waiting(flow.game))
+        {
+            menus.dataset.falling = 'true';
+            return;
+        }
+        reveal(flow, previous);
     }
 
-    return (function update(flow)
+    return (function update(flow, dt = 0)
     {
         let game;
         let wallet;
@@ -244,9 +250,19 @@ export function createMenus(root, dispatch, audio)
             if (again.disabled !== disabled)
                 again.disabled = disabled;
         }
-        if (screen === flow.screen && save === flow.save && lang === flow.lang)
-            return;
         changed = screen !== flow.screen;
+        if (!changed)
+        {
+            if (screen === 'over' && menus.dataset.falling && !results.waiting(game))
+            {
+                delete menus.dataset.falling;
+                reveal(flow, 'play');
+            }
+            else if (screen === 'over' || screen === 'boss-result')
+                results.advance(flow, dt);
+            if (save === flow.save && lang === flow.lang)
+                return;
+        }
         evolved = !changed && screen === 'dragon' && save.dragon.selected === flow.save.dragon.selected
             && selectedStage(save) !== selectedStage(flow.save);
         save = flow.save;
@@ -263,8 +279,6 @@ export function createMenus(root, dispatch, audio)
         root.querySelector('#pause small').hidden = game.mode === 'boss';
         if (flow.screen === 'selection')
             showWardens(root, save, lang);
-        if (flow.screen === 'boss-result')
-            showFightResult(root, flow);
         if (flow.screen === 'main')
             showMain(root, save, lang);
         if (flow.screen === 'dragon')
@@ -274,9 +288,9 @@ export function createMenus(root, dispatch, audio)
             showSettings(root, save.settings, lang);
             root.querySelector('#replay-tutorial').hidden = flow.from !== 'main';
         }
-        if (flow.screen === 'over')
-            showResult(root, flow);
         if (changed)
-            open(flow.screen);
+            open(flow);
+        else if (!menus.dataset.falling && (screen === 'over' || screen === 'boss-result'))
+            results.show(flow, false);
     });
 }

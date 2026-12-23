@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./menus.css">
   <link rel="stylesheet" href="./main-menu.css">
   <link rel="stylesheet" href="./intro.css">
+  <link rel="stylesheet" href="./motion.css">
 </head>
 <body>
   <main id="stage" aria-label="Dragon Ascent" data-i18n-label="app.title">
@@ -165,11 +166,12 @@
         <div id="cards"></div>
         <button data-action="back" data-i18n="common.back"></button>
       </section>
-      <section tabindex="-1" class="panel" id="boss-result" aria-labelledby="verdict" hidden>
+      <section tabindex="-1" class="panel" id="boss-result" hidden>
         <h2 id="verdict"></h2>
         <p class="divider" id="opponent"></p>
-        <p id="fight-time"></p>
-        <span id="prize"><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span></span>
+        <p id="fight-time" aria-hidden="true"></p>
+        <p class="divider" id="time-record" data-i18n="over.new_best" hidden></p>
+        <span id="prize" aria-hidden="true"><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span></span></span>
         <button class="primary" data-action="again" data-i18n="over.again"></button>
         <button data-action="back" data-i18n="common.back"></button>
       </section>
@@ -263,11 +265,11 @@
         <button data-action="menu" data-i18n="pause.menu"></button>
         <small data-i18n="pause.bank_note"></small>
       </section>
-      <section tabindex="-1" class="panel" id="over" aria-labelledby="result" hidden>
-        <h2 id="result"></h2>
+      <section tabindex="-1" class="panel" id="over" hidden>
+        <h2 id="result" aria-hidden="true"></h2>
         <p class="divider" id="record" data-i18n="over.new_best"></p>
         <p id="cause"></p>
-        <div id="reward">
+        <div id="reward" aria-hidden="true">
           <div><canvas class="coin" width="42" height="44" aria-hidden="true"></canvas><span id="earned"></span></div>
           <small id="total"></small>
           <small id="longest-chain" hidden></small>

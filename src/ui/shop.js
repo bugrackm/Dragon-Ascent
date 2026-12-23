@@ -132,7 +132,7 @@ export function showShop(root, save, lang, evolved)
             { transform: 'scale(1)' },
             { transform: 'scale(1.14)', filter: 'drop-shadow(0 0 12px #ffe38a)', offset: 0.4 },
             { transform: 'scale(1)' },
-        ], { duration: 660 });
+        ], { duration: parseFloat(window.getComputedStyle(portrait).getPropertyValue('--evolution')) });
     }
     root.querySelector('#stage-name').textContent = translate(lang, model.stage.nameKey);
     showPips(root.querySelector('#stage-number'), model.stage.index + 1, STAGES.length,

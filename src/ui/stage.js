@@ -1,3 +1,4 @@
+import { showKeys } from './key-hint.js';
 import { flightInput } from './flight-input.js';
 import { createAudioBridge } from '../audio-bridge.js';
 import { translate } from '../i18n.js';
@@ -88,8 +89,11 @@ export function createStage(store, dispatch, get_flow)
                 hint += ' · ';
             hint += translate(lang, key + '.' + device);
         }
-        if (jump_hint.textContent !== hint)
-            jump_hint.textContent = hint;
+        if (jump_hint.dataset.text !== hint)
+        {
+            jump_hint.dataset.text = hint;
+            showKeys(jump_hint, hint);
+        }
         return (hint);
     }
 
@@ -100,14 +104,14 @@ export function createStage(store, dispatch, get_flow)
         let hint;
 
         if (current.screen === 'intro')
-            menus(current);
+            menus(current, dt);
         if (intro(current, dt))
             return (false);
         if (hatch(current, dt))
             return (false);
         if (current.screen === 'hatch')
         {
-            menus(current);
+            menus(current, dt);
             return (true);
         }
         game = current.game;
@@ -116,7 +120,7 @@ export function createStage(store, dispatch, get_flow)
         hint = showHint(game, current.lang, paused);
         speech(game, events, dt, paused, hint);
         current.save = store.current;
-        menus(current);
+        menus(current, dt);
         return (true);
     }
 

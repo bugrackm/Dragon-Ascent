@@ -196,3 +196,96 @@ for (const debug of [false, true])
         assert.equal(ui.elements.get('#speed-fill').style.getPropertyValue('--speed'), '1');
     });
 }
+
+test('menu snapshot zooms over the run once and releases on completion or interruption', async t =>
+{
+    let ui;
+    let p;
+    let game;
+    let canvas;
+    let ctx;
+    let shots;
+    let render;
+    let snapshot;
+
+    ui = fixture(t);
+    p = parseParams();
+    game = launch('snapshot', p, 960);
+    canvas = ui.element('canvas');
+    ctx = canvas.getContext();
+    shots = [];
+    document.createElement = tag =>
+    {
+        let node;
+
+        node = ui.element(tag);
+        node.getContext().drawImage = source =>
+        {
+            if (source === canvas)
+                node.snapshot = true;
+        };
+        return (node);
+    };
+    ctx.drawImage = (image, x, y, width) =>
+    {
+        if (image.snapshot)
+            shots.push({ image, x, y, width, alpha: ctx.globalAlpha });
+    };
+    window.matchMedia = () => ({ matches: false });
+    window.getComputedStyle = () => ({ getPropertyValue: () => '400ms' });
+    render = await createRenderer(canvas, p, game.cameraY, false, 'en', game.mode);
+    render(game, 1, 0, true, 'en', 'light');
+    render(game, 1, 0, false);
+    render(game, 1, 0.2, false);
+    snapshot = shots[0].image;
+    assert.equal(shots[1].image, snapshot);
+    assert.ok(shots[1].width > shots[0].width && shots[1].y < shots[1].x);
+    assert.ok(shots[1].alpha > 0 && shots[1].alpha < 1);
+    render(game, 1, 0.21, false);
+    assert.equal(snapshot.width, 0);
+    render(game, 1, 0, true, 'en', 'light');
+    render(game, 1, 0, false);
+    snapshot = shots.at(-1).image;
+    assert.ok(snapshot.width > 0);
+    render(game, 1, 0, true);
+    assert.equal(snapshot.width, 0);
+});
+
+test('quick coin pickups replace the bump and floor bumps only at tens', async t =>
+{
+    let ui;
+    let p;
+    let game;
+    let render;
+    let bumps;
+    let id;
+
+    ui = fixture(t);
+    p = parseParams();
+    game = launch('bumps', p, 960);
+    bumps = [];
+    window.matchMedia = () => ({ matches: false });
+    window.getComputedStyle = () => ({ getPropertyValue: () => '180ms' });
+    render = await createRenderer(ui.element('canvas'), p, game.cameraY, false, 'en', game.mode);
+    render(game, 1, 0, false);
+    for (id of ['#floor', '#coin-count'])
+    {
+        ui.elements.get(id).animate = function ()
+        {
+            let effect;
+
+            effect = { node: this, cancel() { this.cancelled = true; } };
+            bumps.push(effect);
+            return (effect);
+        };
+    }
+    render({ ...game, floor: 9, coins: 1 }, 1, 0, false);
+    render({ ...game, floor: 9, coins: 2 }, 1, 0, false);
+    assert.equal(bumps.length, 2);
+    assert.ok(bumps[0].cancelled);
+    render({ ...game, floor: 10, coins: 2 }, 1, 0, false);
+    render({ ...game, floor: 11, coins: 2 }, 1, 0, false);
+    render(game, 1, 0, false);
+    assert.equal(bumps.length, 3);
+    assert.equal(bumps[2].node, ui.elements.get('#floor'));
+});
