@@ -57,11 +57,11 @@ test('every variant has deterministic valid layers at the limits of its state', 
     for (const [name, sound] of Object.entries(CATALOG))
     {
         expected = 'B';
-        if (name === 'jump' || name === 'wings' || name === 'wall_kick')
+        if (name === 'jump' || name === 'wings')
             expected = 'D';
         if (name === 'jump_big')
             expected = 'H';
-        if (name === 'fire_breath')
+        if (name === 'fire_breath' || name === 'wall_kick')
             expected = 'C';
         if (name === 'boost' || name === 'talk_blip' || name === 'fire_start' || name === 'fire_end'
             || name === 'chain_link' || name === 'chain_end')
@@ -86,7 +86,7 @@ test('every variant has deterministic valid layers at the limits of its state', 
     assert.deepEqual(recipe('toString'), []);
 });
 
-test('a wall hit is a low thud that grows with speed, with no bright noise', () =>
+test('a wall hit belongs to the jump family: short, pitched, noiseless and higher with speed', () =>
 {
     let variant, soft, hard, layer;
 
@@ -94,15 +94,15 @@ test('a wall hit is a low thud that grows with speed, with no bright noise', () 
     {
         soft = recipe('wall_kick', { speed: 0 }, variant);
         hard = recipe('wall_kick', { speed: 1 }, variant);
-        assert.equal(soft[0].wave, 'triangle');
-        assert.ok(soft[0].f1 < soft[0].f0 && soft[0].f0 < 200);
-        assert.ok(hard[0].f0 > soft[0].f0 && hard[0].dur > soft[0].dur);
+        assert.ok(hard[0].f0 > soft[0].f0);
         for (layer of hard)
         {
-            if (layer.kind === 'noise')
-                assert.ok(layer.filter.type === 'lowpass' && Math.max(layer.filter.f0, layer.filter.f1) <= 1300);
+            assert.equal(layer.kind, 'tone');
+            assert.ok(layer.start + layer.dur <= 0.19);
         }
     }
+    soft = recipe('wall_kick');
+    assert.ok(soft[0].f1 < soft[0].f0 && soft[1].f1 > soft[1].f0, 'squeezes, then springs back');
 });
 
 test('new jump candidates have distinct attacks and finish between jumps at three per second', () =>

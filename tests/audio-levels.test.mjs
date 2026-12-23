@@ -90,7 +90,7 @@ test('wing summons render deterministically within 700 ms', () =>
     checkDuration('wings', 'CDE', 0.7);
 });
 
-test('wall thuds render deterministically within 250 ms', () =>
+test('wall hits render deterministically within 250 ms', () =>
 {
     checkDuration('wall_kick', 'CDE', 0.25);
 });
