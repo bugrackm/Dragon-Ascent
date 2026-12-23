@@ -285,7 +285,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
         render_inventory(game.inventory, false, language);
       }
       dpr = Math.min(window.devicePixelRatio || 1, p.rules.maxDpr);
-      draw_menu(menu_theme, frame_dt, canvas.width / dpr, canvas.height / dpr, skin, dragon);
+      draw_menu(menu_theme, frame_dt, canvas.width / dpr, canvas.height / dpr);
       return;
     }
     if (in_menu)
