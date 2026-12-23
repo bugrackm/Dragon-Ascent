@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { renderSpeed } from '../src/render/index.js';
 
 test('panel art keeps alpha and equal icon cells', async () =>
 {
@@ -10,13 +11,44 @@ test('panel art keeps alpha and equal icon cells', async () =>
     let image;
 
     for ([name, width, height] of [['plaque', 760, 233], ['settings-icons', 6 * 112, 96],
-        ['menu-icons', 7 * 168, 144], ['shop-icons', 5 * 168, 144], ['gems', 72, 2 * 84], ['frame', 819, 798]])
+        ['menu-icons', 7 * 168, 144], ['shop-icons', 5 * 168, 144], ['gems', 72, 2 * 84], ['frame', 819, 798],
+        ['buttons', 3 * 126, 126], ['speed-tube', 632, 78], ['speed-emblem', 102, 72]])
     {
         image = await readFile(new URL('../assets/hud/' + name + '.webp', import.meta.url));
         assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8X');
         assert.ok(image[20] & 0x10, name + ' alpha flag');
         assert.equal(image.readUIntLE(24, 3) + 1, width);
         assert.equal(image.readUIntLE(27, 3) + 1, height);
+    }
+});
+
+test('the HUD clips speed by magnitude and lights up at the wing threshold', () =>
+{
+    let fill;
+    let velocity;
+    let fraction;
+    let fast;
+
+    fill = {
+        style: {
+            setProperty(name, value)
+            {
+                this[name] = String(value);
+            },
+        },
+        classList: {
+            toggle(name, active)
+            {
+                this[name] = active;
+            },
+        },
+    };
+    for ([velocity, fraction, fast] of [[0, 0, false], [25, 0.25, false], [-50, 0.5, true],
+        [120, 1, true], [-1, 0.01, false]])
+    {
+        renderSpeed(fill, velocity, 100, 50);
+        assert.equal(fill.style['--speed'], String(fraction));
+        assert.equal(fill.classList.fast, fast);
     }
 });
 
