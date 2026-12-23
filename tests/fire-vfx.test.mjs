@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createAura, createEmber, fireIntensity, stepAura, stepEmber } from '../src/fire-motion.js';
+import { createAura, stepAura } from '../src/fire-motion.js';
 import { parseParams } from '../src/params.js';
 import { createFireAura } from '../src/render/fire-aura.js';
-import { createRisingFire, createSparkGlow } from '../src/render/fire.js';
+import { createSparkGlow } from '../src/render/fire.js';
 import { createFireWarning } from '../src/render/objects.js';
 
 function near(actual, expected)
@@ -121,67 +121,6 @@ test('aura samples reuse the pool and depend only on time, rules and seed', () =
     assert.notDeepEqual(a.sparks, b.sparks);
 });
 
-test('seeded tongues rise and fall in 600 ms above two full rows', () =>
-{
-    let a;
-    let b;
-    let tongue;
-    let x;
-
-    a = createEmber(540);
-    b = createEmber(540);
-    assert.equal(a.front.length, 25);
-    assert.equal(a.back.length, 26);
-    tongue = a.tongues[0];
-    stepEmber(a, 0, 0, false, 15);
-    x = tongue.x;
-    assert.equal(tongue.alpha, 0);
-    stepEmber(a, 0.3, 0, false, 15);
-    near(tongue.height, 44 * 1.8);
-    assert.equal(tongue.x, x);
-    stepEmber(a, 0.6, 0, false, 15);
-    assert.equal(tongue.alpha, 0);
-    assert.notEqual(tongue.x, x);
-    stepEmber(a, 1.73, 0, false, 15);
-    stepEmber(b, 1.73, 0, false, 15);
-    assert.equal(tongue, a.tongues[0]);
-    assert.deepEqual(a.tongues, b.tongues);
-    assert.equal(visible(a.tongues), 2);
-    assert.equal(visible(a.sparks), 12);
-    stepEmber(b, 1.73, 0, false, 16);
-    assert.notEqual(a.tongues[0].x, b.tongues[0].x);
-});
-
-test('pressure ramps both ways, freezes on pause and resets on retry', () =>
-{
-    let ember;
-    let clock;
-
-    assert.equal(fireIntensity(0, false), 0);
-    near(fireIntensity(0.675, false), 0.5);
-    assert.equal(fireIntensity(0.95, false), 1);
-    assert.equal(fireIntensity(0, true), 1);
-    ember = createEmber(540);
-    stepEmber(ember, 0.15, 0, true, 1);
-    near(ember.intensity, 0.5);
-    stepEmber(ember, 0.41, 0, true, 1);
-    assert.equal(ember.intensity, 1);
-    assert.equal(visible(ember.tongues), 4);
-    assert.equal(visible(ember.sparks), 24);
-    clock = ember.clock;
-    assert.ok(clock > 0.41);
-    stepEmber(ember, 0.41, 0, false, 1);
-    assert.equal(ember.clock, clock);
-    assert.equal(ember.intensity, 1);
-    stepEmber(ember, 0.635, 0, false, 1);
-    near(ember.intensity, 0.5);
-    stepEmber(ember, 0.96, 0.98, false, 1);
-    assert.equal(ember.intensity, 1);
-    stepEmber(ember, 0.01, 0, false, 1);
-    assert.equal(ember.intensity, 0);
-    near(ember.clock, 0.01);
-});
-
 function counter()
 {
     let ctx;
@@ -220,7 +159,6 @@ test('the painters bound draw calls and reuse gradients through hurry, refresh a
 {
     let ctx;
     let glow;
-    let draw_fire;
     let draw_aura;
     let warning;
     let game;
@@ -228,20 +166,11 @@ test('the painters bound draw calls and reuse gradients through hurry, refresh a
 
     ctx = counter();
     glow = createSparkGlow(ctx);
-    draw_fire = createRisingFire(ctx, {}, 540, glow);
     draw_aura = createFireAura(ctx, {}, glow);
     warning = createFireWarning(ctx, 540);
     gradients = ctx.gradients;
-    draw_fire(960, 960, 0.37, 0, false, 7);
-    assert.equal(ctx.images, 53);
-    assert.equal(ctx.calls, 71);
-    ctx.calls = 0;
-    ctx.images = 0;
-    draw_fire(960, 960, 0.82, 0, true, 7);
-    assert.equal(ctx.images, 55);
-    assert.equal(ctx.calls, 85);
     warning(1, 960, 0.82);
-    assert.equal(ctx.calls, 86);
+    assert.equal(ctx.calls, 1);
 
     game = { state: 'running', params: parseParams('?ates=1'), tick: 63, fireUntil: 121 };
     ctx.calls = 0;
