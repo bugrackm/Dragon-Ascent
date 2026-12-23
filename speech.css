@@ -49,17 +49,16 @@
 }
 
 #continue-tutorial {
+    position: relative;
     min-height: 46px;
-    width: min(100%, 210px);
+    width: min(100%, 230px);
+    margin-bottom: 3px;
     pointer-events: auto;
     font: inherit;
-    font-size: 17px;
-    color: var(--ink);
-    border: 1px solid var(--brass);
+    font-size: 19px;
+    border: 1px solid;
     border-radius: 8px;
-    background: linear-gradient(#ffeab2, #edba54);
-    box-shadow: inset 0 -3px #bf852a, 0 2px 3px #0e1725b3;
     cursor: pointer;
 }
 
-#continue-tutorial:active { transform: translateY(1px); }
+#continue-tutorial:active { transform: translateY(2px); }

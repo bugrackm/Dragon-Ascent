@@ -1,4 +1,4 @@
-"""Usage: python3 -I tools/sprites/slice_panel.py <title-plaque.png> <settings-icons.png> <main-icons.png>"""
+"""Usage: python3 -I tools/sprites/slice_panel.py <title-plaque.png> <settings-icons.png> <main-icons.png> <back-icon.png>"""
 import sys
 from pathlib import Path
 
@@ -45,7 +45,7 @@ def iconStrip(icons, cell):
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         sys.exit(__doc__)
     with Image.open(sys.argv[1]) as source:
         plaque = trim(source.convert("RGBA"))
@@ -54,7 +54,10 @@ def main():
     with Image.open(sys.argv[2]) as source:
         save(iconStrip(cutIcons(source.convert("RGBA")), SETTINGS_CELL), "settings-icons.webp")
     with Image.open(sys.argv[3]) as source:
-        save(iconStrip(cutIcons(source.convert("RGBA")), MENU_CELL), "menu-icons.webp")
+        icons = cutIcons(source.convert("RGBA"))
+    with Image.open(sys.argv[4]) as source:
+        icons.append(trim(source.convert("RGBA")))
+    save(iconStrip(icons, MENU_CELL), "menu-icons.webp")
 
 
 if __name__ == "__main__":

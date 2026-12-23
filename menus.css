@@ -173,13 +173,16 @@
     color: var(--parchment);
     text-shadow: inherit;
     border-radius: 8px;
-    border: 1px solid var(--rim);
-    background: linear-gradient(#334859, #1d2b39);
-    box-shadow: inset 0 1px #94aabb75, inset 0 -3px #14202d, 0 2px 3px #0e1725b3;
+    /* A raised stone tablet: the panel's own slab, lit from above, with a worn brass edge. */
+    border: 1px solid #b98d45;
+    background:
+        linear-gradient(#a9c6d638, #6f8fa314 45%, #050c1759),
+        #2a3a4a url("./assets/hud/slab.webp") center / 260px;
+    box-shadow: inset 0 1px #cfe0e580, inset 0 0 0 2px #0f1a2499, inset 0 -4px #0d1723b3, 0 3px 4px #060d16cc;
     cursor: pointer;
 }
 
-.panel .primary, .choices [aria-pressed="true"] {
+.panel .primary, .choices [aria-pressed="true"], #cards button:enabled, #continue-tutorial {
     border-color: #ffe69a;
     background: linear-gradient(#ffe49b, #edb949 58%, #cb8829);
     box-shadow: inset 0 2px #fff5c8, inset 0 -4px #a66920, 0 3px 0 #553416, 0 5px 5px #101b27;
@@ -193,43 +196,52 @@
     margin-bottom: 3px;
 }
 
+/* Emerald studs in brass, matching the plaque and the buckle. */
 .primary::before, .primary::after {
     content: "";
     position: absolute;
+    top: calc(50% - 6px);
     left: 19px;
-    width: 7px;
-    height: 7px;
-    transform: rotate(45deg);
-    background: #965514;
-    box-shadow: 1px 1px #fff0bd;
-}
-
-.primary::after { right: 19px; left: auto; }
-/* Emerald studs in brass, matching the plaque and the buckle. */
-#main .primary::before, #main .primary::after,
-#dragon .primary::before, #dragon .primary::after {
     width: 11px;
     height: 11px;
+    transform: rotate(45deg);
     border: 2px solid #7a4312;
     background: linear-gradient(135deg, #9df2b8, #17905c 45%, #06492f);
     box-shadow: 1px 1px #fff0bd;
 }
 
-/* Raised stone tablets: the panel's own slab, lit from above, with a worn brass edge. */
-#main #wardens, #main .menu-grid button, #upgrades button {
-    border-color: #b98d45;
-    background:
-        linear-gradient(#a9c6d638, #6f8fa314 45%, #050c1759),
-        #2a3a4a url("./assets/hud/slab.webp") center / 260px;
-    box-shadow: inset 0 1px #cfe0e580, inset 0 0 0 2px #0f1a2499, inset 0 -4px #0d1723b3, 0 3px 4px #060d16cc;
-}
+.primary::after { right: 19px; left: auto; }
 
-.panel .danger { background: linear-gradient(#973a30, #641f1b); }
+/* Coloured buttons are the same stone under enamel: the slab's grain shades the colour. */
+.panel .danger, .panel .highlight, [data-action="sound"][aria-checked="true"] {
+    background:
+        linear-gradient(#ffffff2e, transparent 45%, #05080f66),
+        var(--enamel-colour) url("./assets/hud/slab.webp") center / 260px;
+    background-blend-mode: normal, soft-light;
+}
+.panel .danger { --enamel-colour: #b04a3a; border-color: #d9a05a; }
 .panel .highlight, [data-action="sound"][aria-checked="true"] {
+    --enamel-colour: #2f8a66;
     color: var(--gold);
     border-color: var(--gold);
-    background: linear-gradient(#306053, #143536);
 }
+
+/* menu-icons.webp cells: dragon, gear, warden, egg, book, tower, back arrow. */
+.menu-icon, .panel > [data-action="back"]::before, .panel > [data-action="settings"]::before,
+.panel > [data-action="menu"]::before, #over > [data-action="dragon"]::before {
+    content: "";
+    flex: none;
+    width: var(--menu-icon-width, 37px);
+    aspect-ratio: 7 / 6;
+    background: url("./assets/hud/menu-icons.webp") calc(var(--icon) * 100% / 6) center / 700% 100% no-repeat;
+    filter: drop-shadow(0 2px 2px #060d16c0);
+}
+[data-action="dragon"] { --icon: 0; }
+[data-action="settings"] { --icon: 1; }
+#wardens { --icon: 2; }
+#intro { --icon: 3; }
+[data-action="menu"] { --icon: 5; }
+[data-action="back"] { --icon: 6; }
 
 .panel button:disabled {
     filter: grayscale(0.84);
@@ -316,7 +328,7 @@
     gap: 5px;
 }
 
-.setting-name::before, #settings .danger::before {
+.setting-name::before, .panel > .danger::before {
     content: "";
     flex: none;
     width: 35px;
@@ -330,9 +342,9 @@
 [data-i18n="settings.effects"]::before { background-position-x: 60%; }
 [data-i18n="settings.sound"]::before { background-position-x: 80%; }
 #replay-tutorial .setting-name::before {
-    background: url("./assets/hud/menu-icons.webp") 80% center / 600% 100% no-repeat;
+    background: url("./assets/hud/menu-icons.webp") calc(4 * 100% / 6) center / 700% 100% no-repeat;
 }
-#settings .danger::before { background-position-x: 100%; }
+.panel > .danger::before { background-position-x: 100%; }
 
 .choices { display: flex; gap: 5px; }
 #theme-label { margin-bottom: 4px; }
@@ -423,7 +435,7 @@
     #menus[data-screen="settings"] #menu-speech { display: none; }
 }
 
-@media (max-height: 740px) {
+@media (max-height: 800px) {
     #settings { --slot-gap: 5px; }
     .slot { padding-block: 3px; }
     .volume {
@@ -615,7 +627,6 @@
 #cards .beaten { color: var(--fast); }
 #cards .prize { color: var(--gold); margin-top: 4px; }
 #cards button { grid-column: 1 / -1; min-height: 44px; }
-#cards button:enabled { background: linear-gradient(#905b20, #613212); border-color: var(--gold); }
 #cards button:disabled { font-size: 14px; padding: 4px; }
 #cards article:has(:disabled) canvas { opacity: 0.8; filter: saturate(0.55); }
 #prize {
