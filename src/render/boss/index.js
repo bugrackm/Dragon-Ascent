@@ -216,11 +216,12 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow, get
     hearts = createHeartPainter(ctx, heart_atlas, bar);
     motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    return (function paint(game, lang, skin, dragon, dt = 0)
+    function paint(game, lang, skin, dragon, dt = 0)
     {
         let time;
         let scale;
         let sprite;
+        let shaken;
 
         time = game.tick * game.params.rules.step;
         health ??= createHealthPainter(frame);
@@ -228,8 +229,8 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow, get
         health(game, lang, !motion.matches, dt);
         ctx.save();
         if (rigs[game.id] && !motion.matches)
-            shakeArena(ctx, game);
-        sky(game, time);
+            shaken = shakeArena(ctx, game);
+        sky(game, time, shaken);
         if (rigs[game.id])
             rigs[game.id](game, !motion.matches, dt);
         else
@@ -247,5 +248,8 @@ export function createBossPainter(ctx, cache, items, fire_atlas, spark_glow, get
         ctx.restore();
         hearts.drawHearts(game, !motion.matches, dt);
         dash(game, !motion.matches);
-    });
+    }
+
+    paint.clearSkyBitmap = sky.clearBitmap;
+    return (paint);
 }

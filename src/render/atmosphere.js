@@ -6,10 +6,16 @@ function wrap(value, span)
     return ((value % span + span) % span);
 }
 
-function drawBanks(ctx, image, points, w, h, shift, scroll, near)
+function drawBanks(ctx, bank, points, w, h, shift, scroll, near)
 {
     let width;
     let height;
+    let scale_x;
+    let scale_y;
+    let crop_width;
+    let crop_height;
+    let offset_x;
+    let offset_y;
     let start;
     let count;
     let point;
@@ -28,6 +34,12 @@ function drawBanks(ctx, image, points, w, h, shift, scroll, near)
         start = 27;
         count = 2;
     }
+    scale_x = width / bank.image.width;
+    scale_y = height / bank.image.height;
+    crop_width = bank.width * scale_x;
+    crop_height = bank.height * scale_y;
+    offset_x = bank.x * scale_x;
+    offset_y = bank.y * scale_y;
     for (i = 0; i < count; i++)
     {
         point = points[start + i];
@@ -36,11 +48,21 @@ function drawBanks(ctx, image, points, w, h, shift, scroll, near)
         if (near)
             y += 0.16;
         y = wrap(y * h + scroll + height / 2, h + height) - height;
-        ctx.drawImage(image, x, y, width, height);
+        x += offset_x;
+        y += offset_y;
+        if (y >= h || y + crop_height <= 0)
+            continue;
+        if (x < w && x + crop_width > 0)
+            ctx.drawImage(bank.image, bank.x, bank.y, bank.width, bank.height, x, y, crop_width, crop_height);
+        // Keep the original draw order at the wrap seam.
         if (x < 0)
-            ctx.drawImage(image, x + w, y, width, height);
-        else if (x + width > w)
-            ctx.drawImage(image, x - w, y, width, height);
+            x += w;
+        else if (x + crop_width > w)
+            x -= w;
+        else
+            continue;
+        if (x < w && x + crop_width > 0)
+            ctx.drawImage(bank.image, bank.x, bank.y, bank.width, bank.height, x, y, crop_width, crop_height);
     }
 }
 

@@ -151,6 +151,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   let fire_seed;
   let draw_chain_trail;
   let draw_dragon;
+  let draw_sky;
   let get_dragon_atlas;
 
   skin = dragonSkin(p);
@@ -173,7 +174,6 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   draw_aura = createFireAura(ctx, fire_atlas, spark_glow);
   draw_warning = createFireWarning(ctx, p.rules.width);
   dragon = dragon_atlas;
-  let draw_sky = createSky(ctx, p, cache, lang);
   get_dragon_atlas = createDragonAtlasCache();
   draw_dragon = createDragonPainter(p, skin, dragon_atlas, draw_chain_trail, get_dragon_atlas);
   const draw_fire = createRisingFire(ctx, fire_atlas, p.rules.width, spark_glow);
@@ -258,14 +258,20 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     if (language !== lang)
     {
       lang = language;
-      draw_sky = createSky(ctx, p, cache, lang);
+      draw_sky = null;
     }
     ctx.setTransform(canvas.width / p.rules.width, 0, 0, canvas.height / game.viewHeight, 0, 0);
     if (game.mode === 'boss')
     {
+      draw_sky = null;
       draw_boss ??= createBossPainter(ctx, cache, item_atlas, fire_atlas, spark_glow, get_dragon_atlas);
       draw_boss(game, lang, skin, dragon, frame_dt);
       return;
+    }
+    if (!draw_sky)
+    {
+      draw_boss?.clearSkyBitmap();
+      draw_sky = createSky(ctx, p, cache, lang);
     }
     if (tutorialPaused(game.tutorial?.lesson))
     {

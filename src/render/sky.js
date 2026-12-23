@@ -6,25 +6,56 @@ import { drawMist, drawParticles } from './atmosphere.js';
 import { skyTextures } from './sky-textures.js';
 import { drawHudText } from './lettering.js';
 
-function makeScene(ctx, w, h, seed, zone, backdrop)
+function makeGradient(ctx, colors, height)
+{
+    let gradient;
+    let i;
+
+    gradient = ctx.createLinearGradient(0, 0, 0, height);
+    for (i = 0; i < colors.length; i++)
+        gradient.addColorStop(i / (colors.length - 1), colors[i]);
+    return (gradient);
+}
+
+function skyBitmap(ctx, scene)
+{
+    let width;
+    let height;
+    let bitmap;
+    let paint;
+
+    width = ctx.canvas.width;
+    height = ctx.canvas.height;
+    bitmap = scene.bitmap;
+    if (!bitmap || bitmap.width !== width || bitmap.height !== height)
+    {
+        bitmap = document.createElement('canvas');
+        bitmap.width = width;
+        bitmap.height = height;
+        paint = bitmap.getContext('2d', { alpha: false });
+        paint.fillStyle = makeGradient(paint, scene.art.sky, height);
+        paint.fillRect(0, 0, width, height);
+        scene.bitmap = bitmap;
+    }
+    return (bitmap);
+}
+
+function makeScene(w, h, seed, zone, backdrop)
 {
     let art;
     let points;
     let scene;
-    let i;
 
     art = zonePalette(zone);
     points = farGeometry(seed, zone);
     scene = {
         foreground: foregroundOf(art),
         textures: skyTextures(art, points),
-        art, points, backdrop, sky: ctx.createLinearGradient(0, 0, 0, h),
+        art, points, backdrop, bitmap: null,
         items: backdropLayout(backdropKey(art), points),
         rays: makeRays(w, h, art, points[0]),
         stars: makeStars(w, h, art, points), sun: makeSun(w, art), rain: art.ink + '59',
     };
-    for (i = 0; i < art.sky.length; i++)
-        scene.sky.addColorStop(i / (art.sky.length - 1), art.sky[i]);
     return (scene);
 }
 
@@ -88,19 +119,31 @@ function drawWalls(ctx, w, h, camera_y, art, marks, scale, label_offset)
     ctx.restore();
 }
 
-function paintSky(ctx, from, to, blend, w, h, camera_y, time, still)
+function paintSky(ctx, from, to, blend, w, h, camera_y, time, still, shaken = false)
 {
     let art;
+    let smoothing;
 
     art = from.foreground;
-    ctx.fillStyle = from.sky;
-    ctx.fillRect(0, 0, w, h);
-    if (to)
+    if (shaken)
     {
-        ctx.globalAlpha = blend;
-        ctx.fillStyle = to.sky;
+        // Arena shake scales and shifts the viewport by fractional pixels.
+        from.gradient ??= makeGradient(ctx, from.art.sky, h);
+        ctx.fillStyle = from.gradient;
         ctx.fillRect(0, 0, w, h);
-        art = blendForeground(from.art, to.art, blend);
+    }
+    else
+    {
+        smoothing = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(skyBitmap(ctx, from), 0, 0, w, h);
+        if (to)
+        {
+            ctx.globalAlpha = blend;
+            ctx.drawImage(skyBitmap(ctx, to), 0, 0, w, h);
+            art = blendForeground(from.art, to.art, blend);
+        }
+        ctx.imageSmoothingEnabled = smoothing;
     }
     layers(ctx, from, w, h, camera_y, time, 1 - blend, still);
     if (to)
@@ -133,7 +176,7 @@ export function createSky(ctx, p, cache, lang)
         scene = scenes.get(zone);
         if (!scene)
         {
-            scene = makeScene(ctx, p.rules.width, height, seed, zone, cache.get(zone, false));
+            scene = makeScene(p.rules.width, height, seed, zone, cache.get(zone, false));
             scenes.set(zone, scene);
         }
         scene.entry = zoneEntryCamera(zone, origin_y, p);
@@ -209,19 +252,27 @@ export function createArenaSky(ctx, cache)
     let motion;
 
     motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    return (function drawArena(game, time)
+
+    function drawArena(game, time, shaken)
     {
         let width;
 
         width = game.params.rules.width;
-        if (height !== game.viewHeight || seed !== game.seed || scene.zone !== game.zone)
+        if (!scene || height !== game.viewHeight || seed !== game.seed || scene.zone !== game.zone)
         {
             height = game.viewHeight;
             seed = game.seed;
-            scene = makeScene(ctx, width, height, seed, game.zone, cache.get(game.zone, false));
+            scene = makeScene(width, height, seed, game.zone, cache.get(game.zone, false));
             scene.zone = game.zone;
             scene.entry = 0;
         }
-        paintSky(ctx, scene, null, 0, width, height, -time * 19, time, motion.matches);
-    });
+        paintSky(ctx, scene, null, 0, width, height, -time * 19, time, motion.matches, shaken);
+    }
+
+    drawArena.clearBitmap = function clearBitmap()
+    {
+        if (scene)
+            scene.bitmap = null;
+    };
+    return (drawArena);
 }
