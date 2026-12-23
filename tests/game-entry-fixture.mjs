@@ -39,12 +39,13 @@ async function boot(t, search, storage, setup)
                         this[name] = value;
                     },
                 },
-                append() {}, focus() { root.activeElement = this; }, setAttribute(name, value) { this[name] = value; },
+                append() {}, replaceChildren(...parts) { this.textContent = parts.map((part) => part.textContent ?? part).join(''); }, focus() { root.activeElement = this; }, setAttribute(name, value) { this[name] = value; },
                 querySelector: (child) => root.querySelector(selector + ' ' + child), querySelectorAll: () => [],
             }));
         }
         return (elements.get(selector));
     };
+    root.createElement ??= () => ({ textContent: '' });
     globalThis.document = root;
     globalThis.window = Object.assign(events, { location: new URL('https://example.test/index.html' + search), localStorage: storage });
     globalThis.requestAnimationFrame = (callback) =>

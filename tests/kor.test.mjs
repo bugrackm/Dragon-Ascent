@@ -45,7 +45,7 @@ function recorder()
         },
         drawImage(atlas, sx, sy, sw, sh, left, top, width, height)
         {
-            if (sx === KOR_FRAMES.bed.x && sy === KOR_FRAMES.bed.y)
+            if (sy === KOR_FRAMES.bed.y || sy === KOR_FRAMES.deep_bed.y)
                 ctx.beds.push({ left, top: top + offset, width, height });
             else
                 ctx.tongues.push({ top: top + offset, foot: offset, height, alpha: ctx.globalAlpha });
@@ -107,9 +107,9 @@ test('the painted atlas is small and holds every frame', async () =>
     let frame;
 
     webp = await readFile(new URL('../assets/fire/kor.webp', import.meta.url));
-    assert.ok(webp.length <= 180_000);
+    assert.ok(webp.length <= 80_000);
     assert.equal(webp.toString('ascii', 8, 12), 'WEBP');
-    assert.equal(Object.keys(KOR_FRAMES).length, 13);
+    assert.equal(Object.keys(KOR_FRAMES).length, 14);
     for (frame of Object.values(KOR_FRAMES))
         assert.ok(frame.x >= 0 && frame.y >= 0 && frame.w > 0 && frame.h > 0);
 });
@@ -182,7 +182,7 @@ test('the painter bounds its draw calls, builds its gradient once and skips a fi
     {
         reset(ctx);
         paint(HEIGHT, HEIGHT, time, 1, true, 7);
-        assert.ok(ctx.beds.length + ctx.tongues.length <= 34);
+        assert.ok(ctx.beds.length + ctx.tongues.length <= 19);
         assert.ok(ctx.sparks <= 24);
     }
     reset(ctx);
@@ -191,7 +191,7 @@ test('the painter bounds its draw calls, builds its gradient once and skips a fi
     assert.equal(ctx.gradients, 1);
 });
 
-test('tongues are seeded, invisible at birth and death, and change shape only while invisible', () =>
+test('tongues are seeded and change shape only while they are under the lava', () =>
 {
     let a;
     let b;
@@ -209,7 +209,7 @@ test('tongues are seeded, invisible at birth and death, and change shape only wh
     {
         stepKor(a, time, 0, false, 15);
         if (before && (before.shape !== tongue.shape || before.flip !== tongue.flip))
-            assert.ok(before.alpha < 0.01 && tongue.alpha < 0.01, 'a visible tongue changed shape');
+            assert.ok(before.rise < 0.05 && tongue.rise < 0.05, 'a visible tongue changed shape');
         before = { ...tongue };
     }
     stepKor(a, 5, 0, false, 15);
@@ -275,7 +275,7 @@ test('the bed climbs from the bottom edge without a jump between frames', () =>
         assert.ok(height - previous < 4, `the bed jumps ${height - previous} units at ${i / 60}s`);
         previous = height;
     }
-    assert.ok(previous > 50);
+    assert.ok(previous > 40);
 });
 
 test('every tongue is allowed its full height once the fire has risen, and the picture is then the steady one', () =>
@@ -319,4 +319,29 @@ test('Kor lunges over the fallen dragon without a jump, then settles above the e
     }
     assert.ok(peak > 150);
     near(previous, 110);
+});
+
+test('the fire stays low enough to leave the lowest platforms readable', () =>
+{
+    let ctx;
+    let paint;
+    let time;
+    let calm;
+    let urgent;
+
+    ctx = recorder();
+    paint = createKorPainter(ctx, {}, WIDTH);
+    calm = 0;
+    urgent = 0;
+    for (time = 0; time < 20; time += 1 / 30)
+    {
+        reset(ctx);
+        paint(HEIGHT, HEIGHT, time, 0, time > 10, 7);
+        if (time <= 10)
+            calm = Math.max(calm, highest(ctx.tongues));
+        else
+            urgent = Math.max(urgent, highest(ctx.tongues));
+    }
+    assert.ok(calm > 50 && calm < 82, 'calm ' + calm);
+    assert.ok(urgent > calm && urgent < 108, 'urgent ' + urgent);
 });

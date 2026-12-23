@@ -2,8 +2,8 @@ import { particles, sample, smooth } from './fire-motion.js';
 import { clamp } from './params.js';
 
 const SHAPES = 6;
-const FRONT = 17;
-const DEEP = 13;
+const FRONT = 8;
+const DEEP = 7;
 // Longer than the slowest spark's life, so every spark on screen was born after ignition.
 export const FIRE_RISE_TIME = 2.4;
 
@@ -47,8 +47,8 @@ function tongueRow(width, count, row)
     tongues = [];
     for (i = 0; i < count; i++)
         tongues.push({
-            home: (i + 0.5) * width / count, phase: sample(51, i, row), life: 1.05 + 0.5 * sample(17, i, row), row,
-            x: 0, lift: 0, height: 0, squeeze: 1, sway: 0, alpha: 0, shape: 0, flip: 1,
+            home: (i + 0.5) * width / count, phase: sample(51, i, row), life: 1.25 + 0.6 * sample(17, i, row), row,
+            x: 0, size: 0, rise: 0, sway: 0, shape: 0, flip: 1,
         });
     return (tongues);
 }
@@ -61,30 +61,22 @@ export function createKor(width)
     });
 }
 
-// A tongue is born in the bed, stretches, sways, then tears off and burns out above it.
+// A tongue leaps out of the lava, sways, and dives back in: outlined art must not fade like smoke.
 function stepTongue(tongue, slot, kor, seed, age)
 {
     let phase;
     let cycle;
     let t;
-    let loose;
-    let size;
 
     phase = kor.clock / tongue.life + tongue.phase;
     cycle = Math.floor(phase);
     t = phase - cycle;
     slot += tongue.row * 40;
-    size = 60 + 30 * sample(seed + 1, slot, cycle);
-    if (tongue.row)
-        size = 70 + 26 * sample(seed + 1, slot, cycle);
-    loose = clamp((t - 0.52) / 0.48, 0, 1);
-    tongue.x = tongue.home + 34 * (sample(seed, slot, cycle) - 0.5);
-    tongue.height = size * (0.34 + 0.66 * smooth(t / 0.55) + 0.16 * loose);
-    tongue.height *= (1 + 0.24 * kor.intensity) * flameRise(age, tongue.phase);
-    tongue.lift = 22 * loose * loose;
-    tongue.squeeze = 1 - 0.3 * loose;
-    tongue.sway = 0.17 * Math.sin(kor.clock * 3.1 + slot * 1.9) + 0.1 * Math.sin(kor.clock * 1.3 + slot);
-    tongue.alpha = smooth(t / 0.2) * (1 - smooth((t - 0.6) / 0.4));
+    tongue.x = tongue.home + 30 * (sample(seed, slot, cycle) - 0.5);
+    tongue.size = (0.72 + 0.28 * sample(seed + 1, slot, cycle)) * (1 + 0.3 * kor.intensity);
+    tongue.rise = smooth(t / 0.38) * (1 - smooth((t - 0.6) / 0.4)) * (1 + 0.07 * Math.sin(kor.clock * 9 + slot));
+    tongue.rise *= flameRise(age, tongue.phase);
+    tongue.sway = 0.13 * Math.sin(kor.clock * 2.7 + slot * 1.9);
     tongue.shape = Math.floor(sample(seed + 2, slot, cycle) * SHAPES);
     tongue.flip = 1;
     if (sample(seed + 3, slot, cycle) < 0.5)
@@ -108,7 +100,7 @@ function stepSparks(kor, seed, age)
         t = phase - cycle;
         drift = Math.sin(5 * t + i * 2.4) * 11;
         spark.x = (i % 12 + sample(seed, i, cycle)) * kor.width / 12 + drift;
-        spark.y = -24 - t * (95 + 49 * sample(seed + 1, i, cycle) + 26 * kor.intensity);
+        spark.y = -24 - t * (70 + 39 * sample(seed + 1, i, cycle) + 26 * kor.intensity);
         spark.size = 1.4 + sample(seed + 2, i, cycle) * 1.5;
         spark.alpha = Math.sin(Math.PI * t);
         if (i >= 12)

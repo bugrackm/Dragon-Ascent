@@ -345,7 +345,7 @@ function bootMenu(t, seed)
         let id;
 
         motion(events, false);
-        for (id of ['#menus', '#main', '#main header', '#pause', '#settings'])
+        for (id of ['#menus', '#hud', '#main', '#main header', '#pause', '#settings'])
         {
             root.querySelector(id).animate = animate;
             root.querySelector(id).children = [];

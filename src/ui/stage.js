@@ -1,3 +1,4 @@
+import { showKeys } from './key-hint.js';
 import { flightInput } from './flight-input.js';
 import { createAudioBridge } from '../audio-bridge.js';
 import { translate } from '../i18n.js';
@@ -88,8 +89,11 @@ export function createStage(store, dispatch, get_flow)
                 hint += ' · ';
             hint += translate(lang, key + '.' + device);
         }
-        if (jump_hint.textContent !== hint)
-            jump_hint.textContent = hint;
+        if (jump_hint.dataset.text !== hint)
+        {
+            jump_hint.dataset.text = hint;
+            showKeys(jump_hint, hint);
+        }
         return (hint);
     }
 
