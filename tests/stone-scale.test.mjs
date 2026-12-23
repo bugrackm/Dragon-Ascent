@@ -81,7 +81,7 @@ test('tutorial uses Zeryn and restores Legend Orhun on finish or exit', () =>
     save.dragons.orhun = { stage: 3, unlocked: true, hatched: true };
     save.progress.introSeen = true;
     save.progress.tutorialDone = true;
-    flow = transition(createFlow('', save, 'tr', 'practice'), 'tutorial');
+    flow = transition(transition(createFlow('', save, 'tr', 'practice'), 'settings'), 'tutorial');
     assert.equal(flow.game.params.species, 'zeryn');
     assert.equal(flow.game.params.dragonStage, 0);
     assert.equal(flow.game.params.power, null);

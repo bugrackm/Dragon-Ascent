@@ -364,23 +364,37 @@ test('pause settings keeps the score audible and previews effects once on releas
     assert.equal(audio.playing, false);
 });
 
-test('main menu groups four icon buttons between full-width Climb and Wardens', () =>
+test('main menu stacks Climb, Wardens and three painted tiles; the tutorial lives in Settings', () =>
 {
     let html;
-    let css;
     let panel;
+    let settings;
     let actions;
     let match;
 
     html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    css = readFileSync(new URL('../menus.css', import.meta.url), 'utf8');
     panel = html.match(/id="main"[\s\S]*?<\/section>/)[0];
-    assert.match(panel, /data-action="climb"[^>]*><\/button>\s*<div class="menu-grid">([\s\S]*?)<\/div>\s*<button id="wardens"/);
+    settings = html.match(/<section[^>]*id="settings"[\s\S]*?<\/section>/)[0];
     actions = [];
     for (match of panel.matchAll(/data-action="([^"]+)"/g))
         actions.push(match[1]);
-    assert.deepEqual(actions, ['climb', 'dragon', 'settings', 'tutorial', 'intro', 'wardens']);
-    assert.equal([...panel.matchAll(/<svg /g)].length, 4);
-    assert.match(css, /\.menu-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-    assert.match(css, /\.menu-grid button\s*\{[^}]*min-height:\s*44px/);
+    assert.deepEqual(actions, ['climb', 'wardens', 'dragon', 'intro', 'settings']);
+    assert.equal([...panel.matchAll(/<svg /g)].length, 0);
+    assert.match(settings, /id="replay-tutorial"[\s\S]*?data-action="tutorial"/);
+});
+
+test('Settings offers the tutorial only when opened from the main menu', async (t) =>
+{
+    let ui;
+    let row;
+
+    ui = await boot(t, '', { getItem: () => '{"version":1,"progress":{"introSeen":true,"tutorialDone":true}}', setItem() {} });
+    row = ui.root.querySelector('#replay-tutorial');
+    menuClick(ui.root, 'settings');
+    assert.equal(row.hidden, false);
+    menuClick(ui.root, 'back');
+    menuClick(ui.root, 'climb');
+    ui.root.querySelector('#pause-run').dispatchEvent(new Event('click'));
+    menuClick(ui.root, 'settings');
+    assert.equal(row.hidden, true);
 });

@@ -70,7 +70,8 @@ test('later visits start on the menu, Climb starts grounded and replay returns t
     assert.equal(flow.game.mode, 'normal');
     assert.equal(flow.game.grounded, true);
     assert.deepEqual(flow.game.events, []);
-    flow = transition(menu, 'tutorial');
+    assert.equal(transition(menu, 'tutorial'), menu);
+    flow = transition(transition(menu, 'settings'), 'tutorial');
     assert.equal(flow.game.mode, 'tutorial');
     assert.equal(flow.game.state, 'running');
     assert.equal(skip(flow).screen, 'main');
@@ -78,6 +79,14 @@ test('later visits start on the menu, Climb starts grounded and replay returns t
     assert.equal(flow.screen, 'main');
     assert.equal(flow.save, menu.save);
     assert.equal(createFlow('?egitim=1', menu.save, 'tr', 'test').game.mode, 'tutorial');
+});
+
+test('settings opened from a paused run cannot start the tutorial over it', () =>
+{
+    let settings;
+
+    settings = transition(transition(transition(returning(), 'climb'), 'pause'), 'settings');
+    assert.equal(transition(settings, 'tutorial'), settings);
 });
 
 test('pause, hide and Escape freeze the run, settings go back to pause, resume keeps the game', () =>
