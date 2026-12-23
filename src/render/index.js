@@ -17,7 +17,8 @@ import { nextIntroduction } from '../world/generator.js';
 import { createDragonPainter } from './dragon.js';
 import { createDragonAtlasCache } from './dragon-atlas.js';
 import { createFireAura } from './fire-aura.js';
-import { createRisingFire, createSparkGlow } from './fire.js';
+import { createSparkGlow } from './fire.js';
+import { createKorPainter } from './kor.js';
 import { createInventoryHud } from './inventory.js';
 import { PICKUP_DRAW_SIZE, setEffectIcon } from './items.js';
 import { createFireWarning, createMagnetGlow, drawEnemies, drawFlyingCoins, drawItemEffects } from './objects.js';
@@ -192,10 +193,10 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   opening_zone = 0;
   if (mode !== 'boss')
     opening_zone = zoneAtCamera(opening_y, opening_y, p).zone;
-  const [atlas, dragon_atlas, item_atlas, fire_atlas, region_atlas, wakes] = await Promise.all([
+  const [atlas, dragon_atlas, item_atlas, fire_atlas, region_atlas, kor_atlas, wakes] = await Promise.all([
     loadAtlas('assets/world/world.png'), loadDragon(skin), loadAtlas('assets/items/items.png'),
     loadAtlas('assets/fire/fire.png'), loadAtlas('assets/world/regions.png'),
-    loadAtlas('assets/trail/wakes.webp').catch(() => null),
+    loadAtlas('assets/fire/kor.webp'), loadAtlas('assets/trail/wakes.webp').catch(() => null),
     mode === 'boss' ? loadBossArt() : null,
     cache.get(opening_zone, false).ready, document.fonts.load(hudFont(20)),
   ]);
@@ -208,7 +209,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   dragon = dragon_atlas;
   get_dragon_atlas = createDragonAtlasCache();
   draw_dragon = createDragonPainter(p, skin, dragon_atlas, draw_chain_trail, get_dragon_atlas);
-  const draw_fire = createRisingFire(ctx, fire_atlas, p.rules.width, spark_glow);
+  const draw_kor = createKorPainter(ctx, kor_atlas, p.rules.width, spark_glow);
   const floor = document.querySelector('#floor');
   const hurry = document.querySelector('#hurry');
   const coins = document.querySelector('#coins');
@@ -329,7 +330,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       death_line_y -= 140;
     if (fire_preview || (!game.grounded && !game.tutorial))
     {
-      draw_fire(game.viewHeight, death_line_y, fire_time, game.danger, game.tick < game.scroll.hurryUntil, fire_seed,
+      draw_kor(game.viewHeight, death_line_y, fire_time, game.danger, game.tick < game.scroll.hurryUntil, fire_seed,
         fire_preview ? Infinity : fire_time);
       draw_warning(game.warning, game.viewHeight, time);
     }

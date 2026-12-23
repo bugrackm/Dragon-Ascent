@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 
-from PIL import Image, ImageEnhance
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atlas import ROOT, cleanFrame, frameLine, loadSheet, packAtlas, scaleFrame, writeTables
@@ -10,14 +10,6 @@ from atlas import ROOT, cleanFrame, frameLine, loadSheet, packAtlas, scaleFrame,
 CELL = 512
 BASE_Y = 480
 SCALE = 0.30
-
-
-def backFrame(frame):
-    colour = ImageEnhance.Color(frame.convert("RGB")).enhance(0.75)
-    shade = Image.new("RGB", frame.size, "#46121c")
-    colour = Image.blend(colour, shade, 0.45)
-    colour.putalpha(frame.getchannel("A"))
-    return colour
 
 
 def main():
@@ -43,11 +35,9 @@ def main():
     for i, cell in enumerate(cells):
         frame = scaleFrame(cell.crop((left, top, right, BASE_Y)), SCALE)
         frames[f"front_{i}"] = frame
-        frames[f"back_{i}"] = backFrame(frame)
     rows = []
-    for layer in ("front", "back"):
-        for start in (0, 3):
-            rows.append([f"{layer}_{i}" for i in range(start, start + 3)])
+    for start in (0, 3):
+        rows.append([f"front_{i}" for i in range(start, start + 3)])
     path = ROOT / "assets/fire/fire.png"
     atlas, boxes = packAtlas(frames, rows, path)
     if path.stat().st_size > 80_000:
@@ -59,8 +49,7 @@ def main():
             lines.append(frameLine(name, box, ", base_y: %d" % box[3]))
     header = ["// " + __doc__.removeprefix("Usage: ")]
     writeTables(ROOT / "src/fire-frames.js", "slice_fire.py", header, [("FIRE_FRAMES", lines)])
-    print("atlas %dx%d, %d painted frames and %d shaded variants, %d bytes" %
-          (*atlas.size, len(cells), len(cells), path.stat().st_size))
+    print("atlas %dx%d, %d painted frames, %d bytes" % (*atlas.size, len(cells), path.stat().st_size))
 
 
 if __name__ == "__main__":
