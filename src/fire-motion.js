@@ -3,12 +3,8 @@ import { clamp } from './params.js';
 const TURN = 2 * Math.PI;
 const IGNITE = 0.25;
 export const EXTINGUISH = 0.3;
-const SPACING = 22.5;
-const TONGUE_TIME = 0.6;
-// Longer than the slowest spark's life, so every spark on screen was born after ignition.
-export const FIRE_RISE_TIME = 2.4;
 
-function smooth(value)
+export function smooth(value)
 {
     let t;
 
@@ -16,7 +12,7 @@ function smooth(value)
     return (t * t * (3 - 2 * t));
 }
 
-function sample(seed, slot, cycle)
+export function sample(seed, slot, cycle)
 {
     let bits;
 
@@ -26,7 +22,7 @@ function sample(seed, slot, cycle)
     return (((bits ^ (bits >>> 16)) >>> 0) / 4294967296);
 }
 
-function particles(count)
+export function particles(count)
 {
     let pool;
     let i;
@@ -122,146 +118,4 @@ export function stepAura(aura, rules, age, remaining, seed)
     }
     stepSparks(aura, age, seed, radius_y);
     stepSmoke(aura.smoke, fade, seed, radius_x);
-}
-
-export function fireLayout(width, back)
-{
-    let flames;
-    let i;
-    let x;
-    let row;
-    let size;
-    let phase;
-
-    flames = [];
-    row = 0;
-    if (back)
-        row = 1;
-    for (i = 0; i <= Math.ceil(width / SPACING) + row; i++)
-    {
-        x = (i - row * 0.5) * SPACING;
-        size = sample(17, i, row);
-        phase = sample(51, i, row) * 6;
-        if (back)
-            flames.push({ left: x - 26, width: 52, height: 52 + size * 16, phase });
-        else
-            flames.push({ left: x - 21, width: 42, height: 39 + size * 19, phase });
-    }
-    return (flames);
-}
-
-// Flames catch one after another; each one licks slightly past its height before settling.
-export function flameRise(age, phase)
-{
-    let t;
-
-    t = clamp((age - 0.25 - phase * 0.16) / 1.15, 0, 1) - 1;
-    return (Math.max(0, 1 + 2.2 * t * t * t + 1.2 * t * t));
-}
-
-export function fireBedRise(age)
-{
-    return (smooth(age / 1.4));
-}
-
-export function fireFrameIndex(time, phase)
-{
-    return (Math.floor(time / 0.08 + phase) % 6);
-}
-
-export function fireIntensity(danger, hurry)
-{
-    if (hurry)
-        return (1);
-    return (clamp((danger - 0.45) / 0.45, 0, 1));
-}
-
-export function createEmber(width)
-{
-    let tongues;
-    let i;
-
-    tongues = [];
-    for (i = 0; i < 4; i++)
-        tongues.push({ x: 0, height: 0, alpha: 0, frame: 0 });
-    return ({
-        width, front: fireLayout(width, false), back: fireLayout(width, true),
-        tongues, sparks: particles(24), time: 0, clock: 0, ramp: 0, intensity: 0,
-    });
-}
-
-function stepTongues(ember, seed, age)
-{
-    let i;
-    let tongue;
-    let phase;
-    let cycle;
-    let rise;
-
-    for (i = 0; i < ember.tongues.length; i++)
-    {
-        tongue = ember.tongues[i];
-        phase = ember.time / TONGUE_TIME + (i % 2) * 0.5;
-        if (i >= 2)
-            phase += 0.25;
-        cycle = Math.floor(phase);
-        rise = Math.sin(Math.PI * (phase - cycle));
-        tongue.x = 20 + (ember.width - 40) * sample(seed, i, cycle);
-        tongue.height = 44 * (1 + rise * 0.8) * (1 + 0.24 * ember.intensity);
-        tongue.frame = fireFrameIndex(ember.clock, i * 1.7);
-        tongue.alpha = smooth(rise) * smooth((age - 1.4) / 0.8);
-        if (i >= 2)
-            tongue.alpha *= ember.intensity;
-    }
-}
-
-function stepEmbers(ember, seed, age)
-{
-    let i;
-    let spark;
-    let phase;
-    let cycle;
-    let t;
-    let drift;
-
-    for (i = 0; i < ember.sparks.length; i++)
-    {
-        spark = ember.sparks[i];
-        phase = ember.clock * (0.58 + i % 5 * 0.09) + i * 0.618;
-        cycle = Math.floor(phase);
-        t = phase - cycle;
-        drift = Math.sin(5 * t + i * 2.4) * 11;
-        spark.x = (i % 12 + sample(seed, i, cycle)) * ember.width / 12 + drift;
-        spark.y = -24 - t * (75 + 39 * sample(seed + 1, i, cycle) + 26 * ember.intensity);
-        spark.size = 1.4 + sample(seed + 2, i, cycle) * 1.5;
-        spark.alpha = Math.sin(Math.PI * t);
-        if (i >= 12)
-            spark.alpha *= ember.intensity;
-        if (age < FIRE_RISE_TIME && cycle === Math.floor(i * 0.618))
-            spark.alpha = 0;
-    }
-}
-
-export function stepEmber(ember, time, danger, hurry, seed, age = Infinity)
-{
-    let dt;
-    let target;
-    let delta;
-
-    if (time < ember.time)
-    {
-        ember.time = 0;
-        ember.clock = 0;
-        ember.ramp = 0;
-    }
-    dt = time - ember.time;
-    target = fireIntensity(danger, hurry);
-    delta = target - ember.ramp;
-    ember.ramp += clamp(delta, -dt / 0.45, dt / 0.3);
-    ember.intensity = smooth(ember.ramp);
-    // Integrate speed instead of rescaling elapsed time when the warning changes.
-    ember.clock += dt * (1 + ember.intensity * 0.55);
-    ember.time = time;
-    stepTongues(ember, seed, age);
-    stepEmbers(ember, seed, age);
 }

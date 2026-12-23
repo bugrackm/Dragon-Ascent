@@ -7,10 +7,4 @@ export const FIRE_FRAMES = Object.freeze({
     front_3: Object.freeze({ x: 2, y: 147, w: 94, h: 141, base_y: 141 }),
     front_4: Object.freeze({ x: 100, y: 147, w: 94, h: 141, base_y: 141 }),
     front_5: Object.freeze({ x: 198, y: 147, w: 94, h: 141, base_y: 141 }),
-    back_0: Object.freeze({ x: 2, y: 292, w: 94, h: 141, base_y: 141 }),
-    back_1: Object.freeze({ x: 100, y: 292, w: 94, h: 141, base_y: 141 }),
-    back_2: Object.freeze({ x: 198, y: 292, w: 94, h: 141, base_y: 141 }),
-    back_3: Object.freeze({ x: 2, y: 437, w: 94, h: 141, base_y: 141 }),
-    back_4: Object.freeze({ x: 100, y: 437, w: 94, h: 141, base_y: 141 }),
-    back_5: Object.freeze({ x: 198, y: 437, w: 94, h: 141, base_y: 141 }),
 });

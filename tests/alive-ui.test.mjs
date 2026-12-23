@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { counter, countUp } from '../src/ui/count-up.js';
 import { afterStep, createFlow, transition } from '../src/app-flow.js';
 import { loadSave } from '../src/save.js';
 import { createMenus } from '../src/ui/menus.js';
@@ -216,7 +217,7 @@ test('one final announcement, sequential counts and one milestone for both recor
     assert.equal(ui.find('#earned').textContent, '+0 Elder Scales');
     ui.render(ui.flow, 0.25);
     assert.equal(ui.find('#earned').textContent, '+20 Elder Scales');
-    assert.equal(ui.find('#total').textContent, 'Total: 0');
+    assert.equal(ui.find('#total').textContent, 'Total: 100');
     assert.deepEqual(ui.sounds, []);
     ui.render(ui.flow, 0.25);
     assert.equal(ui.find('#total').textContent, 'Total: 120');
@@ -394,4 +395,17 @@ test('tutorial starts during menu exit and clears the inert state on finish', as
     assert.equal(menus.hidden, true);
     assert.equal(menus.inert, false);
     assert.equal(menus.dataset.leaving, undefined);
+});
+
+test('the wallet total counts up from what was there before the run', () =>
+{
+    let node;
+    let row;
+
+    node = { textContent: '' };
+    row = counter(node, 'en', 'over.total', 1240, 200, 1200);
+    countUp([row], 0);
+    assert.match(node.textContent, /1200/);
+    countUp([row], 200);
+    assert.match(node.textContent, /1240/);
 });
