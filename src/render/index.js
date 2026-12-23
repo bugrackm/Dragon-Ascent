@@ -10,7 +10,6 @@ import { drawHudText, hudFont } from './lettering.js';
 import { hashString } from '../rng.js';
 import { deathLineAt } from '../fire-warning.js';
 import { tutorialPaused } from '../tutorial.js';
-import { KICK_TIME } from '../game.js';
 import { createCounters } from '../ui/counters.js';
 import { clamp, tuningEntries, wingThreshold } from '../params.js';
 import { jumpHeight, relativeX, wrapX } from '../physics.js';
@@ -30,6 +29,7 @@ import { createSky } from './sky.js';
 import { createBackdropCache } from './backdrop-cache.js';
 import { drawChainHud } from './chain-hud.js';
 import { createChainTrail } from './chain-trail.js';
+import { createImpact, drawImpact, nudgeWorld, platformDip, stepImpact } from './impact.js';
 
 function drawBonusPop(ctx, atlas, game, alpha, x, feet)
 {
@@ -49,7 +49,7 @@ function drawBonusPop(ctx, atlas, game, alpha, x, feet)
   ctx.restore();
 }
 
-function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, draw_effects)
+function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, draw_effects, impact, reduced)
 {
   const p = game.params;
   const { width, playerHeight } = p.rules;
@@ -60,26 +60,19 @@ function drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_
   const x = p.walls ? position : wrapX(position, width);
   const feet = previous.y + (player.y - previous.y) * alpha - cameraY;
 
-  draw_sky(game, cameraY, time);
+  stepImpact(impact, game, time, reduced);
+  draw_sky(game, cameraY, time, nudgeWorld(ctx, impact, game));
   for (const platform of game.tower.platforms) {
     const y = platform.y - cameraY;
     if (y < -48 || y > viewHeight + p.rules.pickupHeight + PICKUP_DRAW_SIZE) continue;
-    drawPlatform(ctx, atlas, region_atlas, item_atlas, platform, cameraY, time, p);
+    drawPlatform(ctx, atlas, region_atlas, item_atlas, platform, cameraY, time, p, platformDip(impact, platform));
   }
 
+  drawImpact(ctx, impact, game, cameraY);
   drawFlyingCoins(ctx, atlas, game, x, feet, cameraY, time);
   drawEnemies(ctx, atlas, game.tower.enemies, cameraY, viewHeight, time, p);
   draw_effects(game, x, feet, cameraY, alpha);
   draw_dragon(ctx, game, x, feet, cameraY, time);
-
-  if (game.kick) {
-    const t = (game.tick - game.kick.tick + alpha) * p.rules.step / KICK_TIME;
-    const edge = game.kick.side > 0 ? width - 6 : 0;
-    ctx.globalAlpha = clamp(1 - t, 0, 1);
-    ctx.fillStyle = '#d9faff';
-    ctx.fillRect(edge, game.kick.y - cameraY - playerHeight - 20, 6, playerHeight + 40);
-    ctx.globalAlpha = 1;
-  }
 
   if (game.pop) {
     const t = (game.tick - game.pop.tick + alpha) * p.rules.step / p.rules.popTime;
@@ -191,6 +184,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   let draw_chain_trail;
   let draw_dragon;
   let draw_sky;
+  let impact;
   let get_dragon_atlas;
 
   skin = dragonSkin(p);
@@ -331,7 +325,10 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       seed = game.seed;
       fire_seed = hashString(seed);
     }
-    drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, drawEffects);
+    impact ??= createImpact(ctx, p.zoneOffset);
+    ctx.save();
+    drawWorld(ctx, game, alpha, time, draw_sky, draw_dragon, atlas, region_atlas, item_atlas, drawEffects,
+      impact, motion.reduced);
     if (game.grounded && !fire_preview)
       fire_time = 0;
     else if (!paused || game.state === 'dead')
@@ -345,6 +342,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
         fire_preview ? Infinity : fire_time, deathSurge(game.deadTicks * p.rules.step));
       draw_warning(game.warning, game.viewHeight, time);
     }
+    ctx.restore();
     const activeEffects = renderEffects(effectsHud, game);
     drawChainHud(ctx, game, alpha, lang);
     fade.draw(frame_dt);

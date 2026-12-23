@@ -66,7 +66,7 @@ function drawSprings(ctx, atlas, pose, width, y)
   drawFrame(ctx, atlas, pose.spring, coils.right, y + coils.top, coils.w, coils.h);
 }
 
-export function drawPlatform(ctx, atlas, region_atlas, item_atlas, platform, camera_y, time, p)
+export function drawPlatform(ctx, atlas, region_atlas, item_atlas, platform, camera_y, time, p, dip = 0)
 {
   let art;
   let pose;
@@ -90,6 +90,7 @@ export function drawPlatform(ctx, atlas, region_atlas, item_atlas, platform, cam
   ctx.save();
   if (platform.type === 'moving')
     drawRail(ctx, platform, y, pose.slab.ink);
+  y += dip;
   ctx.globalAlpha = pose.alpha;
   if (pose.tilt)
   {
@@ -110,15 +111,15 @@ export function drawPlatform(ctx, atlas, region_atlas, item_atlas, platform, cam
   if (p.debug && pose.state !== 'falling')
   {
     ctx.fillStyle = PLAYFIELD_EDGE.light;
-    ctx.fillRect(x, y - 0.5, platform.width, 1);
+    ctx.fillRect(x, platform.y - camera_y - 0.5, platform.width, 1);
   }
   coin = platform.coin;
   if (pose.state !== 'falling' && coin)
-    drawCoin(ctx, atlas, coin, x + coin.offset, camera_y, time, platform.x + coin.offset, p);
+    drawCoin(ctx, atlas, coin, x + coin.offset, camera_y - dip, time, platform.x + coin.offset, p);
   pickup = platform.pickup;
   if (pickup)
   {
-    drawPickup(ctx, item_atlas, pickup, pose.x + pickup.offset, camera_y, time, platform.x + pickup.offset);
+    drawPickup(ctx, item_atlas, pickup, pose.x + pickup.offset, camera_y - dip, time, platform.x + pickup.offset);
     if (p.debug && pose.state !== 'falling')
     {
       ctx.lineWidth = 1;
