@@ -8,6 +8,7 @@ import { createHatch } from './hatch.js';
 import { createIntro } from './intro.js';
 import { createMenus } from './menus.js';
 import { createSpeech } from './speech.js';
+import { guardTouches } from './touch-guard.js';
 
 export function browserStorage()
 {
@@ -58,6 +59,7 @@ export function createStage(store, dispatch, get_flow)
     climbing = createInput(stage, document.querySelector('#item-slots'), document.querySelector('#skip-tutorial'),
         () => mode() === 'normal' || mode() === 'tutorial', document.querySelector('#continue-tutorial'), speech.press);
     input = flightInput(stage, climbing, mode);
+    guardTouches(stage, () => mode() !== null);
     menus = createMenus(document, dispatch, audio);
     hatch = createHatch(document, dispatch);
     intro = createIntro(document, canvas, audio, dispatch, !store.current.progress.introSeen);

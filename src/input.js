@@ -108,6 +108,9 @@ export function createInput(stage, slot_group, skip_button, playing = () => true
       flick: event.pointerType === 'touch' ? sampleFlick(null, pointOf(event)) : null,
     });
     stage.setPointerCapture(event.pointerId);
+    // touch-guard.js cancels this touch, so the speech never gets its click.
+    if (event.pointerType === 'touch')
+      speech_press?.(event.timeStamp, 'touch');
     start = true;
   });
 
