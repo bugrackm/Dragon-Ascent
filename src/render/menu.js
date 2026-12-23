@@ -1,4 +1,5 @@
 import { resolveMenuTheme } from '../theme.js';
+import { createMenuDragon } from './menu-dragon.js';
 import { createMenuEffects } from './menu-effects.js';
 
 const TAU = 2 * Math.PI;
@@ -40,6 +41,9 @@ export function createMenuPainter(ctx, seed)
     let elapsed;
     let still;
     let last_image;
+    let dragon;
+    let dragon_theme;
+    let dragon_atlas;
 
     scheme = window.matchMedia('(prefers-color-scheme: dark)');
     reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -48,7 +52,7 @@ export function createMenuPainter(ctx, seed)
     view = {};
     elapsed = 0;
 
-    return (function drawMenu(choice, dt, width, height)
+    return (function drawMenu(choice, dt, width, height, skin, atlas)
     {
         let theme;
         let image;
@@ -82,6 +86,14 @@ export function createMenuPainter(ctx, seed)
             ctx.drawImage(image, view.left, view.top, view.w, view.h);
             if (!still)
             {
+                if (atlas && (theme !== dragon_theme || atlas !== dragon_atlas))
+                {
+                    dragon = createMenuDragon(ctx, theme, skin, atlas);
+                    dragon_theme = theme;
+                    dragon_atlas = atlas;
+                }
+                // Under the mist and light, so it belongs to the painting.
+                dragon?.(view, time);
                 effects[theme] ??= createMenuEffects(ctx, theme, seed);
                 effects[theme](view, time);
             }
