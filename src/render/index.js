@@ -124,6 +124,15 @@ function renderEffects(hud, game) {
   return labels.join(', ') || 'none';
 }
 
+export function renderSpeed(fill, velocity, max_speed, threshold)
+{
+  let speed;
+
+  speed = Math.abs(velocity);
+  fill.style.setProperty('--speed', clamp(speed / max_speed, 0, 1));
+  fill.classList.toggle('fast', speed >= threshold);
+}
+
 export async function createRenderer(canvas, p, opening_y, fire_preview, lang, mode)
 {
   let requested_skin;
@@ -263,8 +272,6 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       alpha = 1;
       paused = true;
     }
-    const speed = Math.abs(game.player.vx);
-    const fast = speed >= threshold;
     time = Math.max(0, game.tick - 1 + alpha) * p.rules.step;
     if (seed !== game.seed)
     {
@@ -296,8 +303,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
       coins.setAttribute('aria-label', translate(lang, 'aria.coins', { n: game.coins }));
     }
     hurry.hidden = paused || game.state !== 'running' || game.tick >= game.scroll.hurryUntil;
-    fill.style.transform = `scaleX(${clamp(speed / p.maxSpeed, 0, 1)})`;
-    fill.classList.toggle('fast', fast);
+    renderSpeed(fill, game.player.vx, p.maxSpeed, threshold);
 
     status.hidden = paused || game.state !== 'ready';
 
