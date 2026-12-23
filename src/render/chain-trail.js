@@ -1,4 +1,5 @@
 import { wrapX } from '../physics.js';
+import { createTail, stepTail } from './chain-tail.js';
 import { createChainParticles, trailNoise, WAKE_GROWTH } from './chain-particles.js';
 
 const SAMPLES = 80;
@@ -19,54 +20,32 @@ function ribbon(ctx, radius, head, middle, tip, core)
     return ({ radius, wash, light });
 }
 
-function tailPoint(point, game, x, y, time, pose, placement)
-{
-    let height;
-    let back;
-    let lift;
-    let cos;
-    let sin;
-
-    // The tail rises above the feet when the dragon pitches into a dive.
-    height = 0.16;
-    if (pose.frame.startsWith('fall'))
-        height = 0.34;
-    else if (game.params.dragonStage < 2 && pose.frame.startsWith('rise'))
-        height = 0.29;
-    else if (game.params.dragonStage === 0 && (pose.frame.startsWith('flap') || pose.frame === 'soar'))
-        height = 0.03;
-    back = placement.x * 0.76 * pose.scale_x;
-    lift = placement.x * height * pose.scale_y;
-    cos = Math.cos(pose.tilt);
-    sin = Math.sin(pose.tilt);
-    point.x = x + pose.facing * (back * cos - lift * sin);
-    point.y = y + back * sin + lift * cos;
-    if (!game.params.walls)
-        point.x = wrapX(point.x, game.params.rules.width);
-    point.time = time;
-}
-
 function sample(path, game, x, feet, time, pose, placement)
 {
     let last;
     let point;
     let dt;
     let reset;
+    let tail;
 
     last = path.points[path.head];
     if (path.count && time === last.time && path.seed === game.seed)
         return (false);
     path.head = (path.head + 1) % SAMPLES;
     point = path.points[path.head];
-    tailPoint(point, game, x, feet, time, pose, placement);
+    tail = stepTail(path.tail, game, pose, placement, time);
+    point.x = x + tail.x;
+    point.y = feet + tail.y;
+    if (!game.params.walls)
+        point.x = wrapX(point.x, game.params.rules.width);
+    point.time = time;
     dt = time - last.time;
     reset = !path.count || path.seed !== game.seed || dt < 0 || dt > 0.1
         || Math.abs(x - path.x) > game.params.rules.width / 2
         || Math.hypot(point.x - last.x, point.y - last.y) > Math.min(180, 32 + dt * 3200);
-    if (reset || pose.facing !== path.facing)
+    if (reset)
         path.count = 0;
     path.seed = game.seed;
-    path.facing = pose.facing;
     path.x = x;
     path.count = Math.min(SAMPLES, path.count + 1);
     while (time - path.points[(path.head + SAMPLES + 1 - path.count) % SAMPLES].time > DURATION)
@@ -193,7 +172,7 @@ export function createChainTrail(ctx, atlas)
         sema: ribbon(ctx, 7, '#eefaff80', '#bbddff60', '#9ecaff00', '#ffffff80'),
         bora: ribbon(ctx, 6, '#38b6ff80', '#2f7bff60', '#0a2fd000', '#e9fcff'),
     };
-    path = { points: [], head: 0, count: 0, seed: null, facing: 0, x: 0 };
+    path = { points: [], head: 0, count: 0, seed: null, x: 0, tail: createTail() };
     for (i = 0; i < SAMPLES; i++)
         path.points.push({ x: 0, y: 0, time: 0, cx: 0, cy: 0, nx: 0, ny: 0 });
     particles = createChainParticles(ctx, atlas);

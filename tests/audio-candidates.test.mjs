@@ -86,23 +86,22 @@ test('every variant has deterministic valid layers at the limits of its state', 
     assert.deepEqual(recipe('toString'), []);
 });
 
-test('a wall hit belongs to the jump family: short, pitched, noiseless and higher with speed', () =>
+test('a wall hit is a short knock with the string of the coins, higher with speed', () =>
 {
-    let variant, soft, hard, layer;
+    let variant, soft, hard, layer, string;
 
-    for (variant of ['C', 'D', 'E'])
+    for (variant of ['C', 'D', 'E', 'F'])
     {
         soft = recipe('wall_kick', { speed: 0 }, variant);
         hard = recipe('wall_kick', { speed: 1 }, variant);
+        assert.equal(soft[0].wave, 'triangle');
+        assert.ok(soft[0].f1 < soft[0].f0 && soft[0].dur <= 0.07);
         assert.ok(hard[0].f0 > soft[0].f0);
         for (layer of hard)
-        {
-            assert.equal(layer.kind, 'tone');
-            assert.ok(layer.start + layer.dur <= 0.19);
-        }
+            assert.ok(layer.start + layer.dur <= 0.24);
     }
-    soft = recipe('wall_kick');
-    assert.ok(soft[0].f1 < soft[0].f0 && soft[1].f1 > soft[1].f0, 'squeezes, then springs back');
+    string = recipe('wall_kick', { speed: 0 }).find((part) => part.kind === 'pluck');
+    assert.ok(recipe('wall_kick', { speed: 1 }).find((part) => part.kind === 'pluck').hz > string.hz);
 });
 
 test('new jump candidates have distinct attacks and finish between jumps at three per second', () =>
