@@ -48,10 +48,11 @@ export function createScreenFade(ctx, motion)
             return;
         }
         ({ width, height } = ctx.canvas);
-        zoom = 0.16 * (1 - (1 - progress) ** 2);
+        // Rush in first, dissolve second: the eye should travel into the picture before it is gone.
+        zoom = 0.55 * progress * progress * (3 - 2 * progress);
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = 1 - progress;
+        ctx.globalAlpha = 1 - progress ** 1.6;
         ctx.drawImage(shot, -width * zoom * 0.5, -height * zoom * 0.72,
             width * (1 + zoom), height * (1 + zoom));
         ctx.restore();

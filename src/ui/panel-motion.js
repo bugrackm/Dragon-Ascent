@@ -1,4 +1,4 @@
-export function createPanelMotion(menus, motion)
+export function createPanelMotion(menus, hud, motion)
 {
     let active;
     let exit;
@@ -41,6 +41,8 @@ export function createPanelMotion(menus, motion)
         if (motion.reduced || !motion.panel)
             return;
         duration = motion.panel;
+        if (previous === 'play')
+            active.push(menus.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'ease-out' }));
         if (panel.id === 'main' && previous === 'settings')
             duration = motion.return;
         index = 0;
@@ -68,8 +70,19 @@ export function createPanelMotion(menus, motion)
         }
     }
 
+    function showHud()
+    {
+        if (motion.reduced || !motion.hud)
+            return;
+        hud.animate([
+            { transform: 'translateY(-70px)', opacity: 0 },
+            { transform: 'none', opacity: 1 },
+        ], { duration: motion.hud, easing: 'cubic-bezier(.2, .9, .3, 1)' });
+    }
+
     function leave(previous)
     {
+        showHud();
         if (motion.reduced || (previous !== 'main' && previous !== 'selection' && previous !== 'settings'))
             return (false);
         menus.inert = true;

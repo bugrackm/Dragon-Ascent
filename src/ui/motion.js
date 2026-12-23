@@ -21,7 +21,7 @@ export function motionSettings(root)
             });
         },
     };
-    for (name of ['panel', 'stagger', 'button-step', 'return', 'leave', 'flight', 'fall',
+    for (name of ['panel', 'stagger', 'button-step', 'return', 'leave', 'flight', 'hud', 'fall',
         'count', 'earned', 'total', 'stamp', 'burst', 'bump'])
         settings[name] = parseFloat(style?.getPropertyValue('--' + name)) || 0;
     settings.settle = style?.getPropertyValue('--settle').trim();

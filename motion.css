@@ -7,7 +7,8 @@
     --press: 60ms;
     --release: 180ms;
     --leave: 170ms;
-    --flight: 400ms;
+    --flight: 480ms;
+    --hud: 280ms;
     --fall: 420ms;
     --count: 500ms;
     --earned: 250ms;

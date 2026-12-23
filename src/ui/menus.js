@@ -173,7 +173,7 @@ export function createMenus(root, dispatch, audio)
     skip = root.querySelector('#skip-tutorial');
     again = root.querySelector('#over [data-action="again"]');
     motion = motionSettings(root);
-    panels = createPanelMotion(menus, motion);
+    panels = createPanelMotion(menus, hud, motion);
     results = createResults(root, motion, audio);
     bindButtons(menus, pause, dispatch, audio);
     bindSliders(root, menus, dispatch, audio);
