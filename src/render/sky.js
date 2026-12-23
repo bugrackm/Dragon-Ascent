@@ -127,10 +127,17 @@ function paintSky(ctx, from, to, blend, w, h, camera_y, time, still, shaken = fa
     art = from.foreground;
     if (shaken)
     {
-        // Arena shake scales and shifts the viewport by fractional pixels.
+        // Camera motion scales and shifts the viewport by fractional pixels.
         from.gradient ??= makeGradient(ctx, from.art.sky, h);
         ctx.fillStyle = from.gradient;
         ctx.fillRect(0, 0, w, h);
+        if (to)
+        {
+            to.gradient ??= makeGradient(ctx, to.art.sky, h);
+            ctx.globalAlpha = blend;
+            ctx.fillStyle = to.gradient;
+            ctx.fillRect(0, 0, w, h);
+        }
     }
     else
     {
@@ -141,10 +148,11 @@ function paintSky(ctx, from, to, blend, w, h, camera_y, time, still, shaken = fa
         {
             ctx.globalAlpha = blend;
             ctx.drawImage(skyBitmap(ctx, to), 0, 0, w, h);
-            art = blendForeground(from.art, to.art, blend);
         }
         ctx.imageSmoothingEnabled = smoothing;
     }
+    if (to)
+        art = blendForeground(from.art, to.art, blend);
     layers(ctx, from, w, h, camera_y, time, 1 - blend, still);
     if (to)
         layers(ctx, to, w, h, camera_y, time, blend, still);
@@ -202,7 +210,7 @@ export function createSky(ctx, p, cache, lang)
         last_tick = game.tick;
     }
 
-    function drawSky(game, camera_y, time)
+    function drawSky(game, camera_y, time, shaken = false)
     {
         let w;
         let zone;
@@ -230,7 +238,7 @@ export function createSky(ctx, p, cache, lang)
         from = getScene(zone);
         if (blend > 0)
             to = getScene(zone + 1);
-        art = paintSky(ctx, from, to, blend, w, height, camera_y, time, motion.matches);
+        art = paintSky(ctx, from, to, blend, w, height, camera_y, time, motion.matches, shaken);
         if (p.walls)
         {
             label_offset = 0.35 * p.floorGap;

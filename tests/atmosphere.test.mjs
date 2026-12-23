@@ -136,7 +136,7 @@ function recorder(t)
             if (boss)
                 paint(game, time, shaken);
             else
-                paint(game, camera, time);
+                paint(game, camera, time, shaken);
             assert.equal(stack.length, 0);
             assert.equal(ctx.globalAlpha, 1);
             return (calls);
@@ -447,6 +447,26 @@ test('cropped mist preserves the full texture mapping and keeps a gutter around 
                 assert.deepEqual(call.slice(2, 6), source);
         }
     }
+});
+
+test('world nudge preserves both sky gradients and blend weights without sampling the bitmap', t =>
+{
+    let rig;
+    let draw;
+    let camera;
+    let calls;
+    let allocations;
+
+    rig = recorder(t);
+    draw = rig.painter(2, 'jump');
+    camera = -191 * parseParams().floorGap;
+    calls = draw(1, camera, true);
+    assert.deepEqual(calls[0], ['fillRect', 1, 0, 0, 540, 1080]);
+    assert.deepEqual(calls[1], ['fillRect', 0.25, 0, 0, 540, 1080]);
+    allocations = rig.allocations();
+    draw(1.05, camera, true);
+    assert.equal(rig.allocations(), allocations);
+    assert.equal(draw(1.2, camera)[0][0], 540);
 });
 
 test('arena shake keeps the original gradient while the 1:1 sky bitmap is reused afterwards', t =>

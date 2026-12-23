@@ -140,15 +140,13 @@ export function stepDust(dust, game, pose, time, x, ground)
     return (dust.active);
 }
 
-export function createDustPainter(ctx, zone)
+export function dustGradient(ctx, zone)
 {
-    let dust;
     let art;
     let shade;
     let light;
     let gradient;
 
-    dust = createDust();
     art = zonePalette(zone);
     light = mixColor('#fff0d3', art.sky[1], 0.16);
     shade = mixColor('#a5846b', art.sky[1], 0.16);
@@ -157,6 +155,16 @@ export function createDustPainter(ctx, zone)
     gradient.addColorStop(0.42, light + 'd9');
     gradient.addColorStop(0.72, shade + '88');
     gradient.addColorStop(1, shade + '00');
+    return (gradient);
+}
+
+export function createDustPainter(ctx, zone)
+{
+    let dust;
+    let gradient;
+
+    dust = createDust();
+    gradient = dustGradient(ctx, zone);
 
     return (function drawDust(game, pose, time, x, ground, camera_y)
     {
