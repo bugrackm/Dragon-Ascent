@@ -7,6 +7,9 @@ import { drawFrame } from '../sprites.js';
 
 const TOP = -Math.PI / 2;
 const TURN = 2 * Math.PI;
+// A small gauge while dragging, a thumb-sized button beside the stick.
+const GAUGE = { x: 49, y: 53, scale: 1 };
+const BUTTON = { x: 88, y: 108, scale: 1.6 };
 
 export function dashState(game, motion)
 {
@@ -89,11 +92,15 @@ export function createDashPainter(ctx, atlas, items)
     return (function paint(game, motion)
     {
         let state;
+        let place;
 
         state = dashState(game, motion);
+        place = GAUGE;
+        if (ctx.canvas?.dataset?.pad === 'stick')
+            place = BUTTON;
         ctx.save();
-        ctx.translate(game.params.rules.width - 49, game.viewHeight - 53);
-        ctx.scale(state.scale, state.scale);
+        ctx.translate(game.params.rules.width - place.x, game.viewHeight - place.y);
+        ctx.scale(state.scale * place.scale, state.scale * place.scale);
         if (state.glow)
         {
             ctx.globalAlpha = state.glow;

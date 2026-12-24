@@ -343,12 +343,15 @@
 #replay-tutorial .setting-name::before, #replay-intro .setting-name::before {
     background: url("./assets/hud/menu-icons.webp") calc(var(--icon) * 100% / 6) center / 700% 100% no-repeat;
 }
+#flight-label::before {
+    background: url("./assets/hud/menu-icons.webp") calc(2 * 100% / 6) center / 700% 100% no-repeat;
+}
 #replay-tutorial { --icon: 4; }
 #replay-intro { --icon: 3; }
 .panel > .danger::before { background-position-x: 100%; }
 
 .choices { display: flex; gap: 5px; }
-#theme-label { margin-bottom: 4px; }
+#theme-label, #flight-label { margin-bottom: 4px; }
 #settings .slot button {
     min-width: 44px;
     min-height: 44px;
@@ -359,7 +362,7 @@
 #settings [data-action="language"] { width: clamp(44px, 18cqw, 54px); }
 #settings [data-action="sound"], #settings [data-action="tutorial"],
 #settings [data-action="intro"] { width: clamp(93px, 38cqw, 113px); }
-#settings .choices [data-action="theme"] {
+#settings .choices :is([data-action="theme"], [data-action="flight"]) {
     flex: 1;
     padding-inline: 2px;
     font-size: clamp(11px, 5.35cqw, 16px);

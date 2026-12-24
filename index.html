@@ -22,6 +22,7 @@
 <body>
   <main id="stage" aria-label="Dragon Ascent" data-i18n-label="app.title">
     <canvas id="world" aria-label="Tower playfield" data-i18n-label="aria.playfield"></canvas>
+    <div id="flight-stick" aria-hidden="true" hidden><span></span></div>
     <header id="hud" hidden>
       <div id="boss-health" hidden>
         <label for="boss-hp"></label>
@@ -241,6 +242,13 @@
           </div>
         </div>
         <div class="meander" aria-hidden="true"></div>
+        <div class="slot" role="group" aria-labelledby="flight-label">
+          <div class="setting-name" id="flight-label" data-i18n="settings.flight"></div>
+          <div class="choices">
+            <button data-action="flight" data-value="stick" data-i18n="settings.stick"></button>
+            <button data-action="flight" data-value="drag" data-i18n="settings.drag"></button>
+          </div>
+        </div>
         <div class="slot pair" id="replay-tutorial">
           <span class="setting-name" data-i18n="menu.tutorial"></span>
           <button data-action="tutorial" data-i18n="settings.replay"></button>

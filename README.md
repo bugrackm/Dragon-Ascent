@@ -73,8 +73,8 @@ Boss mode:
 
 | Action | Phone | Keyboard |
 |---|---|---|
-| Fly | Drag anywhere (the dragon moves with your finger) | ← → ↑ ↓ or W A S D |
-| Dash | Swipe sideways fast | Shift |
+| Fly | Joystick under your left thumb, or drag anywhere (choose in Settings) | ← → ↑ ↓ or W A S D |
+| Dash | Tap the right side; with drag, swipe sideways fast | Shift |
 | Fire | Automatic | Automatic |
 
 ## Under the hood
