@@ -182,10 +182,11 @@ test('finish, Skip and Escape persist the first viewing without starting the tut
     }
 });
 
-test('menu replay and giris=1 both return a veteran to the menu', () =>
+test('the replay in Settings returns there, giris=1 opens the menu afterwards', () =>
 {
     let save;
     let menu;
+    let settings;
     let intro;
     let action;
 
@@ -195,13 +196,16 @@ test('menu replay and giris=1 both return a veteran to the menu', () =>
     assert.equal(parseParams('?giris=1').intro, true);
     assert.equal(parseParams('?giris=2').intro, false);
     menu = createFlow('', save, 'en', 'menu');
-    for (intro of [transition(menu, 'intro'), createFlow('?giris=1', save, 'en', 'forced')])
+    settings = transition(menu, 'settings');
+    assert.equal(transition(menu, 'intro'), menu);
+    for (intro of [transition(settings, 'intro'), createFlow('?giris=1', save, 'en', 'forced')])
     {
         assert.equal(intro.screen, 'intro');
         for (action of ['introEnd', 'skip', 'escape'])
         {
-            assert.equal(transition(intro, action).screen, 'main');
+            assert.equal(transition(intro, action).screen, intro.from ? 'settings' : 'main');
             assert.equal(transition(intro, action).save, save);
         }
     }
+    assert.equal(transition(transition(transition(settings, 'intro'), 'skip'), 'back').screen, 'main');
 });

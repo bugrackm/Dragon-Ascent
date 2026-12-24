@@ -4,6 +4,8 @@ import { createChainParticles, trailNoise, WAKE_GROWTH } from './chain-particles
 
 const SAMPLES = 80;
 const DURATION = 0.32;
+const BURN_OUT = 0.75;
+const RELIGHT = 0.12;
 
 function ribbon(ctx, radius, head, middle, tip, core)
 {
@@ -18,6 +20,28 @@ function ribbon(ctx, radius, head, middle, tip, core)
     light.addColorStop(0, core);
     light.addColorStop(0.85, tip);
     return ({ radius, wash, light });
+}
+
+// A broken chain starves the wake: everything in it burns out sooner and sooner, so it dies from its far tip
+// up to the tail. A new chain feeds it again.
+function stepFlame(path, game, time)
+{
+    let lit;
+    let dt;
+
+    lit = game.state === 'running' && !!game.chain?.links;
+    if (lit)
+        path.links = game.chain.links;
+    if (!path.count || path.seed !== game.seed)
+    {
+        path.flame = Number(lit);
+        return;
+    }
+    dt = Math.max(0, time - path.points[path.head].time);
+    if (lit)
+        path.flame = Math.min(1, path.flame + dt / RELIGHT);
+    else
+        path.flame = Math.max(0, path.flame - dt / BURN_OUT);
 }
 
 function sample(path, game, x, feet, time, pose, placement)
@@ -48,7 +72,7 @@ function sample(path, game, x, feet, time, pose, placement)
     path.seed = game.seed;
     path.x = x;
     path.count = Math.min(SAMPLES, path.count + 1);
-    while (time - path.points[(path.head + SAMPLES + 1 - path.count) % SAMPLES].time > DURATION)
+    while (time - path.points[(path.head + SAMPLES + 1 - path.count) % SAMPLES].time > DURATION * path.flame)
         path.count--;
     return (reset);
 }
@@ -79,7 +103,7 @@ function shape(path, radius, crackle)
         dx = newer.x - older.x;
         dy = newer.y - older.y;
         length = Math.max(0.01, Math.hypot(dx, dy));
-        taper = 1 - (head.time - point.time) / DURATION;
+        taper = (1 - (head.time - point.time) / (DURATION * path.flame)) * (0.4 + 0.6 * path.flame);
         if (i === path.count - 1)
             taper = 0;
         offset = 0;
@@ -149,7 +173,7 @@ function drawRibbon(ctx, path, style, game)
 
     if (path.count < 2 || !WAKE_GROWTH[game.params.dragonStage].ribbon)
         return;
-    strength = (0.7 + 0.05 * Math.min(6, game.chain.links)) * WAKE_GROWTH[game.params.dragonStage].ribbon;
+    strength = (0.7 + 0.05 * Math.min(6, path.links)) * WAKE_GROWTH[game.params.dragonStage].ribbon;
     shape(path, style.radius * strength, game.params.species === 'bora');
     ctx.save();
     strip(ctx, path, 1, style.wash, 0.16);
@@ -172,7 +196,7 @@ export function createChainTrail(ctx, atlas)
         sema: ribbon(ctx, 7, '#eefaff80', '#bbddff60', '#9ecaff00', '#ffffff80'),
         bora: ribbon(ctx, 6, '#38b6ff80', '#2f7bff60', '#0a2fd000', '#e9fcff'),
     };
-    path = { points: [], head: 0, count: 0, seed: null, x: 0, tail: createTail() };
+    path = { points: [], head: 0, count: 0, seed: null, x: 0, flame: 0, links: 0, tail: createTail() };
     for (i = 0; i < SAMPLES; i++)
         path.points.push({ x: 0, y: 0, time: 0, cx: 0, cy: 0, nx: 0, ny: 0 });
     particles = createChainParticles(ctx, atlas);
@@ -183,7 +207,10 @@ export function createChainTrail(ctx, atlas)
         let from;
         let to;
 
-        if (game.tutorial || game.grounded || game.state !== 'running' || !game.chain?.links)
+        // The run's clock stops at death, but the wake still has to burn out.
+        time += (game.deadTicks ?? 0) * game.params.rules.step;
+        stepFlame(path, game, time);
+        if (game.tutorial || game.grounded || !path.flame)
         {
             path.count = 0;
             return;
@@ -198,7 +225,7 @@ export function createChainTrail(ctx, atlas)
         // Lightning runs over its storm cloud; the other ribbons only warm the wake from below.
         if (game.params.species !== 'bora')
             drawRibbon(ctx, path, styles[game.params.species], game);
-        particles(game, from, to, reset, camera_y);
+        particles(game, from, to, reset, camera_y, path.flame);
         if (game.params.species === 'bora')
             drawRibbon(ctx, path, styles.bora, game);
         ctx.restore();

@@ -15,7 +15,6 @@ function showMain(root, save, lang)
     let wardens;
 
     options = menuOptions(save);
-    root.querySelector('#intro').hidden = !options.intro;
     wardens = root.querySelector('#wardens');
     wardens.hidden = !options.wardens;
     wardens.disabled = options.locked;
@@ -232,6 +231,7 @@ export function createMenus(root, dispatch, audio)
     {
         let game;
         let wallet;
+        let row;
         let changed;
         let evolved;
         let hidden;
@@ -286,7 +286,8 @@ export function createMenus(root, dispatch, audio)
         if (flow.screen === 'settings')
         {
             showSettings(root, save.settings, lang);
-            root.querySelector('#replay-tutorial').hidden = flow.from !== 'main';
+            for (row of ['#replay-tutorial', '#replay-intro'])
+                root.querySelector(row).hidden = flow.from !== 'main';
         }
         if (changed)
             open(flow);

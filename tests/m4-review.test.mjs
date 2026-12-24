@@ -388,7 +388,7 @@ test('pause settings keeps the score audible and previews effects once on releas
     assert.equal(audio.playing, false);
 });
 
-test('main menu stacks Climb, Wardens and three painted tiles; the tutorial lives in Settings', () =>
+test('main menu stacks Climb, Wardens and two painted tiles; the tutorial and the intro live in Settings', () =>
 {
     let html;
     let panel;
@@ -402,25 +402,30 @@ test('main menu stacks Climb, Wardens and three painted tiles; the tutorial live
     actions = [];
     for (match of panel.matchAll(/data-action="([^"]+)"/g))
         actions.push(match[1]);
-    assert.deepEqual(actions, ['climb', 'wardens', 'dragon', 'intro', 'settings']);
+    assert.deepEqual(actions, ['climb', 'wardens', 'dragon', 'settings']);
     assert.equal([...panel.matchAll(/<svg /g)].length, 0);
     assert.match(settings, /id="replay-tutorial"[\s\S]*?data-action="tutorial"/);
+    assert.match(settings, /id="replay-intro"[\s\S]*?data-action="intro"/);
 });
 
-test('Settings offers the tutorial only when opened from the main menu', async (t) =>
+test('Settings offers the tutorial and the intro only when opened from the main menu', async (t) =>
 {
     let ui;
     let row;
+    let intro_row;
 
     ui = await boot(t, '', { getItem: () => '{"version":1,"progress":{"introSeen":true,"tutorialDone":true}}', setItem() {} });
     row = ui.root.querySelector('#replay-tutorial');
+    intro_row = ui.root.querySelector('#replay-intro');
     menuClick(ui.root, 'settings');
     assert.equal(row.hidden, false);
+    assert.equal(intro_row.hidden, false);
     menuClick(ui.root, 'back');
     menuClick(ui.root, 'climb');
     ui.root.querySelector('#pause-run').dispatchEvent(new Event('click'));
     menuClick(ui.root, 'settings');
     assert.equal(row.hidden, true);
+    assert.equal(intro_row.hidden, true);
 });
 
 test('unchanged menu frames do not write pause, skip or retry controls', async t =>
