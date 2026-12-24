@@ -7,7 +7,7 @@ import { LANGUAGES } from './i18n.js';
 import { clamp, parseParams } from './params.js';
 import { bankRun, bankVictory, checkpointRun, clearPendingRun, markHatched, pendingHatch, resetProgress } from './save.js';
 import { canRetry } from './status.js';
-import { MENU_THEMES } from './theme.js';
+import { CHOICES } from './settings.js';
 
 const features = Object.freeze({ boss: true });
 
@@ -168,8 +168,8 @@ function changeSetting(flow, action, value)
         lang = value;
         settings.lang = value;
     }
-    else if (action === 'theme' && MENU_THEMES.includes(value) && value !== settings.theme)
-        settings.theme = value;
+    else if (CHOICES[action]?.includes(value) && value !== settings[action])
+        settings[action] = value;
     else if ((action === 'music' || action === 'sfx') && Number.isFinite(value))
     {
         settings[action] = clamp(value, 0, 100) / 100;

@@ -1,6 +1,7 @@
 import { selectedStage } from '../species.js';
 import { showWardens } from './wardens.js';
 import { menuOptions } from '../app-flow.js';
+import { CHOICES } from '../settings.js';
 import { motionSettings } from './motion.js';
 import { createPanelMotion } from './panel-motion.js';
 import { createResults } from './results.js';
@@ -36,8 +37,11 @@ function showSettings(root, settings, lang)
 
     for (button of root.querySelectorAll('[data-action="language"]'))
         button.setAttribute('aria-pressed', String(lang === button.dataset.value));
-    for (button of root.querySelectorAll('[data-action="theme"]'))
-        button.setAttribute('aria-pressed', String(settings.theme === button.dataset.value));
+    for (key of Object.keys(CHOICES))
+    {
+        for (button of root.querySelectorAll('[data-action="' + key + '"]'))
+            button.setAttribute('aria-pressed', String(settings[key] === button.dataset.value));
+    }
     for (key of ['music', 'sfx'])
     {
         volume = Math.round(settings[key] * 100);

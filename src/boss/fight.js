@@ -86,13 +86,15 @@ function move(game, input)
     let distance;
     let old_x;
     let old_y;
+    let stick;
 
     player = game.player;
     speed = SPEED * game.params.rules.step;
     dx = Number(!!input.right) - Number(!!input.left);
     dy = Number(!!input.down) - Number(!!input.up);
+    stick = input.stick ?? { x: 0, y: 0 };
     if (input.dash && game.tick >= player.dashReady)
-        startDash(game, input.swipe || dx);
+        startDash(game, input.swipe || dx || Math.sign(stick.x));
     if (game.tick < player.dashUntil)
     {
         dx = player.facing * game.params.dashSpeed * game.params.rules.step;
@@ -105,6 +107,13 @@ function move(game, input)
         distance = Math.hypot(dx, dy);
         dx *= speed / distance;
         dy *= speed / distance;
+    }
+    else if (stick.x || stick.y)
+    {
+        player.dx = 0;
+        player.dy = 0;
+        dx = stick.x * speed;
+        dy = stick.y * speed;
     }
     else
     {

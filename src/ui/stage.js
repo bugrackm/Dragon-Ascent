@@ -59,7 +59,8 @@ export function createStage(store, dispatch, get_flow)
     speech = createSpeech(document, audio, store, flow.lang, flow.game.tutorial?.normalSeed ?? flow.game.seed);
     climbing = createInput(stage, document.querySelector('#item-slots'), document.querySelector('#skip-tutorial'),
         () => mode() === 'normal' || mode() === 'tutorial', document.querySelector('#continue-tutorial'), speech.press);
-    input = flightInput(stage, climbing, mode);
+    input = flightInput(stage, climbing, mode, () => get_flow().save.settings.flight,
+        document.querySelector('#flight-stick'), canvas);
     guardTouches(stage, () => mode() !== null);
     menus = createMenus(document, dispatch, audio);
     hatch = createHatch(document, dispatch);
@@ -121,6 +122,7 @@ export function createStage(store, dispatch, get_flow)
         speech(game, events, dt, paused, hint);
         current.save = store.current;
         menus(current, dt);
+        input.show();
         return (true);
     }
 

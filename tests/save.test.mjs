@@ -9,7 +9,7 @@ import {
 const KEY = 'dragon-ascent.save';
 const EMPTY = {
     version: 3,
-    settings: { lang: null, theme: 'auto', music: 0.5, sfx: 0.5, muted: false },
+    settings: { lang: null, theme: 'auto', flight: 'stick', music: 0.5, sfx: 0.5, muted: false },
     wallet: { scales: 0 },
     dragon: { selected: 'zeryn' },
     dragons: {
@@ -227,7 +227,7 @@ test('v1 progress survives new defaults and economy fields clamp independently',
         stats: { runs: 2.9, bestFloor: '70', scalesEarned: 1e30 },
     });
     save = loadSave(storage);
-    assert.deepEqual(save.settings, { lang: null, theme: 'auto', music: 0, sfx: 1, muted: false });
+    assert.deepEqual(save.settings, { lang: null, theme: 'auto', flight: 'stick', music: 0, sfx: 1, muted: false });
     assert.equal(save.wallet.scales, 0);
     assert.equal(save.dragons.zeryn.stage, 3);
     assert.deepEqual(save.upgrades, { magnetTime: 5, magnetRadius: 0 });

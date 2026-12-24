@@ -114,7 +114,7 @@ test('menu controls save when changed, isolate steering, and resume or retry wit
     menus.dispatchEvent(new Event('change'));
     saved = JSON.parse(storage.get('dragon-ascent.save'));
     assert.equal(ui.root.documentElement.lang, 'tr');
-    assert.deepEqual(saved.settings, { lang: 'tr', theme: 'light', sfx: 0.31, muted: true, music: 0.5 });
+    assert.deepEqual(saved.settings, { lang: 'tr', theme: 'light', flight: 'stick', sfx: 0.31, muted: true, music: 0.5 });
     ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape' }));
     assert.equal(menus.dataset.screen, 'main');
     menuClick(ui.root, 'climb');
@@ -165,7 +165,9 @@ test('boss input handles relative drags, swipes and keys, and clears them on pau
         stage.dispatchEvent(event);
     }
 
-    ui = await boot(t, '?bekci=meander&seed=valley&evre=3');
+    ui = await boot(t, '?bekci=meander&seed=valley&evre=3', {
+        getItem: () => '{"version":3,"settings":{"flight":"drag"}}', setItem() {},
+    });
     stage = ui.root.querySelector('#stage');
     stage.getBoundingClientRect = () => ({ width: 270 });
     stage.setPointerCapture = () => {};

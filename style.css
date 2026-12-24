@@ -478,3 +478,34 @@ body {
   color: #ffda83;
   font-weight: 700;
 }
+
+/* Boss flight stick: the item socket's brass ring with the emerald stud riding in it. */
+#flight-stick {
+  --size: calc(var(--radius, 54px) * 2);
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 20px + var(--radius, 54px));
+  top: calc(100% - env(safe-area-inset-bottom) - 88px - var(--radius, 54px));
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  border-radius: 50%;
+  background: url("./assets/hud/socket.webp") center / 100% 100% no-repeat;
+  opacity: 0.62;
+  pointer-events: none;
+  transition: opacity 0.16s;
+}
+
+#flight-stick[data-held="true"] { opacity: 0.86; }
+
+#flight-stick span {
+  position: absolute;
+  inset: 27%;
+  border: 4px solid transparent;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 25%, #fffad6 3%, transparent 17%),
+    radial-gradient(circle at 45% 32%, #63edac, #0b815b 48%, #034536 68%, #062d29 75%) padding-box,
+    linear-gradient(140deg, #fff2ad, #bf7b26 55%, #ffdf79) border-box;
+  box-shadow: 0 0 0 1px #20160f, 0 3px 6px #080f16;
+  transform: translate(calc(var(--x, 0) * var(--radius, 54px) * 0.62), calc(var(--y, 0) * var(--radius, 54px) * 0.62));
+}

@@ -1,7 +1,6 @@
 import { WARDENS, wardenCard } from './boss/wardens.js';
 import { STAGES, UPGRADES } from './evolution.js';
-import { LANGUAGES } from './i18n.js';
-import { MENU_THEMES } from './theme.js';
+import { defaultSettings, restoreSettings } from './settings.js';
 import { available, selectedStage, SPECIES } from './species.js';
 
 function dragonProgress()
@@ -25,7 +24,7 @@ function defaults()
 {
     return ({
         version: 3,
-        settings: { lang: null, theme: 'auto', music: 0.5, sfx: 0.5, muted: false },
+        settings: defaultSettings(),
         wallet: { scales: 0 },
         dragon: { selected: 'zeryn' },
         dragons: dragonProgress(),
@@ -102,21 +101,10 @@ function restoreDragons(save, data)
 
 function restore(save, data)
 {
-    let settings;
     let progress;
     let key;
 
-    settings = data.settings;
-    if (LANGUAGES.includes(settings?.lang))
-        save.settings.lang = settings.lang;
-    if (MENU_THEMES.includes(settings?.theme))
-        save.settings.theme = settings.theme;
-    for (key of ['music', 'sfx'])
-    {
-        if (Number.isFinite(settings?.[key]))
-            save.settings[key] = Math.min(1, Math.max(0, settings[key]));
-    }
-    save.settings.muted = settings?.muted === true;
+    restoreSettings(save.settings, data.settings);
     save.wallet.scales = count(data.wallet?.scales);
     for (key of Object.keys(UPGRADES))
         save.upgrades[key] = count(data.upgrades?.[key], UPGRADES[key].values.length - 1);
