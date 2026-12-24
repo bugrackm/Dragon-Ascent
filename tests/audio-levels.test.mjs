@@ -113,7 +113,7 @@ test('all browser candidates meet class and peak targets in the Node dry estimat
             results.push({ sound, name, variant, levels });
         }
     }
-    assert.equal(results.length, 65);
+    assert.equal(results.length, 67);
     for (const result of results)
     {
         target = LEVEL_CLASSES[result.sound.class];

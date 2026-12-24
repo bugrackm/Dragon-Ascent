@@ -1,5 +1,6 @@
 import { resizeFight, stepFight } from './boss/fight.js';
 import { resizeGame, stepGame } from './game.js';
+import { stepMoments } from './moments.js';
 
 export function resize(game, height)
 {
@@ -31,6 +32,7 @@ export function advance(game, frameDt, input, p = game.params, on_step) {
       game = stepGame(game, { ...current, continue: false, start: false, use: false, swipe: 0, slot: undefined }, dt);
     else
       game = stepGame(game, current, dt);
+    game = stepMoments(game);
     events.push(...game.events);
     on_step?.(game);
   }
