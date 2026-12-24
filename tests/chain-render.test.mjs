@@ -188,13 +188,12 @@ test('the wake grows with the dragon, from sparse small puffs to the full Legend
     }
 });
 
-test('wrap, teleport and death break the ribbon without joining distant samples', () =>
+test('wrap and teleport break the ribbon without joining distant samples', () =>
 {
     let ctx;
-    let game;
     let paint;
 
-    ({ ctx, game, paint } = trail('zeryn'));
+    ({ ctx, paint } = trail('zeryn'));
     paint(0, 528, 100);
     paint(0.02, 538, 90);
     assert.ok(ctx.fills > 0);
@@ -204,13 +203,110 @@ test('wrap, teleport and death break the ribbon without joining distant samples'
     assert.ok(ctx.fills > 0);
     paint(0.08, 12, 610);
     assert.equal(ctx.fills, 0);
-    game.state = 'dead';
-    paint(0.1, 15, 620);
-    assert.equal(ctx.fills, 0);
-    assert.equal(ctx.images.length, 0);
-    game.state = 'running';
-    paint(0.12, 18, 630);
-    assert.equal(ctx.fills, 0);
+});
+
+function fly(wake, from, to)
+{
+    let i;
+
+    for (i = from; i < to; i++)
+        wake.paint(i / 120, 60 + i * 2, 850 - i * 3);
+}
+
+function wakeLengths(wake, tick, dead)
+{
+    let lengths;
+    let spot;
+    let reach;
+    let x;
+    let y;
+    let i;
+
+    lengths = [];
+    x = 60 + tick * 2;
+    y = 850 - tick * 3;
+    for (i = 0; i < 120; i++)
+    {
+        if (dead)
+        {
+            wake.game.deadTicks = i;
+            wake.paint(tick / 120, x, y);
+        }
+        else
+        {
+            x = 60 + (tick + i) * 2;
+            y = 850 - (tick + i) * 3;
+            wake.paint((tick + i) / 120, x, y);
+        }
+        reach = 0;
+        for (spot of wake.ctx.positions.slice(1))
+            reach = Math.max(reach, Math.hypot(spot[0] - x, spot[1] - y));
+        lengths.push(reach);
+    }
+    return (lengths);
+}
+
+test('a broken chain burns its wake out from the far tip to the tail instead of cutting it off', () =>
+{
+    let species;
+    let stage;
+    let wake;
+    let lengths;
+    let parts;
+    let i;
+
+    for (species of ['zeryn', 'orhun', 'sema', 'bora'])
+    {
+        for (stage of [0, 3])
+        {
+            wake = trail(species, stage);
+            fly(wake, 0, 90);
+            assert.ok(wake.ctx.images.length > 0);
+            wake.game.chain.links = 0;
+            lengths = wakeLengths(wake, 90, false);
+            parts = [];
+            for (i = 0; i < 4; i++)
+                parts.push(Math.max(...lengths.slice(i * 23, i * 23 + 23)));
+            for (i = 1; i < 4; i++)
+                assert.ok(parts[i] < parts[i - 1], species + ' ' + stage + ' wake lengths ' + parts);
+            assert.equal(Math.max(...lengths.slice(92)), 0);
+            assert.equal(wake.ctx.fills, 0);
+        }
+    }
+});
+
+test('a new chain relights a dying wake without reviving burnt wisps', () =>
+{
+    let wake;
+    let before;
+
+    wake = trail('zeryn');
+    fly(wake, 0, 90);
+    wake.game.chain.links = 0;
+    fly(wake, 90, 130);
+    before = wake.ctx.images.length;
+    assert.ok(before > 0);
+    wake.game.chain.links = 1;
+    fly(wake, 130, 131);
+    assert.ok(wake.ctx.images.length <= before + 2);
+    fly(wake, 131, 220);
+    assert.ok(wake.ctx.images.length > before);
+    assert.equal(wake.ctx.fills, 4);
+});
+
+test('falling into the Kor with a live chain lets the wake burn out while the run clock stands still', () =>
+{
+    let wake;
+    let lengths;
+
+    wake = trail('zeryn');
+    fly(wake, 0, 90);
+    wake.game.chain.links = 0;
+    wake.game.state = 'dead';
+    lengths = wakeLengths(wake, 90, true);
+    assert.ok(lengths[0] > 0);
+    assert.ok(lengths[60] < lengths[0]);
+    assert.equal(lengths.at(-1), 0);
 });
 
 test('only chains of five or more show a banner and only records get a second line', () =>

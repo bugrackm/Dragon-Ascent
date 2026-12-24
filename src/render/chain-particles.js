@@ -59,7 +59,7 @@ function emit(piece, game, from, to, start, speed, growth, seed)
     piece.spin = (trailNoise(seed + 10) - 0.5) * 0.5;
 }
 
-function drawPiece(ctx, atlas, frames, game, piece, first, time, camera_y)
+function drawPiece(ctx, atlas, frames, game, piece, first, time, camera_y, flame)
 {
     let p;
     let age;
@@ -77,16 +77,18 @@ function drawPiece(ctx, atlas, frames, game, piece, first, time, camera_y)
     let half_y;
 
     age = time - piece.start;
-    if (!atlas || age < 0 || age >= piece.life)
+    if (age >= piece.life * flame)
+        piece.start = -Infinity;
+    if (!atlas || age < 0 || age >= piece.life * flame)
         return;
     p = game.params;
-    burnt = age / piece.life;
+    burnt = age / (piece.life * flame);
     frame = frames[first + Math.floor(burnt * (STAGES - first))];
     x = piece.x + piece.vx * age;
     y = piece.y + piece.vy * age + SINK[p.species] * age * age;
     if (!p.walls)
         x = wrapX(x, p.rules.width);
-    size = piece.size * (0.8 + 0.5 * burnt) / Math.max(frame.w, frame.h);
+    size = piece.size * (0.8 + 0.5 * burnt) * (0.4 + 0.6 * flame) / Math.max(frame.w, frame.h);
     width = size * frame.w;
     height = size * frame.h;
     angle = piece.angle + piece.spin * age;
@@ -118,7 +120,7 @@ export function createChainParticles(ctx, atlas)
     for (i = 0; i < CAPACITY; i++)
         pool.push({ start: -Infinity, life: 0, x: 0, y: 0, vx: 0, vy: 0, angle: 0, spin: 0, size: 0 });
 
-    return (function drawParticles(game, from, to, reset, camera_y = 0)
+    return (function drawParticles(game, from, to, reset, camera_y = 0, flame = 1)
     {
         let growth;
         let speed;
@@ -150,6 +152,6 @@ export function createChainParticles(ctx, atlas)
         }
         // Oldest first, so fresh pieces cover the ones they leave behind.
         for (index = 0; index < CAPACITY; index++)
-            drawPiece(ctx, atlas, frames, game, pool[(next + index) % CAPACITY], growth.first, to.time, camera_y);
+            drawPiece(ctx, atlas, frames, game, pool[(next + index) % CAPACITY], growth.first, to.time, camera_y, flame);
     });
 }
