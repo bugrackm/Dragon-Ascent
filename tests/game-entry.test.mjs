@@ -276,9 +276,10 @@ test('replay loads on demand, accepts tap and keys, and can be skipped even duri
     overlay = ui.root.querySelector('#cutscene');
     ui.view.frame(0);
     assert.equal(loaded.length, 0);
+    menuClick(ui.root, 'settings');
     menuClick(ui.root, 'intro');
     ui.root.querySelector('#skip-intro').dispatchEvent(new Event('click'));
-    assert.equal(menus.dataset.screen, 'main');
+    assert.equal(menus.dataset.screen, 'settings');
     menuClick(ui.root, 'intro');
     await new Promise(setImmediate);
     ui.view.frame(1000);
@@ -292,6 +293,6 @@ test('replay loads on demand, accepts tap and keys, and can be skipped even duri
     assert.match(caption.textContent, /Geriye/);
     ui.events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape' }));
     assert.equal(overlay.hidden, true);
-    assert.equal(menus.dataset.screen, 'main');
+    assert.equal(menus.dataset.screen, 'settings');
     assert.equal(ui.view.game.state, 'ready');
 });

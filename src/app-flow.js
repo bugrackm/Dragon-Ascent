@@ -9,12 +9,12 @@ import { bankRun, bankVictory, checkpointRun, clearPendingRun, markHatched, pend
 import { canRetry } from './status.js';
 import { MENU_THEMES } from './theme.js';
 
-const features = Object.freeze({ intro: true, boss: true });
+const features = Object.freeze({ boss: true });
 
 export function menuOptions(save, flags = features)
 {
     return ({
-        intro: flags.intro, wardens: flags.boss,
+        wardens: flags.boss,
         locked: flags.boss && !save.progress.bossUnlocked,
     });
 }
@@ -266,15 +266,18 @@ function handleAction(flow, action, value, next_seed)
             return ({ ...flow, screen: 'selection' });
         return (flow);
     }
-    if (screen === 'main' && action === 'intro' && features.intro)
-        return ({ ...flow, screen: 'intro' });
     if (screen === 'intro')
     {
         if (action !== 'introEnd' && action !== 'skip' && action !== 'escape')
             return (flow);
         if (!save.progress.introSeen)
             save = { ...save, progress: { ...save.progress, introSeen: true } };
-        return ({ ...flow, save, screen: game.tutorial ? 'play' : 'main' });
+        screen = 'main';
+        if (game.tutorial)
+            screen = 'play';
+        else if (flow.from === 'main')
+            screen = 'settings';
+        return ({ ...flow, save, screen });
     }
     if (screen === 'play')
     {
@@ -287,6 +290,8 @@ function handleAction(flow, action, value, next_seed)
         return (start(flow, action));
     if (screen === 'settings' && flow.from === 'main' && action === 'tutorial')
         return (start(flow, action));
+    if (screen === 'settings' && flow.from === 'main' && action === 'intro')
+        return ({ ...flow, screen: 'intro' });
     if (screen === 'pause' && (action === 'escape' || action === 'resume'))
         return ({ ...flow, save: clearPendingRun(save), screen: 'play' });
     if (screen === 'over' && (action === 'again' || action === 'tap') && canRetry(game))
