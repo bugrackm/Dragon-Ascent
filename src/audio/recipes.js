@@ -185,6 +185,41 @@ const recipes = {
     ];
   },
 
+  // A gate opens onto a new sky: a gust swells, then an open chord rises one step higher in every zone.
+  zone_enter({ zone })
+  {
+    let root;
+    let notes;
+    let layers;
+    let i;
+    let hz;
+
+    root = Math.floor(limit(zone, 1, Number.MAX_SAFE_INTEGER) - 1) % 7 % 5 - 5;
+    notes = [root, root + 3, root + 5, root + 8];
+    layers = [
+      noise({ ...bandpass(420, 700, 0.7), peak: { at: 0.34, hz: 2100 } }, 0.95, 0.16,
+        { attack: 0.3, role: 'gust' }),
+      tone('triangle', pentatonic(root) / 2, pentatonic(root) / 2, 1.1, 0.12, { start: 0.2, attack: 0.09, hold: 0.3 }),
+    ];
+    for (i = 0; i < notes.length; i++)
+    {
+      hz = pentatonic(notes[i]);
+      layers.push(bell(hz, 0.22 + i * 0.085, 0.75 + i * 0.1, 0.17, 2, 0.28));
+    }
+    return (layers);
+  },
+
+  // Out of the Kor's reach: a whoosh off the wings and two plucked notes that jump up with relief.
+  escape()
+  {
+    return ([
+      noise({ ...bandpass(620, 1500, 0.8), peak: { at: 0.09, hz: 2700 } }, 0.3, 0.2, { attack: 0.03, role: 'whoosh' }),
+      tone('triangle', pentatonic(2), pentatonic(2), 0.12, 0.15, { start: 0.09, attack: 0.004 }),
+      tone('triangle', pentatonic(6), pentatonic(6), 0.22, 0.16, { start: 0.18, attack: 0.004 }),
+      tone('sine', pentatonic(6) * 2, pentatonic(6) * 2, 0.14, 0.03, { start: 0.19, attack: 0.006 }),
+    ]);
+  },
+
   // "HURRY UP!": two war-drum hits, then a rising pentatonic call that ends on a
   // quick repeated top note.
   speed_up() {

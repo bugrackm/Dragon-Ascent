@@ -29,6 +29,7 @@ import { createSky } from './sky.js';
 import { createBackdropCache } from './backdrop-cache.js';
 import { drawChainHud } from './chain-hud.js';
 import { createChainTrail } from './chain-trail.js';
+import { drawArrival, drawEscape } from './moments.js';
 import { createImpact, drawImpact, nudgeWorld, platformDip, stepImpact } from './impact.js';
 
 function drawBonusPop(ctx, atlas, game, alpha, x, feet)
@@ -244,6 +245,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
   {
     drawItemEffects(ctx, game, x, feet, camera_y, alpha, glow);
     draw_aura(game, x, feet, camera_y, alpha, fire_seed);
+    drawEscape(ctx, kor_atlas, game, x, feet, camera_y, alpha, lang, motion.reduced);
   }
 
   async function changeStage(params, next)
@@ -345,6 +347,7 @@ export async function createRenderer(canvas, p, opening_y, fire_preview, lang, m
     ctx.restore();
     const activeEffects = renderEffects(effectsHud, game);
     drawChainHud(ctx, game, alpha, lang);
+    drawArrival(ctx, game, alpha, lang, motion.reduced);
     fade.draw(frame_dt);
     render_inventory(game.inventory, !paused && game.state === 'running', lang);
     counters(game, lang);

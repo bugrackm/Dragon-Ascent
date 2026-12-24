@@ -179,7 +179,10 @@ function dynamicNames(names)
     {
         names.add('zone.' + zoneId(i));
         if (i > 0)
+        {
             names.add('zeryn.zone.' + zoneId(i));
+            names.add('moment.' + zoneId(i));
+        }
     }
     for (id of ['boost', 'magnet', 'wings', 'fire', 'dash'])
     {
@@ -222,10 +225,10 @@ test('the dictionaries match the keys used by game markup, source and dynamic lo
     names = new Set();
     for (file of files)
     {
-        if (!file.endsWith('.js') || file === 'i18n.js' || file === 'tutorial-strings.js')
+        if (!file.endsWith('.js') || file === 'i18n.js' || file === 'tutorial-strings.js' || file === 'moment-strings.js')
             continue;
         source = await readFile(new URL(file, root), 'utf8');
-        for (match of source.matchAll(/['"]((?:app|boss|intro|hud|aria|item|status|menu|dragon|settings|common|pause|over|upgrade|zeryn|tut2?|death|zone|debug)\.[\w.]*\w)['"]/g))
+        for (match of source.matchAll(/['"]((?:app|boss|intro|hud|aria|item|status|menu|dragon|settings|common|pause|over|upgrade|zeryn|tut2?|death|zone|moment|debug)\.[\w.]*\w)['"]/g))
             names.add(match[1]);
         if (file === 'tutorial.js')
         {

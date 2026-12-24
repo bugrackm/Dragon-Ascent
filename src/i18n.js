@@ -1,6 +1,7 @@
 import { boss_en, boss_tr } from './boss-strings.js';
 import { chain_en, chain_tr } from './chain-strings.js';
 import { bora_en, bora_tr } from './bora-strings.js';
+import { moment_en, moment_tr } from './moment-strings.js';
 import { orhun_en, orhun_tr } from './orhun-strings.js';
 import { sema_en, sema_tr } from './sema-strings.js';
 import { tutorial_en, tutorial_tr } from './tutorial-strings.js';
@@ -113,6 +114,7 @@ export const STRINGS = Object.freeze({
         ...boss_tr,
         ...chain_tr,
         ...tutorial_tr,
+        ...moment_tr,
         ...orhun_tr,
         ...sema_tr,
         ...bora_tr,
@@ -263,6 +265,7 @@ export const STRINGS = Object.freeze({
         ...boss_en,
         ...chain_en,
         ...tutorial_en,
+        ...moment_en,
         ...orhun_en,
         ...sema_en,
         ...bora_en,
